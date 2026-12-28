@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
 
+mod library;
+pub use library::*;
 mod tavern;
 mod validation;
 pub use tavern::tavern_typescript;
@@ -153,6 +155,14 @@ pub(super) fn declarations() -> String {
         MapSpawn::decl(),
         MapData::decl(),
         MapTemplate::decl(),
+        TemplateId::decl(),
+        TemplateSummary::decl(),
+        TemplatePage::decl(),
+        SavedTemplate::decl(),
+        Problem::decl(),
+        Issue::decl(),
+        LibraryCode::decl(),
+        LibraryError::decl(),
     ] {
         output.push_str(&format!("export {decl}\n"));
     }

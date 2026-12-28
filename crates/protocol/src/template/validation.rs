@@ -3,7 +3,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 pub const MAX_BYTES: usize = 2 * 1024 * 1024;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
 pub enum Problem {
     TooLarge,
     InvalidDocument,
@@ -25,7 +26,7 @@ pub enum Problem {
     EdgeInsideProp,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct Issue {
     pub path: String,
     pub problem: Problem,

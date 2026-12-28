@@ -1,6 +1,6 @@
 # M2 map editor specification
 
-**M2.1 implements the read-only slice.** [Maps](http://127.0.0.1:5173/maps) displays a bundled Lantern Tavern. The library, editing, recovery, persistence and test encounter workflows below are planned for M2.2–M2.6. The [development plan](DEVELOPMENT_PLAN.md) defines the exit criteria.
+**M2.2 adds the local DM library.** [Maps](http://127.0.0.1:5173/maps) still displays Lantern Tavern offline. [Enable the library](../README.md#local-dm-library) to create stone boards, copy the tavern, rename, reload, duplicate and delete maps. Painting, recovery, import/export and test encounters follow in M2.3–M2.6. The [development plan](DEVELOPMENT_PLAN.md) defines the exit criteria.
 
 ## The experience
 
@@ -10,7 +10,7 @@ Keep [M1](M1_BACKEND.md) intact. The offline preview at `/battlefield` and share
 
 ## Approved decisions
 
-The [architecture](ARCHITECTURE.md), [game rules](GAME_RULES.md) and [asset standards](ASSET_STANDARDS.md) already establish Rust authority, overlapping surfaces, five-foot cells and height ticks, quarter-turn placement and independent encounter copies. [ADR-019 through ADR-024](DECISIONS.md) record the M2 choices below. Review the detailed wire format, migration and session checks together before implementation.
+The [architecture](ARCHITECTURE.md), [game rules](GAME_RULES.md) and [asset standards](ASSET_STANDARDS.md) already establish Rust authority, overlapping surfaces, five-foot cells and height ticks, quarter-turn placement and independent encounter copies. [ADR-019 through ADR-024](DECISIONS.md) record the M2 choices below. Review the [library contract](#saving-loading-and-portability), migration and session checks together before merge.
 
 | Decision | Adopted for M2 | Consequences |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ The [architecture](ARCHITECTURE.md), [game rules](GAME_RULES.md) and [asset stan
 
 ## Template format v1
 
-[Rust template types](../crates/protocol/src/template/mod.rs) are separate from the flat M1 `MapView`. Use `protocol::template::parse_template` for saved document bytes. It returns a normalized document with connectivity warnings or the first typed issue. The editor will need to handle incomplete drafts separately. Future HTTP handlers must also bound incoming bodies before buffering.
+[Rust template types](../crates/protocol/src/template/mod.rs) are separate from the flat M1 `MapView`. Use `protocol::template::parse_template` for saved document bytes. It returns a normalized document with connectivity warnings or the first typed issue. The editor will need to handle incomplete drafts separately. The library bounds incoming bodies at 2 MiB before parsing.
 
 The [fixture builder](../crates/protocol/src/template/tavern.rs) assigns fixed item IDs and passes the document through the JSON parser before exporting the typed example. Regenerate both [protocol.ts](../shared/protocol.ts) and [lantern-tavern.ts](../shared/lantern-tavern.ts) from the root with `cargo run --locked -p protocol --bin export-contract`. Run `cargo test --locked -p protocol` to check the generated files and the example below. The [renderer](../apps/web/src/engine/templateScene.ts) consumes only the trusted bundled fixture. It does not validate external files.
 
@@ -89,11 +89,15 @@ The portable file contains exactly `schemaVersion`, `name` and `mapData`. The fo
 
 ## Saving, loading and portability
 
-**Persistence.** Reuse [map_templates](../migrations/0001_map_templates.sql). Propose an additive migration for a positive `revision` starting at 1. Map `mapData` to JSONB, `schemaVersion` to the existing schema column and `name` to its own column. Server-managed UUID, timestamps and revision stay outside the file. A schema version describes format. A revision identifies a particular saved edit. Reject unsupported rows without overwriting or silently converting them.
+**Persistence.** Reuse [map_templates](../migrations/0001_map_templates.sql). The [additive migration](../migrations/0002_map_revision.sql) gives existing and new rows a positive `revision` starting at 1. Map `mapData` to JSONB, `schemaVersion` to the existing schema column and `name` to its own column. Server-managed UUID, timestamps and revision stay outside the file. A schema version describes format. A revision identifies a particular saved edit. Reject unsupported rows without overwriting or silently converting them.
 
-**Access.** Keep the proposed endpoints disabled by default and restricted to a loopback development service. Check host, browser origin, allowed method and JSON content type as applicable, require a local editor session and validate access before reading or changing a template. Review how that session is issued and checked before enabling any editor endpoint. No public CRUD until ownership and authorization exist. Never publish templates, spawns, diagnostics or editor asset access through M1. Use parameterized SQL, bounded results and sanitized logs.
+**Access.** The loopback API mounts library routes only when the operator supplies a random UUID v4 via `VTT_EDITOR_KEY`. Use a new key per development session. Enter it in Maps to check access with a list request. The tab keeps the key in session storage and sends it as a bearer credential only to the same-origin library routes. Lock clears that tab's key and queries. Restart the API with a different key to revoke access across tabs. This trusts the local machine, browser profile and Vite process. There are no accounts or per-map permissions.
 
-| Proposed HTTP operation | Semantics |
+The API requires the exact proxy Host `127.0.0.1:<VTT_EDITOR_PORT>` (default 5173), matching HTTP Origin on writes and on reads when present, same-origin Fetch Metadata when supplied, and the session credential. GET may omit Origin. Reject duplicate credentials and invalid access before reading bodies or querying storage. Responses are marked `no-store`. Writes with documents require JSON. SQL uses bound values. Both M1 sockets remain separate.
+
+**Contract.** The first five operations below are implemented. Test encounters remain planned for M2.6. Generated [response types](../shared/protocol.ts) come from [Rust](../crates/protocol/src/template/library.rs). POST and PUT take a portable document directly. A saved response wraps `document` with `id`, `revision`, `createdAt` and `updatedAt` in UTC. Lists return `items` ordered by UUID with a nullable `nextCursor` for the next `?cursor=` request. Unreadable legacy dimensions can be null. A locked row is checked for compatibility and matching revision before mutation.
+
+| HTTP operation | Semantics |
 | --- | --- |
 | `GET /api/v1/map-templates` | Return summaries only, up to 50 per page with an opaque continuation cursor. |
 | `POST /api/v1/map-templates` | Accept a validated portable document. Return 201 with the saved document, ID, timestamps and revision 1. Duplicate and Save As use this path with a new name and fresh template ID. |
@@ -103,7 +107,7 @@ The portable file contains exactly `schemaVersion`, `name` and `mapData`. The fo
 | `POST /api/v1/map-templates/{id}/test-encounters` | Accept `expectedRevision`. Copy the validated saved terrain into a new, session-scoped test encounter and return its ID and source revision. |
 | `GET /api/v1/test-encounters/{id}` | Return the authorized read-only copy for comparison. Keep at most one per editor session. Expire on session end or server restart. |
 
-**Failures.** Return typed errors with a stable code, readable message and bounded field issues containing a document path and optional cell. Use 400 for malformed input, 413 for size, 422 for invalid content or unsupported schema, 404 for missing or inaccessible resources and 503 for unavailable storage. Use 409 for a stale expected revision and 412 for a stale update or delete. Return 428 for a missing If-Match header. Compare and write in one transaction. Keep the draft after failure. Offer reload with confirmation or Save As after a conflict. Never retry a stale write automatically.
+**Failures.** Return typed errors with a stable code, readable message and bounded field issues containing a document path and optional cell. Use 400 for malformed input, 405 for unsupported methods, 413 for size, 415 for non-JSON documents, 422 for invalid content or unsupported schema, 404 for missing or inaccessible resources and 503 for unavailable storage. Use 409 for a stale expected revision and 412 for a stale update or delete. Return 428 for a missing If-Match header. Compare and write in one transaction. Keep the draft after failure. Offer reload with confirmation or Save As after a conflict. Never retry a stale write automatically.
 
 ### Automatic draft recovery
 

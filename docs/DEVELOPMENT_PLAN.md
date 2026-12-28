@@ -50,7 +50,7 @@ The M1 gate covers two independent clients rendering the same server-provided 20
 
 ## M2 — map editor (weeks 4–5)
 
-**In progress.** M2.1 adds the Rust template contract, placement checks and a read-only Lantern Tavern view. M2.2 adds the local library and persistence. Preserve the existing preview and live room.
+**In progress.** M2.1 shipped the Rust template contract, placement checks and read-only Lantern Tavern view. M2.2 adds the opt-in PostgreSQL library and revision checks. M2.3 covers floor editing, undo and automatic recovery. Preserve the existing preview and live room.
 
 Follow the [M2 map editor specification](M2_MAP_EDITOR.md) and [adopted decisions](DECISIONS.md) for implementation phases and the Lantern Tavern acceptance scenario.
 

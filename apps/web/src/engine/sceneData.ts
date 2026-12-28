@@ -4,6 +4,7 @@ import { STARTER_ASSET_FILES, type StarterAssetId } from './starterAssets'
 import type { MapSpawn, MapView, TokenView } from '../../../../shared/protocol'
 
 export type TemplateDetails = {
+  tavern: boolean
   height: number
   visibleLevel: number | null
   tables: Placement[]

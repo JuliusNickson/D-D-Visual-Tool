@@ -1,3 +1,4 @@
+pub mod library;
 pub mod room;
 use axum::{
     extract::{

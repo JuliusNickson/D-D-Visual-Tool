@@ -9,8 +9,8 @@ const variants: Record<EdgeState, StarterAssetId> = {
   closed: 'dungeon_door_closed', open: 'dungeon_door_open',
 }
 
-// Only for the bundled Rust-validated document. No file or network input.
-export function templateScene({ mapData: map }: MapTemplate, level: number | null): SceneData {
+// Only project validated documents. Decorative timber belongs to the tavern layout.
+export function templateScene({ mapData: map }: MapTemplate, level: number | null, tavern = false): SceneData {
   const visible = (z: number) => level === null || level === z
   const surfaces = map.surfaces.filter(s => visible(s.z))
   const pieces: MockPiece[] = map.edges.filter(e => visible(e.at.z)).map(e => ({
@@ -42,7 +42,7 @@ export function templateScene({ mapData: map }: MapTemplate, level: number | nul
     surfaces, floorPlacements: surfaces.map(s => cellPlacement(s)),
     pieceGroups: groupPieces(pieces), tokens: [], blocked: [],
     template: {
-      height: map.height, visibleLevel: level,
+      height: map.height, visibleLevel: level, tavern,
       tables, ramps, spawns: map.spawns.filter(s => visible(s.at.z)),
     },
   }

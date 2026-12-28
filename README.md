@@ -1,6 +1,6 @@
 # D-D Visual Tool — Tactical Tabletop
 
-An original combat-focused D&D-compatible virtual tabletop: Rust authoritative backend, React/TypeScript and Three.js visualization. Includes an offline battlefield, a live demo room and a read-only map template. No official D&D affiliation.
+An original combat-focused D&D-compatible virtual tabletop with a Rust backend and React/TypeScript and Three.js visualization. Includes an offline battlefield, a live demo room and an optional local map library. No official D&D affiliation.
 
 ## Prerequisites
 
@@ -35,7 +35,7 @@ Open the [workshop](http://127.0.0.1:5173/) and choose a mode.
 | [Battlefield](http://127.0.0.1:5173/battlefield) | Explore the offline preview. Select Warden, the raised Sentry or a tile. There is no movement in this mode. |
 | [Live room](http://127.0.0.1:5173/battlefield/live) | Open two tabs on the same flat map. Both control the Scout. The Sentry stays fixed. |
 
-In **[Maps](http://127.0.0.1:5173/maps)**, inspect the 12×10 Lantern Tavern template. Switch between all floors, ground, the 5-foot landing and the 10-foot balcony. In top-down view, select tile (8, 3) on the ground and balcony to compare elevations. The landing is at (8, 6). This bundled example works without PostgreSQL or a room connection. Editing and saving come later.
+In **[Maps](http://127.0.0.1:5173/maps)**, inspect the 12×10 Lantern Tavern template. Switch between all floors, ground, the 5-foot landing and the 10-foot balcony. In top-down view, select tile (8, 3) on the ground and balcony to compare elevations. The landing is at (8, 6). This bundled example works without PostgreSQL or a room connection. Enable the [local library](#local-dm-library) for saved maps.
 
 In **Live room**, select the Scout on the map or in the roster. Click an adjacent empty square or focus the map and press **Shift + an arrow key**. Each move is one cardinal step. From spawn, try east to `(10, 9, 0)` and watch both tabs update. Restart the Rust API to reset the room. Reloading a tab keeps the current room positions.
 
@@ -66,6 +66,22 @@ cargo run --locked -p server
 
 Compose reads `.env` automatically. The Rust process needs `DATABASE_URL` in its environment to connect and apply SQLx migrations. The demo room still lives in memory. Keep `.env` ignored and use the example credentials only on localhost. If you change the API port, set `VTT_API_URL` in the Vite shell before startup.
 
+### Local DM library
+
+The API leaves the library disabled unless you set `VTT_EDITOR_KEY`. Use a trusted development machine and a dedicated local PostgreSQL database. Follow the PostgreSQL steps above, replacing the final API command with these lines in the same terminal. Generate a fresh random UUID v4 per API session and keep it out of source control, URLs and logs.
+
+```powershell
+$env:VTT_EDITOR_KEY = [guid]::NewGuid().ToString()
+Set-Clipboard -Value $env:VTT_EDITOR_KEY
+cargo run --locked -p server
+```
+
+On macOS or Linux, set `export VTT_EDITOR_KEY="$(node -p 'crypto.randomUUID()')"` and copy it privately with your clipboard tool before starting the API. Use **Unlock local DM library** in [Maps](http://127.0.0.1:5173/maps) and paste the key. Use the exact 127.0.0.1 address. The API checks the proxy host and browser origin against Vite port 5173. For a different Vite port set `VTT_EDITOR_PORT` in the API terminal. Never use a `VITE_` prefix for secrets.
+
+Choose **New map** for a 1–40 cell stone rectangle on each axis or **Copy Lantern Tavern**. Open a saved map to rename, save, duplicate, reload or delete it by typing its saved name. After a stale edit, use **Save As** to preserve your version or **Reload** to discard it. Floor painting and automatic recovery arrive in M2.3.
+
+The key lives in browser session storage for reloads. **Lock library** clears the tab's access. To invalidate all keys, stop the API and restart with a new key or remove the variable. Keep both servers on loopback. This development feature has no user accounts or per-map roles.
+
 ### Checks
 
 Run from the repository root. Stop any running Vite process in this checkout before reinstalling dependencies with `npm ci`.
@@ -76,6 +92,7 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 # With a dedicated local development DB and DATABASE_URL:
 cargo test --locked -p persistence --test postgres_smoke -- --ignored
+cargo test --locked -p server --test library -- --ignored
 
 cd apps/web
 npm ci
@@ -89,9 +106,9 @@ npm run test:e2e
 
 ### Live browser checks
 
-The default Playwright run starts or reuses Vite and runs three battlefield preview tests and one map template test. It skips the API handshake and shared movement tests. [CI](.github/workflows/ci.yml) uses this default and runs the PostgreSQL smoke test separately.
+The default Playwright run starts or reuses Vite and runs six tests including the offline tavern, locked library and simulated storage outage. It skips the API handshake, shared movement and real library writes. [CI](.github/workflows/ci.yml) uses this default and runs PostgreSQL migration and library integration tests separately.
 
-For all six browser tests, start a **fresh Rust API** with `DATABASE_URL` unset. The handshake expects an unconfigured database. The movement test requires the spawn positions and leaves the Scout at `(10, 10, 0)`. Restart the API before each repeat and avoid moving the Scout in other tabs during the test.
+For the two live room tests, start a **fresh Rust API** with `DATABASE_URL` unset. The handshake expects an unconfigured database. The movement test requires the spawn positions and leaves the Scout at `(10, 10, 0)`. Restart the API before each repeat and avoid moving the Scout in other tabs during the test.
 
 Run one of these from the repository root in a second terminal.
 
@@ -105,6 +122,8 @@ $previous = $env:VTT_EXPECT_API
 $env:VTT_EXPECT_API = '1'
 try { npm --prefix apps/web run test:e2e } finally { $env:VTT_EXPECT_API = $previous }
 ```
+
+Run the database browser test separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1` and the same `VTT_EDITOR_KEY` as the API. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts`. It creates and deletes test maps and checks stale edits across two tabs.
 
 See the [M1 acceptance record](docs/CURSOR_HANDOFF.md) for coverage and [project status](docs/PROJECT_STATUS.md) for results.
 

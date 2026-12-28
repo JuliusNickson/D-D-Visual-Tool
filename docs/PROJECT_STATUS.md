@@ -2,7 +2,7 @@
 
 ## M0 foundation
 
-The Rust workspace, Axum health and version handshake, PostgreSQL migration, React/Three.js workshop, camera controls and CI are in place. The migration creates the `map_templates` table. Template editing and saving are planned for M2.
+The Rust workspace, Axum health and version handshake, PostgreSQL migration, React/Three.js workshop, camera controls and CI are in place. The migration creates the `map_templates` table. Migration 0002 adds revision checks for the M2.2 library.
 
 Team verification remains open. Both developers should confirm local startup and review the [decisions](DECISIONS.md) on game rules and asset provenance. Keep original placeholder assets with recorded sources. The final rules profile and public release license are undecided.
 
@@ -27,7 +27,7 @@ Team verification remains open. Both developers should confirm local startup and
 
 ## M2.1 — read-only map template
 
-The [M2.1 implementation](M2_MAP_EDITOR.md#template-format-v1) in [PR #7](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/7) adds a versioned Rust document, bounded JSON validation, generated TypeScript and the shared Lantern Tavern example. At `/maps`, inspect 119 ground cells, a 5-foot landing between two stair flights and 12 balcony cells at 10 feet. The ground and balcony overlap at (8, 3). This view reads the exported fixture without an editor API or PostgreSQL.
+**Merged on main at `b22d13a`.** The [M2.1 implementation](M2_MAP_EDITOR.md#template-format-v1) in [PR #7](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/7) adds a versioned Rust document, bounded JSON validation, generated TypeScript and the shared Lantern Tavern example. At `/maps`, inspect 119 ground cells, a 5-foot landing between two stair flights and 12 balcony cells at 10 feet. The ground and balcony overlap at (8, 3). This view reads the exported fixture without an editor API or PostgreSQL.
 
 Local verification on `feature/m2-1-map-templates` based on `c889122`
 
@@ -36,6 +36,15 @@ Local verification on `feature/m2-1-map-templates` based on `c889122`
 - Default Playwright passed four tests including the stacked-floor check. It skipped the handshake and live movement. A fresh API on separate loopback ports passed all six with `VTT_EXPECT_API=1`.
 - Inspected the raised balcony in isometric, rotated and top-down views. Tables, supports and railings use placeholder geometry.
 
+## M2.2 — local DM library
+
+Implemented on `feature/m2-2-map-library` from `b22d13a`. [Local setup](../README.md#local-dm-library) and [HTTP contract](M2_MAP_EDITOR.md#saving-loading-and-portability). The opt-in library creates stone boards and tavern copies, lists summaries, opens saved previews, and supports rename, duplicate, reload, Save As and confirmed deletion. Geometry is read-only. The DM key is a single-machine development credential. Both demo sockets remain separate.
+
+- Rust formatting, Clippy and 21 default tests passed. Both opt-in PostgreSQL tests passed separately on PostgreSQL 16. Coverage includes fresh install, v1 upgrade, access denial, pagination, invalid and unsupported documents, simultaneous edits, stale deletion and storage failure.
+- Web lint, type checking, 43 unit tests and production build passed. Vite still warns about the large battlefield chunk.
+- Default Playwright passed six tests and skipped the two live checks and the PostgreSQL workflow. A fresh API without a database passed eight, including handshake and two-context movement, skipping only the PostgreSQL workflow. The dedicated PostgreSQL run passed all three library tests, including conflict recovery across tabs. Vite logged WebSocket `ECONNABORTED` during browser teardown.
+- Inspected the saved tavern at 1160×800 and the library at 375×810. CI runs the default browser checks and both Rust database tests.
+
 ## Next task
 
-M2.2 adds a local DM library and PostgreSQL template operations. Review editor session access, the revision migration and the proposed HTTP contract before enabling writes. Keep both M1 routes and the read-only example available.
+M2.3 adds blank drafts, floor painting, fill, erase, undo/redo and automatic draft recovery. Preserve conditional writes, the offline map example and both M1 routes.

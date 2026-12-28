@@ -2,7 +2,7 @@
 
 ## 1. Product boundary
 
-This document describes the target system. The [current implementation](PROJECT_STATUS.md) supports a read-only map template, the offline battlefield and one local demo room. Campaigns, persistent encounters and role-based access are planned.
+This document describes the target system. The [current implementation](PROJECT_STATUS.md) supports a local DM library, a bundled map template, the offline battlefield and one local demo room. Campaigns, persistent encounters and role-based access are planned.
 
 One campaign contains reusable maps, character templates, assets and encounters. A DM builds a battlefield, spawns combatants, starts a room, controls hidden information, and adjudicates combat. Players join with assigned characters and request movement/actions. Full character leveling and lore management remain in Aurora/Obsidian. In-person screen mode may show party-filtered state without control.
 
@@ -96,11 +96,11 @@ DM: edit terrain, spawn, reveal, override and resolve combat. Player: assigned t
 
 ## 8. Frontend
 
-The read-only `/maps` view uses a [validated template](M2_MAP_EDITOR.md#template-format-v1) bundled at build time. It filters surfaces, edge objects, props and spawns by level while retaining the camera. It sends no room commands.
+The `/maps` view offers a [validated template](M2_MAP_EDITOR.md#template-format-v1) bundled at build time and a separate opt-in [local DM library](M2_MAP_EDITOR.md#saving-loading-and-portability). TanStack Query loads saved maps from the versioned HTTP API. The server checks the editor key before storage access, revalidates stored documents, and locks rows for conditional updates and deletes. The viewer renders the saved terrain or bundled example. It filters surfaces, edge objects, props and spawns by level while retaining the camera. It sends no room commands.
 
 The workshop at `/` links to the local fixture at `/battlefield` and the live room at `/battlefield/live`. Both use the same scene and roster components. The live socket feeds a revisioned Zustand store. Selection, hover and camera controls stay local to each view. Animation interpolates confirmed positions. During a disconnect the client pauses movement and keeps the last scene until a replacement snapshot arrives.
 
-Planned screens include campaign and character libraries, the map editor, encounter prep and DM/player/spectator views. TanStack Query will manage template CRUD. Use separate scene layers for surfaces, walls, props, tokens, overlays and camera/input. Use reusable instanced meshes and resource cleanup; don't store mutable Three.js objects in serialized state. Switch camera to top-down for precise targeting; allow pan/zoom/90-degree rotation.
+Planned screens include campaign and character libraries, the map editor, encounter prep and DM/player/spectator views. Use separate scene layers for surfaces, walls, props, tokens, overlays and camera/input. Use reusable instanced meshes and resource cleanup; don't store mutable Three.js objects in serialized state. Switch camera to top-down for precise targeting; allow pan/zoom/90-degree rotation.
 Map editor command history can be client-local before save. Combat undo is server-authorized (see GAME_RULES). Render selected elevation or cutaway roofs; selection must work independently of camera orientation.
 
 ## 9. Storage

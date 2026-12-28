@@ -1,0 +1,32 @@
+.library {
+  margin-bottom: 22px;
+  padding: 18px 20px;
+  border: 1px solid #39473f;
+  border-radius: 10px;
+  background: #202926;
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.library h2 { font: 25px Georgia, serif; color: #f0eadc; margin-right: auto; }
+.library-actions, .library fieldset, .library li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.library fieldset { align-items: end; min-width: 0; margin-top: 10px; }
+.library label { display: grid; gap: 5px; color: #bccabe; font-size: 13px; min-width: 0; }
+.library input { min-width: 0; width: min(280px, 100%); border: 1px solid #62776b; padding: 9px; background: #151b19; color: #f0eadc; border-radius: 5px; }
+.library input[type=number] { width: 80px; }
+.library button, .library a { padding: 9px 14px; background: #303e37; border: 1px solid #526253; border-radius: 5px; font-size: 13px; }
+.library .gold { background: #dbbd82; color: #17221d; font-weight: 700; }
+.library .danger, .library [role=alert] { color: #ffb8a6; }
+.library button:hover, .library a:hover { filter: brightness(1.16); }
+.library button:disabled { opacity: .54; cursor: default; }
+.library input:focus-visible, .library summary:focus-visible { outline: 2px solid #d6b77a; outline-offset: 3px; }
+.library summary { color: #e4cc9b; cursor: pointer; }
+.library details p { margin-top: 10px; }
+.library li { justify-content: space-between; border-top: 1px solid #39473f; padding: 12px 0; }
+.library small { display: block; color: #b8c1b6; margin-top: 3px; font-size: 12px; }
+.library ul:empty { display: none; }
+.map-preview h1 { overflow-wrap: anywhere; }
+@media (max-width: 500px) {
+  .library { padding: 14px; }
+  .library label { max-width: 100%; }
+}
