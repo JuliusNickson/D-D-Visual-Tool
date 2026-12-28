@@ -50,7 +50,7 @@ The M1 gate covers two independent clients rendering the same server-provided 20
 
 ## M2 — map editor (weeks 4–5)
 
-**Next milestone.** Preserve the existing preview and live room. The live M1 map is a fixed, flat fixture. Agree on the versioned template schema and validation rules for multiple surfaces before wiring the editor to saved maps.
+**In progress.** M2.1 adds the Rust template contract, placement checks and a read-only Lantern Tavern view. M2.2 adds the local library and persistence. Preserve the existing preview and live room.
 
 Follow the [M2 map editor specification](M2_MAP_EDITOR.md) and [adopted decisions](DECISIONS.md) for implementation phases and the Lantern Tavern acceptance scenario.
 

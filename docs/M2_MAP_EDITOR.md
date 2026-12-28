@@ -1,6 +1,6 @@
 # M2 map editor specification
 
-**Status — design decisions approved.** Based on main at `ccad9bf`. This describes the next milestone. No editor route, template API or new migration has shipped. The [development plan](DEVELOPMENT_PLAN.md) defines the exit criteria.
+**M2.1 implements the read-only slice.** [Maps](http://127.0.0.1:5173/maps) displays a bundled Lantern Tavern. The library, editing, recovery, persistence and test encounter workflows below are planned for M2.2–M2.6. The [development plan](DEVELOPMENT_PLAN.md) defines the exit criteria.
 
 ## The experience
 
@@ -40,9 +40,13 @@ The [architecture](ARCHITECTURE.md), [game rules](GAME_RULES.md) and [asset stan
 
 **Controls.** In paint mode left-drag paints and Space + drag pans. Preserve right-drag orbit, wheel zoom, Q/E camera turns, T pitch and R camera reset. Provide a focusable grid cursor with arrow keys, Enter to place or select, Escape to cancel, bracket keys for level, a Rotate object button and keyboard shortcut F. Support Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z and Ctrl/Cmd+S. Ignore editor shortcuts in text fields. Offer visible button equivalents, focus indicators, text errors with jump-to-cell actions, non-color cues and reduced motion.
 
-## Proposed template format v1
+## Template format v1
 
-Use a dedicated Rust template type. Generate TypeScript through the existing Rust export workflow. Do not widen the flat M1 `MapView` or use scene objects as saved state. Keep validation pure and reusable across save, import and snapshot creation. Pass generated IDs into domain functions.
+[Rust template types](../crates/protocol/src/template/mod.rs) are separate from the flat M1 `MapView`. Use `protocol::template::parse_template` for saved document bytes. It returns a normalized document with connectivity warnings or the first typed issue. The editor will need to handle incomplete drafts separately. Future HTTP handlers must also bound incoming bodies before buffering.
+
+The [fixture builder](../crates/protocol/src/template/tavern.rs) assigns fixed item IDs and passes the document through the JSON parser before exporting the typed example. Regenerate both [protocol.ts](../shared/protocol.ts) and [lantern-tavern.ts](../shared/lantern-tavern.ts) from the root with `cargo run --locked -p protocol --bin export-contract`. Run `cargo test --locked -p protocol` to check the generated files and the example below. The [renderer](../apps/web/src/engine/templateScene.ts) consumes only the trusted bundled fixture. It does not validate external files.
+
+The initial prop catalog uses `dungeon_crate` and `table_placeholder`. The [browser test](../apps/web/tests/template.spec.ts) selects stacked floors and checks that the view stays out of the live room.
 
 The portable file contains exactly `schemaVersion`, `name` and `mapData`. The following small example shows an upper landing above a second ground surface. The step occupies the gap at `(1, 1)`.
 
@@ -129,8 +133,8 @@ Save a local recovery copy after each completed edit, including undo and redo. C
 ### Acceptance scenario — Lantern Tavern
 
 1. Build a 12×10 stone ground floor at z=0. Enclose it with perimeter walls and replace one south wall with a closed door. Place an entry spawn inside, a crate and a table.
-2. Cover x=7–10 and y=2–4 at z=1 with a balcony. Keep the ground underneath. Add a second spawn on the balcony. Connect `(8,6,0)` to `(8,4,1)` via `(8,5)`. Clear the ground under the run first.
-3. Inspect both floors in top-down and rotated isometric views. Try an overlapping prop, an opposite-side duplicate wall and a ramp without support. Verify useful errors and unchanged data. Undo and redo a valid edit.
+2. Cover x=7–10 and y=2–4 at z=2 with a 10-foot balcony. Keep the ground underneath. Place Lookout at `(9,3,2)`. Clear ground at `(8,7,0)` and add a shared landing at `(8,6,1)`. Connect `(8,8,0)` to the landing and the landing to `(8,4,2)` with two straight stair flights. Keep ground under the upper flight at `(8,5,0)`. The bundled preview's posts and rails are visual cues only and add no collision or saved objects.
+3. Inspect the ground, landing and balcony in top-down and rotated isometric views. Try an overlapping prop, an opposite-side duplicate wall and a ramp without support. Verify useful errors and unchanged data. Undo and redo a valid edit.
 4. Save the tavern, move the crate and wait for local draft confirmation. Close the tab without saving. Reopen Maps in the same browser profile, restore the draft and verify the crate moved while the server revision stayed unchanged. Save explicitly and verify the recovery prompt clears.
 5. Reload in another session and compare IDs, surfaces, connections, orientations, states and spawns. Export, import as a new template and compare content. Confirm no shared identity between templates.
 6. Create a test encounter from the original. Change the door state and move a wall in the template, then save. Verify the encounter retains its original source revision, closed door and wall. Verify the existing M1 routes still work.

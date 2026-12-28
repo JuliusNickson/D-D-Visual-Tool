@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { cellCenter, cellPlacement, edgePlacement, sameCell } from './coordinates'
+import { RingGeometry } from 'three'
+import { cellCenter, cellOutline, cellPlacement, edgePlacement, sameCell } from './coordinates'
 
 describe('grid coordinates', () => {
+  it.each(['hover', 'selected'] as const)('aligns the %s outline to all four cell corners', tone => {
+    const ring = new RingGeometry(...cellOutline(tone)).rotateX(-Math.PI / 2)
+    ring.translate(...cellCenter({ x: 5, y: 6, z: 1 }))
+    const vertices = ring.getAttribute('position')
+    const points = Array.from({ length: vertices.count }, (_, i) => [vertices.getX(i), vertices.getZ(i)])
+    expect(points).toEqual(expect.arrayContaining([[5, 6], [6, 6], [5, 7], [6, 7]]))
+    ring.dispose()
+  })
+
   it('centers a cell in Three.js with elevation on Y', () => {
     expect(cellCenter({ x: 0, y: 0, z: 0 })).toEqual([0.5, 0, 0.5])
     expect(cellCenter({ x: 3, y: 5, z: 1 })).toEqual([3.5, 1, 5.5])

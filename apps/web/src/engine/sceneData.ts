@@ -1,7 +1,15 @@
 import { cellPlacement, type GridCell, type Placement } from './coordinates'
 import { MOCK_BATTLEFIELD, MOCK_NOTICE, type PieceGroup } from './mockBattlefield'
 import { STARTER_ASSET_FILES, type StarterAssetId } from './starterAssets'
-import type { MapView, TokenView } from '../../../../shared/protocol'
+import type { MapSpawn, MapView, TokenView } from '../../../../shared/protocol'
+
+export type TemplateDetails = {
+  height: number
+  visibleLevel: number | null
+  tables: Placement[]
+  ramps: Placement[]
+  spawns: MapSpawn[]
+}
 
 export type SceneToken = {
   id: string
@@ -15,7 +23,8 @@ export type SceneToken = {
 }
 
 export type SceneData = {
-  mode: 'preview' | 'live'
+  mode: 'preview' | 'live' | 'template'
+  template?: TemplateDetails
   title: string
   notice: string
   mapSize: number
