@@ -1,8 +1,6 @@
 # D-D Visual Tool — Tactical Tabletop
 
-A combat-focused D&D-compatible virtual tabletop built with Rust, React and Three.js. The goal is to let one DM run a five-player encounter on a 3D battlefield with an orthographic camera. This is an independent project with no official D&D affiliation.
-
-**M1 in progress** — The 3D preview supports camera controls and selection. The next step is to show the same server-confirmed token movement in two browsers. See [project status](docs/PROJECT_STATUS.md) and [Cursor’s next task](docs/CURSOR_HANDOFF.md).
+An original combat-focused D&D-compatible virtual tabletop: Rust authoritative backend, React/TypeScript and Three.js visualization. M1 backend prototype with an M0 scene preview. No official D&D affiliation.
 
 ## Prerequisites
 
@@ -30,13 +28,7 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 and choose **Open battlefield**. The sidebar checks http://127.0.0.1:3001/health and the version handshake at `/api/v1/ws`. Vite proxies these to Rust. The current map is a local preview. A connected sidebar indicates the API is reachable.
-
-### Try the battlefield
-
-- Click a tile or select Warden from the roster. Switch to top-down view and click Sentry on the elevated platform. Check the selected token and elevation in the readout.
-- Drag with the left button to pan, drag with the right to orbit, and scroll to zoom.
-- Focus the map for keyboard controls. Arrows pan, + and − zoom, Q and E turn 90°, T toggles the view and R resets the camera.
+Open http://127.0.0.1:5173. The workshop links to the 3D grid preview. Health endpoint: http://127.0.0.1:3001/health. WebSocket status turns connected after the versioned hello/ping/pong handshake. A missing database is reported as not configured, not falsely marked connected. Vite proxies the same-origin HTTP and WS requests to port 3001. The grid still uses local preview data. See the [M1 room guide](docs/M1_BACKEND.md) for the live map, socket and frontend integration steps.
 
 ### Add local PostgreSQL
 
@@ -77,7 +69,7 @@ CI configuration runs Rust, SQL migration smoke, frontend unit/build, and browse
 
 ## Development workflow
 
-Read [AGENTS.md](AGENTS.md) and the [development plan](docs/DEVELOPMENT_PLAN.md). Work in small branches with one owner per contract. Cursor handles the web client. Codex handles Rust, generated types, procedural assets and integration reviews. Keep the development servers on loopback.
+Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rules](docs/GAME_RULES.md) and [development plan](docs/DEVELOPMENT_PLAN.md). Use small branches/PRs. Cursor follows the scoped .cursor/rules alongside AGENTS.md; Codex can work in a separate worktree. The M1 demo accepts movement on loopback only. Keep API and web ports private. The room resets on restart.
 
 ## Product and design choices
 
