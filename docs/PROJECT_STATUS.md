@@ -27,4 +27,4 @@ Team verification remains open. Both developers should confirm local startup and
 
 ## Next task
 
-Start M2 map editor work from [the development plan](DEVELOPMENT_PLAN.md). Keep the M1 preview and live room working while the editor is added.
+Review the [M2 map editor specification](M2_MAP_EDITOR.md), starting with board bounds, elevation connections and object placement (D1–D3). The first implementation phase is a validated template fixture shared by Rust and the renderer. Preserve both M1 routes and follow the [development plan](DEVELOPMENT_PLAN.md).

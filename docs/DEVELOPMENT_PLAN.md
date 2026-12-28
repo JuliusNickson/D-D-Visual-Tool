@@ -52,6 +52,8 @@ The M1 gate covers two independent clients rendering the same server-provided 20
 
 **Next milestone.** Preserve the existing preview and live room. The live M1 map is a fixed, flat fixture. Agree on the versioned template schema and validation rules for multiple surfaces before wiring the editor to saved maps.
 
+Review the [M2 map editor specification](M2_MAP_EDITOR.md) for proposed decisions, implementation phases and the Lantern Tavern acceptance scenario. The schema, routes and storage changes are proposals pending review.
+
 A: versioned map schema, validation limits, surface/edge objects, template CRUD and snapshot copying; tests for invalid ramps and overlapping levels.
 B: terrain palette, brush/fill/erase, layer/elevation controls, prop ghost preview, snap/rotate/delete, spawn points, undo/redo for editing, save/load, import/export JSON. Reuse the existing starter kit and add an asset gallery.
 Gate: recreate a small tavern with stairs to balcony, walls/door, multiple surfaces; reload without data loss. Edit template while an encounter exists; existing encounter remains unchanged.

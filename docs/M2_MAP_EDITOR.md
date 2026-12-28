@@ -1,0 +1,125 @@
+# M2 map editor specification
+
+**Status — proposed for review.** Based on main at `ccad9bf`. This describes the next milestone. No editor route, template API or new migration has shipped. The [development plan](DEVELOPMENT_PLAN.md) defines the exit criteria.
+
+## The experience
+
+A DM creates a small tavern, draws a room, replaces one wall with a door, adds a balcony above an occupied floor and connects it with stairs. They place furniture and starting positions, save, close the browser and reopen the map. They create a test encounter from that saved version. Moving a wall in the template leaves the test encounter unchanged.
+
+Keep [M1](M1_BACKEND.md) intact. The offline preview at `/battlefield` and shared room at `/battlefield/live` remain separate from the editor. M2 does not add multiplayer editing, playable combat on saved maps, pathfinding, triggered terrain, user model uploads or public sharing.
+
+## Decisions for review
+
+The [architecture](ARCHITECTURE.md), [game rules](GAME_RULES.md) and [asset standards](ASSET_STANDARDS.md) already establish Rust authority, overlapping surfaces, five-foot cells and height ticks, quarter-turn placement and independent encounter copies. The following choices are proposals. Record accepted decisions in [DECISIONS.md](DECISIONS.md) before implementing the affected contracts.
+
+| Decision | Recommended starting point | Trade-off and timing |
+| --- | --- | --- |
+| D1. Board size and elevation | Default 20×20. Allow rectangular boards up to 40×40 and levels −4 through +8. Allow holes and stacked floors. | Fixed dimensions after creation simplify bounds and undo. A resize tool needs a policy for clipped objects. Decide before the schema. |
+| D2. Stairs and ramps | Straight, bidirectional, one-tick rise with a lower landing, one sloped square and an upper landing. | Fits the starter stair model. Long slopes and turns need multiple connections. Decide before the schema. |
+| D3. Object placement | Snap walls and doors to edges. Use catalog footprints for blocking props. Allow one prop per occupied square at each elevation. | Predictable collision and rotation, less freedom for decorative clutter. Decide before the schema. |
+| D4. Who can save | One local DM library backed by PostgreSQL, explicitly enabled for development. Keep editor data off both demo sockets. | Supports single-machine authoring. Shared libraries would bring ownership, authentication and access control forward from M8. Decide before adding endpoints. |
+| D5. Saving and recovery | Explicit Save, Save As, JSON export and session undo. Detect stale writes. | Fewer surprise overwrites. Unsaved work can be lost on a crash. Decide whether local draft recovery is needed before UI work. |
+| D6. Encounter proof | A local, read-only test encounter created from a saved map revision and held in server memory. | Proves isolation in M2. Surviving a server restart would require encounter persistence earlier than planned. Decide before integration. |
+
+## Editor workflow
+
+**Library.** Add a Maps entry at `/maps` with New, Open, Duplicate, Import, Export and Delete. Show name, dimensions, last edit and revision. Confirm deletion by name. New opens `/maps/new` with blank or stone-filled ground. A saved map opens at `/maps/{id}/edit`. Require a name on save. Show a clear storage message when the service is unavailable. Keep local editing and file export available.
+
+**Workspace.** Use the existing orthographic camera, instancing and picking. Keep the canvas central, with a left tool palette and searchable asset gallery, a right selection inspector and a top bar for name, level, undo, redo, validation and save. Collapse panels into drawers on narrow screens. Always show the active tool, logical cursor coordinates, elevation in ticks and feet, and saved or unsaved state.
+
+| Tool | Behavior |
+| --- | --- |
+| Select | Pick the active surface, edge, object or spawn. Show its properties and allow move, rotate or delete where applicable. Drag empty space to pan in navigation mode. |
+| Paint / Fill / Erase | Paint one cell or a continuous stroke on the active level. Fill the four-connected region of matching floor type or empty cells inside the board. Stop at edge barriers. Show affected cells before a fill. |
+| Levels | Switch the active elevation, hide higher levels and dim lower ones. Offer active-level-only and all-level review. Pick only the active level while editing. Use its logical grid plane to place a missing floor. |
+| Wall / Door | Snap to the nearest edge. Show the facing and resulting barrier. Replacing a wall with a door requires an explicit Replace action. |
+| Stairs / Ramp | Select the lower landing and direction. Preview the run, destination and elevation. Explain missing landings or conflicts before committing. |
+| Prop / Spawn | Show a ghost, footprint, facing and validity message. Choose a prop from the catalog or place a labeled start marker. |
+
+**Editing safety.** An entire stroke, fill, replacement or placement is one undoable operation. A new edit clears redo. Keep the last 100 operations per open document. Before erasing support, list affected edges, props, connections and spawns. Cancel by default or remove them together in one undoable edit. Never silently move items to another level. Invalid placements leave the draft intact. Warn before discarding dirty changes. Saving establishes a clean checkpoint. Undoing away from it marks the draft dirty again.
+
+**Controls.** In paint mode left-drag paints and Space + drag pans. Preserve right-drag orbit, wheel zoom, Q/E camera turns, T pitch and R camera reset. Provide a focusable grid cursor with arrow keys, Enter to place or select, Escape to cancel, bracket keys for level, a Rotate object button and keyboard shortcut F. Support Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z and Ctrl/Cmd+S. Ignore editor shortcuts in text fields. Offer visible button equivalents, focus indicators, text errors with jump-to-cell actions, non-color cues and reduced motion.
+
+## Proposed template format v1
+
+Use a dedicated Rust template type. Generate TypeScript through the existing Rust export workflow. Do not widen the flat M1 `MapView` or use scene objects as saved state. Keep validation pure and reusable across save, import and snapshot creation. Pass generated IDs into domain functions.
+
+The portable file contains exactly `schemaVersion`, `name` and `mapData`. The following small example shows an upper landing above a second ground surface. The step occupies the gap at `(1, 1)`.
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "Landing study",
+  "mapData": {
+    "width": 3,
+    "height": 3,
+    "surfaces": [
+      {"x": 1, "y": 0, "z": 0, "assetId": "dungeon_floor_stone"},
+      {"x": 1, "y": 2, "z": 0, "assetId": "dungeon_floor_stone"},
+      {"x": 1, "y": 2, "z": 1, "assetId": "dungeon_floor_stone"}
+    ],
+    "edges": [
+      {"id": "10000000-0000-4000-8000-000000000001", "at": {"x": 1, "y": 0, "z": 0}, "side": "positiveX", "kind": "door", "state": "closed"}
+    ],
+    "connections": [
+      {"id": "10000000-0000-4000-8000-000000000002", "kind": "stairs", "lower": {"x": 1, "y": 0, "z": 0}, "upper": {"x": 1, "y": 2, "z": 1}}
+    ],
+    "props": [],
+    "spawns": [
+      {"id": "10000000-0000-4000-8000-000000000003", "at": {"x": 1, "y": 0, "z": 0}, "label": "Entry", "facing": 0}
+    ]
+  }
+}
+```
+
+### Validation and placement
+
+- **Bounds.** Require integers, width and height 1–40, `0 ≤ x < width`, `0 ≤ y < height`, `−4 ≤ z ≤ 8`. Trim names to 1–120 characters and labels to 1–60. Reject control characters. Bound the decoded JSON body to 2 MiB before parsing. Initially cap surfaces at 8,192, edges at 4,096, connections at 512, props at 1,024 and spawns at 128. Enforce both count and byte limits. Profile before raising limits.
+- **Identity.** Address each surface by its unique `(x,y,z)`. Equal x and y at different heights are valid. Missing surfaces are void. Require all five arrays, including empty ones. Give every other item a stable UUID unique across the document. Keep IDs on edit and round trip. Scope item IDs to their template or encounter copy.
+- **Floors.** Start with `dungeon_floor_stone`. Allow blank drafts. Require at least one floor on save. Adjacent floors at the same height are potential neighbors. Never infer vertical travel from stacked geometry. Warn about isolated platforms, missing spawns and disconnected starts. A sealed room can be intentional. M4 owns final reachability and movement costs.
+- **Edges.** Use `at` on an existing surface and one of `positiveX`, `negativeX`, `positiveY`, `negativeY`. Normalize to the unordered pair of grid vertices at z for uniqueness. Opposite sides of a shared boundary identify the same slot. Preserve the authored side for facing. Permit perimeter edges. Walls accept intact or broken, doors closed or open. Intact walls and closed doors block crossing. Store initial state only. M7 owns combat interactions.
+- **Connections.** Require two existing landings. For cardinal unit vector d, upper is lower plus two horizontal steps along d and one tick up. Reserve the intermediate square at both elevations for the slope. Reject a floor or another reservation there, duplicate links, blocking props on landings and edge objects across either entrance. No diagonal, zero-rise, missing or out-of-bounds endpoint. Render `dungeon_stairs_up` from the lower center facing d. Use a labeled wedge placeholder for ramps.
+- **Props.** Store `id`, `at`, `assetId` and `facing`. Facing 0–3 rotates from logical +Y toward +X, −Y and −X. Anchor at the minimum x and y of the rotated footprint. Swap width and depth on odd turns and render at the footprint center. Require support at one elevation under every square. Reject overlap, crossing an internal wall or door, and intersection with a spawn or slope. Start with two blocking props, a 1×1 crate and a 2×1 table placeholder. The server catalog defines both footprints and blocking rules. No table or ramp GLB ships in the current kit.
+- **Spawns.** Store `id`, `at`, `label` and `facing`. One per unobstructed surface. These are placement markers without character, ownership or hidden encounter data.
+- **Catalog.** Rust validates allowed IDs, placement category, footprint and blocking. Edge state and connection kind resolve to approved variants. Never accept external URLs, arbitrary file paths, executable content or collision overrides. Use the [asset pivots](ASSET_STANDARDS.md) and [coordinate mapping](../apps/web/src/engine/coordinates.ts). M2 validates logical occupancy only. Physical headroom and creature clearance remain open for M4.
+
+## Saving, loading and portability
+
+**Persistence.** Reuse [map_templates](../migrations/0001_map_templates.sql). Propose an additive migration for a positive `revision` starting at 1. Map `mapData` to JSONB, `schemaVersion` to the existing schema column and `name` to its own column. Server-managed UUID, timestamps and revision stay outside the file. A schema version describes format. A revision identifies a particular saved edit. Reject unsupported rows without overwriting or silently converting them.
+
+**Access.** Keep the proposed endpoints disabled by default and restricted to a loopback development service. Check host, browser origin, allowed method and JSON content type as applicable, require a local editor session and validate access before reading or changing a template. Review how that session is issued and checked before enabling any editor endpoint. No public CRUD until ownership and authorization exist. Never publish templates, spawns, diagnostics or editor asset access through M1. Use parameterized SQL, bounded results and sanitized logs.
+
+| Proposed HTTP operation | Semantics |
+| --- | --- |
+| `GET /api/v1/map-templates` | Return summaries only, up to 50 per page with an opaque continuation cursor. |
+| `POST /api/v1/map-templates` | Accept a validated portable document. Return 201 with the saved document, ID, timestamps and revision 1. Duplicate and Save As use this path with a new name and fresh template ID. |
+| `GET /api/v1/map-templates/{id}` | Return one complete saved document and server metadata. |
+| `PUT /api/v1/map-templates/{id}` | Require the same `If-Match` header as DELETE. Replace the document atomically. Increment revision and update the timestamp only on success. |
+| `DELETE /api/v1/map-templates/{id}` | Require the saved revision via `If-Match` using the quoted revision ETag returned by reads and writes. Return 204 on success. |
+| `POST /api/v1/map-templates/{id}/test-encounters` | Accept `expectedRevision`. Copy the validated saved terrain into a new, session-scoped test encounter and return its ID and source revision. |
+| `GET /api/v1/test-encounters/{id}` | Return the authorized read-only copy for comparison. Keep at most one per editor session. Expire on session end or server restart. |
+
+**Failures.** Return typed errors with a stable code, readable message and bounded field issues containing a document path and optional cell. Use 400 for malformed input, 413 for size, 422 for invalid content or unsupported schema, 404 for missing or inaccessible resources and 503 for unavailable storage. Use 409 for a stale expected revision and 412 for a stale update or delete. Return 428 for a missing If-Match header. Compare and write in one transaction. Keep the draft after failure. Offer reload with confirmation or Save As after a conflict. Never retry a stale write automatically.
+
+**Import/export.** Validate shape, counts, ID uniqueness, asset references and geometry in that order. Reject unknown fields and versions. Preview issues before replacing any draft. Import always opens an unsaved copy. Export the current valid draft as UTF-8 JSON with surfaces sorted by z, y, x and other arrays by ID. Exclude server metadata, camera, selection, undo history and transient validation state. Revalidate on the server before persistence. Compare semantic equality after round trip.
+
+**Isolation.** Capture the template ID, source revision and a deep copy of its terrain, object states and spawn markers in one consistent read. Later template edits or deletion cannot alter the copy. Use independent mutable domain state even though the test viewer is read-only. Exercise independence in both directions in Rust tests. Do not replace the shared demo room or expand its wire format.
+
+## Delivery and verification
+
+| Phase | End-to-end outcome | Required evidence |
+| --- | --- | --- |
+| M2.1 | Agree on D1–D3. Parse and validate an original fixture in Rust, generate TS types and render a read-only example. | Shared fixture round trip, generated type drift test, stacked floors, duplicate edges, missing landing, invalid ramp and map limits. |
+| M2.2 | Agree on D4. Create, list, reload, duplicate, update and delete templates from a minimal library. | Fresh and upgraded PostgreSQL, denied access, DB outage, two concurrent edits with one winner, stale delete and no partial writes. |
+| M2.3 | Agree on D5. Create a map, paint and erase floors, fill regions, save and reopen. | Mouse and keyboard flows, rectangular board framing, one undo per stroke, redo invalidation and safe cancellation. |
+| M2.4 | Add layers, edge pieces, stairs, ramps, props and starts. | Pick above and below a balcony after camera rotation. Test all four facings, boundary placements, support removal and undo. |
+| M2.5 | Complete import/export, history and conflict recovery. | Round trip the tavern, reject oversized or malformed files and unknown assets, keep the draft after errors. |
+| M2.6 | Agree on D6. Create and compare an independent test encounter. | Run the acceptance scenario below, capture scene evidence and repeat the [M1 live checks](../README.md#live-browser-checks) on a fresh API. |
+
+### Acceptance scenario — Lantern Tavern
+
+1. Build a 12×10 stone ground floor at z=0. Enclose it with perimeter walls and replace one south wall with a closed door. Place an entry spawn inside, a crate and a table.
+2. Cover x=7–10 and y=2–4 at z=1 with a balcony. Keep the ground underneath. Add a second spawn on the balcony. Connect `(8,6,0)` to `(8,4,1)` via `(8,5)`. Clear the ground under the run first.
+3. Inspect both floors in top-down and rotated isometric views. Try an overlapping prop, an opposite-side duplicate wall and a ramp without support. Verify useful errors and unchanged data. Undo and redo a valid edit.
+4. Save, reload in another session and compare IDs, surfaces, connections, orientations, states and spawns. Export, import as a new template and compare content. Confirm no shared identity between templates.
+5. Create a test encounter from the original. Change the door state and move a wall in the template, then save. Verify the encounter retains its original source revision, closed door and wall. Verify the existing M1 routes still work.

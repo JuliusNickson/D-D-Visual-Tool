@@ -125,6 +125,7 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 | --- | --- |
 | docs/PROJECT_STATUS.md | Shipped work, checks and remaining gaps |
 | docs/CURSOR_HANDOFF.md | Completed M1 live-movement steps and acceptance test |
+| [docs/M2_MAP_EDITOR.md](docs/M2_MAP_EDITOR.md) | Proposed map editor workflow, schema, API and acceptance scenario |
 | AGENTS.md | Shared agent operating instructions |
 | .cursor/rules/ | Focused editor rules |
 | docs/ARCHITECTURE.md | System boundaries, state, protocol and deployment |
