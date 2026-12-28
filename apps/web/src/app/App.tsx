@@ -1,0 +1,45 @@
+import { lazy, Suspense } from 'react'
+import { Link, NavLink, Route, Routes } from 'react-router-dom'
+import { useConnection } from '../services/useConnection'
+
+const Battlefield = lazy(() => import('../engine/Battlefield').then((module) => ({ default: module.Battlefield })))
+
+function Dashboard() {
+  return <div className="dashboard">
+    <div className="eyebrow">TACTICAL TABLETOP</div>
+    <h1>Battlefield workshop</h1>
+    <p className="intro">A combat-focused virtual tabletop. Explore the first grid prototype and verify the connection to the Rust server.</p>
+    <Link className="primary-button" to="/battlefield">Open battlefield <span aria-hidden>↗</span></Link>
+    <div className="milestone-panel">
+      <span className="eyebrow">CURRENT MILESTONE · M0</span>
+      <h2>Project foundation</h2>
+      <ul><li>Rust API and connection protocol</li><li>React and orthographic 3D scene</li><li>PostgreSQL migration baseline</li></ul>
+      <p>Movement, combat and multiplayer rooms start in M1.</p>
+    </div>
+  </div>
+}
+
+export function App() {
+  const { health, socket } = useConnection()
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <Link to="/" className="brand">TACTICAL<span>TABLETOP</span></Link>
+      <nav aria-label="Main navigation">
+        <NavLink end to="/">Workshop</NavLink>
+        <NavLink to="/battlefield">Battlefield</NavLink>
+      </nav>
+      <div className="connection" aria-live="polite">
+        <p><span className={health.data?.status === 'ok' && !health.isError ? 'dot good' : 'dot'} /> API: {health.isPending ? 'checking' : health.isError ? 'offline' : health.data?.status === 'ok' ? 'online' : 'degraded'}</p>
+        <p><span className={socket === 'connected' ? 'dot good' : 'dot'} /> WebSocket: {socket}</p>
+        <p>Database: {health.isError ? 'unknown' : health.data?.database?.replaceAll('_', ' ') ?? 'unknown'}</p>
+      </div>
+    </aside>
+    <main className="main-content">
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/battlefield" element={<Suspense fallback={<p>Loading scene…</p>}><Battlefield /></Suspense>} />
+        <Route path="*" element={<><h1>Page not found</h1><Link to="/">Return to workshop</Link></>} />
+      </Routes>
+    </main>
+  </div>
+}

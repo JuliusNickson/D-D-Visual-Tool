@@ -1,0 +1,6 @@
+---
+description: Modular asset creation, Blender scripts and visual consistency
+globs: "scripts/blender/**/*, assets/**/*"
+alwaysApply: false
+---
+Read docs/ART_DIRECTION.md, docs/ASSET_STANDARDS.md and docs/BLENDER_PIPELINE.md before making assets. Keep grid scale, pivot and orientation consistent; use approved shared palette and export GLB with manifest. Never use proprietary assets without permission. Run Blender headless in a fresh directory and verify the exported files. No destructive edits to existing .blend files; no overwrites unless explicitly approved. Review geometry in a scene before approving final models.

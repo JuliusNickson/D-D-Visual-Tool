@@ -1,0 +1,6 @@
+---
+description: Shared project operating instructions and milestone discipline
+alwaysApply: true
+---
+Read AGENTS.md at the repository root and follow it.
+Before coding, inspect files and the current milestone in docs/DEVELOPMENT_PLAN.md. Keep tasks narrow, preserve unrelated edits, and state actual tests and blockers. Rust owns gameplay state; browser rendering is presentation only. Never send DM-only information to players. Use documented shared contracts; ask before incompatible changes. Do not introduce invented APIs, credentials, or copyrighted game assets.

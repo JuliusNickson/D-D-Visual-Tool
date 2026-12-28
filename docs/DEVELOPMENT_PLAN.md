@@ -1,0 +1,98 @@
+# Development plan — two developers
+
+## Objective
+First playable slice: two clients see and control a shared 3D grid through the authoritative Rust server. Final MVP: run one real five-player encounter, including a multi-height map, initiative, HP, status effects, targeting, dynamic doors/terrain and save/resume.
+
+Schedule is a planning estimate: 16 weeks for two consistent part-time developers, with a 5–7 month public-polish horizon. Build rough art first. Developer A owns engine/backend; developer B owns web/rendering. Both approve network contracts, game rules and schema changes.
+
+| Milestone | Weeks | Dependency | Exit gate |
+| --- | --- | --- | --- |
+| M0 Foundation | 1 | None | Both run local API and web; CI green |
+| M1 Vertical slice | 2–3 | M0 | Two browsers see confirmed token movement |
+| M2 Map editor | 4–5 | M1 | Create/save/load map with objects and stairs |
+| M3 Profiles | 6 | M2 | Reusable player and monster profiles |
+| M4 Movement | 7–8 | M2, M3 | Validated path, budget, elevation and footprint |
+| M5 Combat | 9–10 | M3, M4 | Complete initiative/turns/HP encounter |
+| M6 Targeting and effects | 11 | M5 | Range/AoE preview and configurable statuses |
+| M7 Terrain | 12 | M4–M6 | Open/break terrain updates rules and views |
+| M8 Multiplayer completion | 13–14 | M1, M5–M7 | Five players, permissions, reconnect/resume |
+| M9 Playtest and polish | 15–16 | M8 | Run a complete live session and fix blockers |
+
+## M0 — initial sprint (week 1)
+| ID | Owner | Task | Acceptance |
+| --- | --- | --- | --- |
+| M0-01 | A+B | Init Git, agree branch/review process | README + docs tracked; no secrets |
+| M0-02 | A | Cargo workspace: grid-engine, combat-core, protocol, server, persistence | cargo check/test pass |
+| M0-03 | A | Axum health route and structured errors | /health returns expected JSON; test |
+| M0-04 | A | Postgres compose + migration baseline | clean DB boots; migration reproducible |
+| M0-05 | A | Versioned protocol and typed IDs | serialize roundtrip and fixture |
+| M0-06 | B | Vite React TS + R3F/Drei | app builds and shows empty tactical scene |
+| M0-07 | B | Feature folders, routing, UI theme | dashboard and battlefield routes |
+| M0-08 | B | API health and WS dev adapter | handles offline/online state |
+| M0-09 | A+B | CI and env example | fmt, lint, tests, build on PR |
+| M0-10 | A+B | Confirm rule profile, camera units and asset license policy | DECISIONS.md updated |
+
+**Do not start combat, auth provider integration or large asset creation during M0.**
+
+## M1 — vertical slice (weeks 2–3)
+A: implement logical grid/surface IDs, map fixture and read endpoint; room prototype with bounded map and token; validated cardinal move, room revision, duplicate request handling, initial public projection (dev identity only on localhost), WebSocket snapshots/deltas. Create tests.
+B: orthographic camera pan/zoom/rotate, lighting, ground grid, mesh hit testing, token selection and drag/click request, confirmed movement animation. Share room across two browsers. Add hover, reset camera and UI error.
+Gate: two independent clients render same server-provided 20x20 map, move a token, reject out-of-bounds and stale requests, converge after reconnect. Never permit dev auth on public deployment.
+
+## M2 — map editor (weeks 4–5)
+A: versioned map schema, validation limits, surface/edge objects, template CRUD and snapshot copying; tests for invalid ramps and overlapping levels.
+B: terrain palette, brush/fill/erase, layer/elevation controls, prop ghost preview, snap/rotate/delete, spawn points, undo/redo for editing, save/load, import/export JSON. Add first modular kit assets and gallery.
+Gate: recreate a small tavern with stairs to balcony, walls/door, multiple surfaces; reload without data loss. Edit template while an encounter exists; existing encounter remains unchanged.
+
+## M3 — character templates (week 6)
+A: profile schema/ownership, CRUD, uniqueness, typed abilities, resistances, speeds, external reference fields, spawn instances.
+B: character library/editor, portrait/model selection, import/export validated JSON, token size and character ownership settings.
+Gate: clone two enemy instances from same template; damage one without altering the other or the source template. Handle malformed import with useful error; no arbitrary file reads from external links.
+
+## M4 — movement & elevation (weeks 7–8)
+A: weighted graph/Dijkstra reachable area, A* or Dijkstra destination routing with admissible heuristic if used; edge blockers, difficult terrain, occupied footprints, stairs, configurable diagonal rules; validated action budget, teleport, forced movement, flight layer model.
+B: reachable overlay, path ruler, target highlighting, elevation marker, path animation, floor selector and accessible action feedback.
+Gate: movement budget correct after split moves; inaccessible path rejected, stairs work; large creature can't squeeze through blocked space; camera rotation doesn't change selection. DM override explicit and audited.
+
+## M5 — initiative & combat (weeks 9–10)
+A: encounter phases, initiative stable ties/manual order, resource reset, HP/temp HP/damage/healing/resistances, injected dice RNG, actions/bonus/reaction usage, manual adjudication, event audit and snapshots.
+B: encounter prep, initiative ribbon, health/status inspector, action controls, dice results, combat log, skip/end turn buttons and DM overrides.
+Gate: two-round combat can be run, including an out-of-turn reaction, healing, defeat, and DM edit. Persist every accepted transition; reject an unauthorized command.
+
+## M6 — targeting & effects (week 11)
+A: configurable distance/reach, target filters, sphere/cone/line/cube preview intersection, simple line of sight and cover flags, typed durations, concentration links, condition expiration.
+B: ruler, preview meshes/overlays, rotation of directional templates, affected targets, condition badges and editable effect dialog; DM confirms outcomes.
+Gate: a 3D area preview highlights eligible visible targets using one documented geometric rule; durations expire at documented boundary; concentration removal clears linked effects. Unknown rules remain manual.
+
+## M7 — interactive terrain (week 12)
+A: object definitions and state machine, damage/HP, edge changes, finite typed triggers and effects, bounded cascade, fall resolution prompts.
+B: interactive property panel, state meshes (closed/open/broken door, intact/collapsed bridge), VFX, DM interaction controls.
+Gate: opening a door enables crossing and visibility; breaking bridge removes surfaces, updates paths, flags unsupported occupants for DM resolution. Save/resume preserves damaged state.
+
+## M8 — complete multiplayer (weeks 13–14)
+A: production auth choice, invite/membership, scoped permissions, snapshot/revision/idempotency recovery, role-specific history/asset access; WebSocket origin and size/rate limits. Integration/security tests.
+B: lobby and invite UX, player and DM layouts, party visibility, manual fog reveal, spectator display, reconnection and error handling.
+Gate: 1 DM + 5 players access same room; no hidden enemies/traps/statistics in player snapshots, events, logs, errors or asset URLs. Reconnect after interrupted action and continue. Audit permissions on every command.
+
+## M9 — QA and playtest (weeks 15–16)
+A: profile server, review invariants; fix race/DB/recovery issues; backup/restore and release checklist.
+B: profile frame rate and GPU resources, accessible controls, browser compatibility, model and texture optimization, Playwright workflows.
+Gate: run a complete real encounter on representative devices and record usability findings. Fix critical data loss, permission leaks, crashes and desync before considering public use.
+
+## Test encounter: ruined waystation (original demo)
+A 20x20 original gothic battlefield with 5 PCs, 4 enemies, 2 elevations, a locked door, hidden pressure plate, difficult rubble, bridge and ranged enemy. Test initiative, split movement, attack distance, spell preview and saves, effect expiry, door opening, bridge collapse, hidden token reveal, reconnect, and saved encounter restore. Do not reuse published adventure maps or text without permission.
+
+## MVP cut line
+Must: map CRUD, editable terrain, reusable profiles, movement/budget/elevation, initiative, HP, basic conditions, distance/area previews, simple interactive state, DM/player roles, reconnect and persistence.
+Should if time: richer visibility, configurable diagonal metrics, undo of most recent safe action, spectator mode, import/export and custom effect builder.
+Later: multi-story cutaway polish, browser WASM preview, complete character sheet importing, dynamic fire propagation, user model upload moderation, community maps, procedural map generator, cinematic camera.
+Not planned: full tabletop rules automation, leveling, inventory economy, campaign wiki, physics-first destruction, voice/video.
+
+## Definition of Done
+- Reviewed acceptance criteria and relevant docs.
+- Implementation and schema/protocol consistency reviewed by other developer.
+- Unit + integration checks for normal and negative cases; E2E for user workflow if relevant.
+- No hidden-data leak, permissions bypass or credentials in repository.
+- CI passing (or blockers explicitly recorded); no generated file hand edits.
+- Docs and decisions updated; visual screenshot/asset proof when appropriate.
+- One scoped Git commit/PR; merge only after review.

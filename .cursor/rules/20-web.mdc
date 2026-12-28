@@ -1,0 +1,6 @@
+---
+description: React, TypeScript, Three.js and scene/UI conventions
+globs: "apps/web/**/*"
+alwaysApply: false
+---
+Read docs/ARCHITECTURE.md, docs/GAME_RULES.md and docs/ASSET_STANDARDS.md. Use strict TypeScript and feature-based modules. Keep canonical state in the revisioned room store; Three.js meshes render that state and never own game rules. Input sends requested actions, renders preview, reconciles server response. Dispose GPU resources and cache assets; use instancing for repeated geometry. Make DM and player controls accessible and visually distinct. Test state transitions and interaction; run lint/typecheck/test/build.

@@ -1,0 +1,99 @@
+# Architecture
+
+## 1. Product boundary
+One campaign contains reusable maps, character templates, assets and encounters. A DM builds a battlefield, spawns combatants, starts a room, controls hidden information, and adjudicates combat. Players join with assigned characters and request movement/actions. Full character leveling and lore management remain in Aurora/Obsidian. In-person screen mode may show party-filtered state without control.
+
+## 2. Stack and dependency direction
+- Web: React + TypeScript + Vite, Three.js/R3F/Drei, Tailwind/shadcn UI; Zustand for room state, TanStack Query for CRUD; GSAP optional.
+- Server: stable Rust, Axum, Tokio, Serde, SQLx, PostgreSQL; REST for CRUD, WebSocket for room commands and state changes.
+- Persistence: relational ownership with versioned JSONB content/snapshots, private object storage for production assets.
+- Tests: Rust unit/integration/proptest, Vitest, Playwright. GitHub Actions and Docker Compose.
+- Optional later: a pure Rust WASM adapter for local path previews; not required for M0 or M1.
+
+```mermaid
+flowchart TD
+  DM[DM UI] --> WEB[React and Three.js]
+  PL[Player UI] --> WEB
+  WEB --> API[REST and WebSocket gateway]
+  API --> ROOM[Single-writer room service]
+  ROOM --> CORE[combat-core]
+  CORE --> GRID[grid-engine]
+  ROOM --> PERSIST[Persistence adapters]
+  PERSIST --> DB[(PostgreSQL)]
+  API --> ASSET[Authorized asset delivery]
+```
+
+## 3. Repo layout (planned)
+```text
+apps/web/src/
+  app/                  # routes, app providers
+  features/             # campaigns, maps, profiles, rooms, combat
+  engine/               # R3F scene, input, camera, overlays, asset cache
+  stores/               # revisioned room state and local UI state
+  services/             # API and WebSocket adapters
+  types/generated/      # protocol outputs
+crates/
+  grid-engine/          # surface graph, costs, line of sight, geometry
+  combat-core/          # rules, commands, events, encounter aggregates
+  protocol/             # serialized envelopes and public DTOs
+  persistence/          # SQLx repositories and transaction adapters
+  server/               # endpoints, auth, room actors, projection
+  client-wasm/          # future optional pure logic adapter
+assets/source/          # .blend or original sources
+assets/generated/       # reproducible GLB output
+scripts/blender/
+docs/
+migrations/
+tests/
+```
+Dependency rule: server -> persistence/protocol/core; persistence -> domain types; combat-core -> grid-engine; grid-engine stays infrastructure-free; protocol DTOs hold no secrets. Use explicit domain-to-wire projections, not transparent serialization of the private aggregate.
+
+## 4. Coordinates and map graph
+Logical (x,y) are horizontal grid cells, z is elevation ticks (1 tick = 5 ft). Logical origin and positive axes fixed for each map. A surface node is (x,y,z); overlapping floors use separate z values. Use a distinct surface ID if two nodes share coordinates for a special reason. Walkable surfaces and edges represent allowed connections; walls/doors block edges, not necessarily cells. Stairs, ladders and ramps connect elevations. Flight is a separate traversal mode and occupancy check; don't connect every vertical node for walking.
+
+Render positions in Three.js as (x+0.5, z, y+0.5) world units for cell-centered origins. Tile surface top is exactly z; ground thickness extends down. Edges are world coordinates on integer cell boundaries. R3F uses Y-up. Blender uses Z-up, with exporter axis conversion described in ASSET_STANDARDS. World-to-grid picking resolves the hit surface, not a rounded floor projection.
+
+Use bounded maps initially (e.g. 40 x 40, z from -4 to +8), signed coordinates as appropriate, and validate all imported positions and object footprints. The editor exposes layer selection. Never infer gameplay collisions from decorative mesh geometry.
+
+## 5. Domain entities and lifecycle
+| Entity | Key fields |
+| --- | --- |
+| Campaign | id, owner, members, rule_profile |
+| CharacterTemplate | id, owner, name, AC, max_hp, speed_by_mode, stat modifiers, attacks/abilities, asset_id, external references |
+| MapTemplate | id, campaign_id, schema_version, surfaces, edges, objects, spawn points |
+| Encounter | id, map_template_id/version, copied terrain, participants, turn order, round, status, revision |
+| Combatant | id, template snapshot/ref, owner, grid position, footprint, current_hp, temp_hp, conditions, resources |
+| TerrainObject | id, type/definition ID, state, pose, hp, interaction config, collision/visibility metadata |
+| Effect | id, source, target, duration trigger, typed modifiers |
+| CombatEvent | room_id, seq, request_id, actor, type, payload, timestamp |
+| Asset | id, revision, private storage key, manifest metadata, provenance |
+
+Lifecycle: draft -> active -> paused -> active -> completed. Copy map and template data into encounter when spawned; edits to library content do not silently change ongoing encounters. Explicit synchronization requires confirmation. Combatant health/state only persists to original profile via explicit DM operation. Store current snapshot and event log transactionally; use a version per snapshot.
+
+## 6. Command and network contract
+Every room has one ordered writer (Tokio actor/channel or mutex-protected aggregate with short critical section). Authenticate connection, resolve membership and role on server. Command envelope includes protocol_version, request_id (UUID), room_id, expected_revision, type, payload. Actor identity derived from session, never trusted from body.
+Example:
+```json
+{"protocolVersion":1,"requestId":"b8da37ee-e2cf-47ae-b801-8a32820d86c9","roomId":"room-1","expectedRevision":12,"type":"move","payload":{"entityId":"pc-1","destination":{"x":3,"y":5,"z":0}}}
+```
+Server validates input shape/limits, permissions, turn and current revision; computes path/cost or applies command; persists state + audit data atomically; broadcasts role-filtered view events only after commit. Retry request IDs return prior outcome, not a second effect. Bound idempotency retention (document retry window); reject stale revisions with resync instruction. If persistence fails, publish no successful mutation.
+```json
+{"type":"entity_moved","protocolVersion":1,"requestId":"b8da37ee-e2cf-47ae-b801-8a32820d86c9","revision":13,"payload":{"entityId":"pc-1","position":{"x":3,"y":5,"z":0},"movementRemaining":15}}
+```
+Use per-client stream sequencing or a filtered snapshot refresh on gaps; global revisions can skip due to hidden actions. Do not expose hidden details via error messages, counts, event logs, or secret asset URLs. Avoid broadcasting full internal aggregates. Commands may return a preview endpoint for legal moves and range using only authorized data; avoid hidden-obstacle oracle leaks.
+
+## 7. Interface and permissions
+REST (planned): /health, /api/v1/campaigns, /maps, /characters, /assets, /encounters, /rooms, room invites and membership; query by authorized owner/campaign. WS: /api/v1/rooms/:id/ws. Use same-origin production proxy, TLS, secure session/token scheme, expiration and revocation. No secrets in URLs/logs. Invite codes should expire and be scoped; validate WebSocket origin and every message. Bound message size, map size, upload type/size, and rate. Use private files or token-gated asset delivery when assets reveal hidden state.
+DM: edit terrain, spawn, reveal, override and resolve combat. Player: assigned tokens only and visible battlefield. Spectator: no writes. Check permission for every command including undo, history and measurement. Reconnect uses filtered snapshot and resumes; no hidden data in browser devtools.
+
+## 8. Frontend
+Dashboard/campaign, character library, map library/editor, encounter prep, DM/player/spectator combat screens. A shared revisioned store tracks current public view and active selection; REST cache manages CRUD; animations interpolate confirmed states; movement previews are tentative. Use separate scene layers for surfaces, walls, props, tokens, overlays and camera/input. Use reusable instanced meshes and resource cleanup; don't store mutable Three.js objects in serialized state. Switch camera to top-down for precise targeting; allow pan/zoom/90-degree rotation.
+Map editor command history can be client-local before save. Combat undo is server-authorized (see GAME_RULES). Render selected elevation or cutaway roofs; selection must work independently of camera orientation.
+
+## 9. Storage
+Relational user, campaign, membership and assets tables; versioned map/template/encounter JSONB; snapshots plus combat_events unique(room_id, sequence) and unique scoped request id; server owns migrations and revision checking. Either persist all authoritative encounter state in a snapshot or define normalized child rows as canonical, not both as independent truth. Initial approach: snapshot as truth and projections for list views. Use transactions + optimistic revision compare; backups and restore drills before public deployment.
+
+## 10. Testing and deployment
+M0: local Compose PostgreSQL; dev server and Vite; CI fmt, clippy, unit, lint/typecheck/build. M1: two browser sessions with Rust movement and one shared room; then persistence/roles, then combat.
+Tests: weighted graph, blockers/edge cases, footprint/height, rejected actions no state change, idempotency, persistence failure, reconnect, role-filtered messages and asset access, UI accessibility. Property-test invariant: a successful legal walk never crosses blocked edge or spends beyond budget. Use deterministic injected RNG for dice tests.
+Production later: HTTPS gateway, static web build, Rust service, PostgreSQL, asset storage. One instance with room affinity initially; if scaling horizontally, coordinate single writer ownership. Health/readiness, structured logs without secrets, DB backups, migration rollback plan. Target 40x40 and 30 combatants with 6 concurrent browsers; benchmark actual hardware, not promises.

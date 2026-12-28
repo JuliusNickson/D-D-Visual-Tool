@@ -1,0 +1,6 @@
+---
+description: Rust combat, grid, persistence, server and protocol conventions
+globs: "crates/**/*.rs, crates/**/Cargo.toml, migrations/**/*.sql"
+alwaysApply: false
+---
+Read docs/ARCHITECTURE.md and docs/GAME_RULES.md. Domain crates are deterministic and infrastructure-free. Use newtypes and typed Result; validate permission and invariants before applying mutations. Single writer per room, transactional persistence, idempotent command IDs, filtered snapshots/events. Add tests for invalid requests, boundary cases, duplicate commands, and hidden-data leaks. Run fmt, clippy and cargo test. Update shared contracts with corresponding client type generation.

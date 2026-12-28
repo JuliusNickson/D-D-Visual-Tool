@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "blender_version": "4.3.2",
+  "units": "1 Blender unit = 1 scene unit = 5 ft nominal grid cell",
+  "axes": "Blender Z-up, -Y forward; glTF Y-up, +Z forward",
+  "assets": [
+    {
+      "id": "dungeon_floor_stone",
+      "family": "dungeon_floor_stone",
+      "state": "default",
+      "category": "terrain",
+      "file": "dungeon_floor_stone.glb",
+      "placement": "cell",
+      "pivot": "cell_top_center",
+      "footprint": [
+        1,
+        1
+      ],
+      "collision_hint": "walkable_surface",
+      "triangles_estimate": 188,
+      "provenance": "Original procedural geometry; generator included."
+    },
+    {
+      "id": "dungeon_wall_intact",
+      "family": "dungeon_wall",
+      "state": "intact",
+      "category": "wall",
+      "file": "dungeon_wall_intact.glb",
+      "placement": "edge",
+      "pivot": "edge_base_center",
+      "footprint": [
+        1,
+        1
+      ],
+      "collision_hint": "block_edge",
+      "triangles_estimate": 264,
+      "provenance": "Original procedural geometry; generator included."
+    },
+    {
+      "id": "dungeon_wall_broken",
+      "family": "dungeon_wall",
+      "state": "broken",
+      "category": "wall",
+      "file": "dungeon_wall_broken.glb",
+      "placement": "edge",
+      "pivot": "edge_base_center",
+      "footprint": [
+        1,
+        1
+      ],
+      "collision_hint": "unblocked_edge",
+      "triangles_estimate": 132,
+      "provenance": "Original procedural geometry; generator included."
+    },
+    {
+      "id": "dungeon_door_closed",
+      "family": "dungeon_door",
+      "state": "closed",
+      "category": "door",
+      "file": "dungeon_door_closed.glb",
+      "placement": "edge",
+      "pivot": "edge_base_center",
+      "footprint": [
+        1,
+        1
+      ],
+      "collision_hint": "block_edge",
+      "triangles_estimate": 396,
+      "provenance": "Original procedural geometry; generator included."
+    },
+    {
+      "id": "dungeon_door_open",
+      "family": "dungeon_door",
+      "state": "open",
+      "category": "door",
+      "file": "dungeon_door_open.glb",
+      "placement": "edge",
+      "pivot": "edge_base_center",
+      "footprint": [
+        1,
+        1
+      ],
+      "collision_hint": "unblocked_edge",
+      "triangles_estimate": 396,
+      "provenance": "Original procedural geometry; generator included."
+    },
+    {
+      "id": "dungeon_stairs_up",
+      "family": "dungeon_stairs_up",
+      "state": "default",
+      "category": "structure",
+      "file": "dungeon_stairs_up.glb",
+      "placement": "cell",
+      "pivot": "lower_cell_center",
+      "footprint": [
+        1,
+        2
+      ],
+      "collision_hint": "connect_surface",
+      "triangles_estimate": 220,
+      "provenance": "Original procedural geometry; generator included.",
+      "surface_hint": {
+        "from": [
+          0,
+          0,
+          0
+        ],
+        "to": [
+          0,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "id": "dungeon_crate",
+      "family": "dungeon_crate",
+      "state": "default",
+      "category": "prop",
+      "file": "dungeon_crate.glb",
+      "placement": "cell",
+      "pivot": "ground_center",
+      "footprint": [
+        1,
+        1
+      ],
+      "collision_hint": "optional_block_cell",
+      "triangles_estimate": 132,
+      "provenance": "Original procedural geometry; generator included."
+    },
+    {
+      "id": "token_base_generic",
+      "family": "token_base_generic",
+      "state": "default",
+      "category": "token",
+      "file": "token_base_generic.glb",
+      "placement": "cell",
+      "pivot": "ground_center",
+      "footprint": [
+        1,
+        1
+      ],
+      "collision_hint": "none",
+      "triangles_estimate": 136,
+      "provenance": "Original procedural geometry; generator included."
+    }
+  ]
+}
