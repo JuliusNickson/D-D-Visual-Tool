@@ -36,7 +36,7 @@ Schedule is a planning estimate: 16 weeks for two consistent part-time developer
 
 ## M1 — vertical slice (weeks 2–3)
 
-See [project status](PROJECT_STATUS.md) for branch availability and the [Cursor handoff](CURSOR_HANDOFF.md) for the client workflow.
+See [project status](PROJECT_STATUS.md) for the completed M1 checks and the [Cursor handoff](CURSOR_HANDOFF.md) for the client acceptance record.
 
 | ID | Owner | Deliverable | Evidence |
 | --- | --- | --- | --- |

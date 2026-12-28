@@ -6,7 +6,7 @@ Build a combat-first, 2.5D virtual tabletop. The first playable goal is a shared
 
 At the start of a task, read AGENTS.md and docs/PROJECT_STATUS.md, then locate the active gate in docs/DEVELOPMENT_PLAN.md. Inspect the current branch and existing tests before changing files. Follow the user's requested scope.
 
-While M1 is open, the next frontend task is docs/CURSOR_HANDOFF.md. Preserve the 3D preview and connect the live scene to the Rust room. A green connectivity indicator alone cannot establish synchronization. Verify an actual move in two browser contexts.
+M1 shared movement is complete. Preserve the 3D preview and the live room at `/battlefield/live`. The next frontend milestone is the M2 map editor. A green connectivity indicator alone cannot establish synchronization.
 
 Cursor owns apps/web. Codex owns crates, migrations, generated shared contracts and Blender tooling. Coordinate changes across those boundaries. Keep Rust authoritative and hidden information off unauthorized clients. Never invent wire types, credentials, asset sources or rulebook content.
 

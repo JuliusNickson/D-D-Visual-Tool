@@ -3,7 +3,7 @@ description: React, TypeScript, Three.js and live-room integration
 globs: "apps/web/**/*"
 alwaysApply: false
 ---
-Read docs/ARCHITECTURE.md, docs/GAME_RULES.md and docs/ASSET_STANDARDS.md. For M1, follow docs/CURSOR_HANDOFF.md in order. Check for the Rust room contract before writing networking code.
+Read docs/ARCHITECTURE.md, docs/GAME_RULES.md and docs/ASSET_STANDARDS.md. Keep the M1 live room working. Check for the Rust room contract before writing networking code.
 
 - Reuse Battlefield, TacticalCamera, InstancedAsset, TokenView, TileHighlight, coordinates and picking. Keep the offline preview explicit. Drive live geometry, labels, selection and roster from one public snapshot.
 - Use strict TypeScript. Import generated room types from shared/protocol.ts and validate incoming JSON at runtime. Keep socket lifecycle in services, the revisioned room state in one store and transient interactions in the UI.

@@ -1,6 +1,6 @@
 # D-D Visual Tool — Tactical Tabletop
 
-An original combat-focused D&D-compatible virtual tabletop: Rust authoritative backend, React/TypeScript and Three.js visualization. M1 backend prototype with an M0 scene preview. No official D&D affiliation.
+An original combat-focused D&D-compatible virtual tabletop: Rust authoritative backend, React/TypeScript and Three.js visualization. M1 shared battlefield with a local preview and a live demo room. No official D&D affiliation.
 
 ## Prerequisites
 
@@ -28,7 +28,7 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The workshop links to the 3D grid preview. Health endpoint: http://127.0.0.1:3001/health. WebSocket status turns connected after the versioned hello/ping/pong handshake. A missing database is reported as not configured, not falsely marked connected. Vite proxies the same-origin HTTP and WS requests to port 3001. The grid still uses local preview data. See the [M1 room guide](docs/M1_BACKEND.md) for the live map, socket and frontend integration steps.
+Open http://127.0.0.1:5173. The workshop links to the 3D grid preview at `/battlefield` and the live demo room at `/battlefield/live`. Health endpoint: http://127.0.0.1:3001/health. WebSocket status turns connected after the versioned hello/ping/pong handshake. A missing database is reported as not configured, not falsely marked connected. Vite proxies the same-origin HTTP and WS requests to port 3001. The preview uses local mock data. The live room renders the Rust snapshot and confirmed Scout moves. See the [M1 room guide](docs/M1_BACKEND.md) for the live map and socket contract. Start the API before opening the live room, and restart it to restore the spawn positions.
 
 ### Add local PostgreSQL
 
@@ -85,7 +85,7 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 | File | Purpose |
 | --- | --- |
 | docs/PROJECT_STATUS.md | Shipped work, checks and remaining gaps |
-| docs/CURSOR_HANDOFF.md | Next implementation steps and acceptance test |
+| docs/CURSOR_HANDOFF.md | Completed M1 live-movement steps and acceptance test |
 | AGENTS.md | Shared agent operating instructions |
 | .cursor/rules/ | Focused editor rules |
 | docs/ARCHITECTURE.md | System boundaries, state, protocol and deployment |
@@ -102,7 +102,7 @@ The initial application is a development scaffold, not a usable combat system. I
 
 ## Start a Cursor session
 
-> Read AGENTS.md, docs/PROJECT_STATUS.md and docs/CURSOR_HANDOFF.md. Check the current branch and implement the first unfinished M1 step. Preserve the local battlefield preview and use the Rust contract for live state. Report which checks ran and what still blocks shared movement.
+> Read AGENTS.md, docs/PROJECT_STATUS.md and docs/DEVELOPMENT_PLAN.md. Check the current branch and implement the next unfinished milestone. Preserve the local battlefield preview and the live room. Report which checks ran and what still blocks the active gate.
 
 ## First asset-agent prompt
 

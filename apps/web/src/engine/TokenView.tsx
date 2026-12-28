@@ -1,8 +1,8 @@
 import { useGLTF } from '@react-three/drei'
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Vector3 } from 'three'
-import type { MockToken } from './mockBattlefield'
+import { Vector3, type Group } from 'three'
+import type { SceneToken } from './sceneData'
 import { cellCenter } from './coordinates'
 import { starterAssetUrl } from './starterAssets'
 
@@ -11,9 +11,7 @@ const TEAM_COLOR = {
   enemy: '#cd635e',
 } as const
 
-// Keep labels above the piece even when the camera looks straight down.
-// Each label lives exactly as long as its mounted token, including in StrictMode.
-function TokenLabel({ token }: { token: MockToken }) {
+function TokenLabel({ token, group }: { token: SceneToken; group: RefObject<Group | null> }) {
   const canvas = useThree((state) => state.gl.domElement)
   const label = useRef<HTMLSpanElement | null>(null)
   const point = useMemo(() => new Vector3(), [])
@@ -21,6 +19,8 @@ function TokenLabel({ token }: { token: MockToken }) {
     const element = document.createElement('span')
     element.className = 'token-label'
     element.setAttribute('aria-hidden', 'true')
+    element.dataset.tokenId = token.id
+    element.dataset.cell = `${token.cell.x},${token.cell.y},${token.cell.z}`
     element.textContent = token.name
     canvas.parentElement?.appendChild(element)
     label.current = element
@@ -28,12 +28,13 @@ function TokenLabel({ token }: { token: MockToken }) {
       element.remove()
       label.current = null
     }
-  }, [canvas, token.name])
+  }, [canvas, token.cell.x, token.cell.y, token.cell.z, token.id, token.name])
   useFrame(({ camera, size }) => {
     const element = label.current
-    if (!element) return
+    const node = group.current
+    if (!element || !node) return
     camera.updateMatrixWorld()
-    point.set(...cellCenter(token.cell)).project(camera)
+    point.copy(node.position).project(camera)
     const left = Math.round((point.x + 1) * size.width / 2)
     const top = Math.round((1 - point.y) * size.height / 2 - camera.zoom * 0.5 - 3)
     const transform = `translate(${left}px, ${top}px) translate(-50%, -100%)`
@@ -42,13 +43,44 @@ function TokenLabel({ token }: { token: MockToken }) {
   return null
 }
 
-export function TokenView({ token, selected }: { token: MockToken; selected: boolean }) {
+export function TokenView({
+  token,
+  selected,
+  reducedMotion,
+}: {
+  token: SceneToken
+  selected: boolean
+  reducedMotion: boolean
+}) {
   const gltf = useGLTF(starterAssetUrl(token.assetId))
   const model = useMemo(() => gltf.scene.clone(true), [gltf.scene])
+  const group = useRef<Group>(null)
+  const invalidate = useThree((state) => state.invalidate)
   const [x, y, z] = cellCenter(token.cell)
+  const placed = useRef(false)
+  const setGroup = (node: Group | null) => {
+    group.current = node
+    if (!node || placed.current) return
+    node.position.set(x, y, z)
+    placed.current = true
+  }
+  useEffect(() => {
+    invalidate()
+  }, [invalidate, token.cell.x, token.cell.y, token.cell.z])
+  useFrame((_, delta) => {
+    const node = group.current
+    if (!node) return
+    const target = new Vector3(x, y, z)
+    if (reducedMotion || node.position.distanceTo(target) < 0.01) {
+      if (!node.position.equals(target)) node.position.copy(target)
+      return
+    }
+    node.position.lerp(target, 1 - Math.exp(-delta * 10))
+    invalidate()
+  })
   return (
     <group
-      position={[x, y, z]}
+      ref={setGroup}
       rotation={[0, token.facingYaw, 0]}
       userData={{ gameplay: 'token', tokenId: token.id, cell: token.cell }}
     >
@@ -63,7 +95,7 @@ export function TokenView({ token, selected }: { token: MockToken; selected: boo
           <meshBasicMaterial color="#d6b77a" />
         </mesh>
       ) : null}
-      <TokenLabel token={token} />
+      <TokenLabel token={token} group={group} />
     </group>
   )
 }

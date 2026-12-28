@@ -41,6 +41,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), starterKitPlugin()],
   server: {
     host: '127.0.0.1',
+    fs: { allow: [path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')] },
     proxy: { '/health': api, '/api': { target: api, ws: true } },
   },
 })

@@ -3,6 +3,7 @@ import { Link, NavLink, Route, Routes } from 'react-router-dom'
 import { useConnection } from '../services/useConnection'
 
 const Battlefield = lazy(() => import('../engine/Battlefield').then((module) => ({ default: module.Battlefield })))
+const LiveBattlefield = lazy(() => import('../engine/Battlefield').then((module) => ({ default: module.LiveBattlefield })))
 
 function Dashboard() {
   return <div className="dashboard">
@@ -26,7 +27,8 @@ export function App() {
       <Link to="/" className="brand">TACTICAL<span>TABLETOP</span></Link>
       <nav aria-label="Main navigation">
         <NavLink end to="/">Workshop</NavLink>
-        <NavLink to="/battlefield">Battlefield</NavLink>
+        <NavLink end to="/battlefield">Battlefield</NavLink>
+        <NavLink to="/battlefield/live">Live room</NavLink>
       </nav>
       <div className="connection" aria-live="polite">
         <p><span className={health.data?.status === 'ok' && !health.isError ? 'dot good' : 'dot'} /> API: {health.isPending ? 'checking' : health.isError ? 'offline' : health.data?.status === 'ok' ? 'online' : 'degraded'}</p>
@@ -38,6 +40,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/battlefield" element={<Suspense fallback={<p>Loading scene…</p>}><Battlefield /></Suspense>} />
+        <Route path="/battlefield/live" element={<Suspense fallback={<p>Loading scene…</p>}><LiveBattlefield /></Suspense>} />
         <Route path="*" element={<><h1>Page not found</h1><Link to="/">Return to workshop</Link></>} />
       </Routes>
     </main>

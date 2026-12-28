@@ -1,6 +1,6 @@
 # M1 local room and Cursor handoff
 
-Start the API with `cargo run --locked -p server` and the web app as described in the [README](../README.md). Keep both on loopback. Vite already proxies HTTP and WebSocket traffic under `/api`. No database is needed.
+Start the API with `cargo run --locked -p server` and the web app as described in the [README](../README.md). Keep both on loopback. Vite already proxies HTTP and WebSocket traffic under `/api`. No database is needed. The live battlefield is at `/battlefield/live`. Restart the API to restore spawn positions.
 
 ## Connect the battlefield
 

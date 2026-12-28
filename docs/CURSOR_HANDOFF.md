@@ -1,4 +1,6 @@
-# Cursor’s next task · M1 shared movement
+# Cursor’s M1 task · shared movement
+
+**Status** — Complete. The live room is at `/battlefield/live`. Keep this file as the acceptance record. The next milestone is M2 in [the development plan](DEVELOPMENT_PLAN.md).
 
 **Goal** — Select the Scout in browser A, click the adjacent cell to the east, and see the same confirmed movement in browsers A and B. A rejected move leaves both tokens in place. Reloading B restores the current room.
 
@@ -41,9 +43,9 @@ VTT_EXPECT_API=1 npm --prefix apps/web run test:e2e
 
 The API flag enables the existing handshake test. Add a separate Playwright scenario using two independent browser contexts and real room traffic. Keep offline preview tests deterministic. Configure the live run to fail if the room is missing.
 
-- [ ] Both browsers show the Scout at (9, 9, 0) and Sentry at (8, 9, 0) with four blocked cells. Verify visible positions, not just socket messages.
-- [ ] Request (9, 8, 0) from spawn. Show a blocked reason without movement. Sentry cannot be controlled.
-- [ ] A clicks (10, 9, 0). Both browsers show the Scout there after exactly one revision. Rotate one view and verify cell selection still works.
-- [ ] Disconnect B. Move A to (10, 10, 0), reconnect B and verify both show the latest position. Verify stale requests and out-of-bounds input leave state unchanged.
-- [ ] Unit-test invalid frames, duplicate events, lost revisions, stale rejections and a new snapshot with a lower revision after restart.
-- [ ] Record the checks, any skipped cases and remaining gaps in [project status](PROJECT_STATUS.md). Only mark M1 complete after the rendered two-browser scenario passes.
+- [x] Both browsers show the Scout at (9, 9, 0) and Sentry at (8, 9, 0) with four blocked cells. Verify visible positions, not just socket messages.
+- [x] Request (9, 8, 0) from spawn. Show a blocked reason without movement. Sentry cannot be controlled.
+- [x] A clicks (10, 9, 0). Both browsers show the Scout there after exactly one revision. Rotate one view and verify cell selection still works.
+- [x] Disconnect B. Move A to (10, 10, 0), reconnect B and verify both show the latest position. Verify stale requests and out-of-bounds input leave state unchanged.
+- [x] Unit-test invalid frames, duplicate events, lost revisions, stale rejections and a new snapshot with a lower revision after restart.
+- [x] Record the checks, any skipped cases and remaining gaps in [project status](PROJECT_STATUS.md). Only mark M1 complete after the rendered two-browser scenario passes.

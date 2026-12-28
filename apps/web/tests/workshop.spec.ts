@@ -9,14 +9,14 @@ test('workshop navigates to the 3D scene and camera controls', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Rotate camera clockwise' })).toBeVisible()
   await expect(page.locator('canvas')).toBeVisible()
   await page.getByRole('button', { name: /Warden/ }).click()
-  await expect(page.getByRole('status')).toHaveText('Selected Warden (ally)')
+  await expect(page.getByRole('status', { name: 'Selection' })).toHaveText('Selected Warden (ally)')
   await page.getByRole('button', { name: 'Rotate camera counterclockwise' }).click()
   await page.getByRole('button', { name: 'Top-down view' }).click()
   await expect(page.getByRole('button', { name: 'Isometric view' })).toBeVisible()
-  await expect(page.getByRole('status')).toHaveText('Selected Warden (ally)')
+  await expect(page.getByRole('status', { name: 'Selection' })).toHaveText('Selected Warden (ally)')
   await page.getByRole('button', { name: 'Reset camera' }).click()
   await expect(page.getByText('View: isometric')).toBeVisible()
-  await expect(page.getByRole('status')).toHaveText('Selected Warden (ally)')
+  await expect(page.getByRole('status', { name: 'Selection' })).toHaveText('Selected Warden (ally)')
 })
 
 test('live API and WebSocket handshake', async ({ page }) => {
@@ -40,7 +40,7 @@ test('top-down picking distinguishes a raised tile and both labeled tokens', asy
   const clickCell = (x: number, y: number) => canvas.click({
     position: { x: rect.width / 2 + (x - 9.5) * 25, y: rect.height / 2 + (y - 9.5) * 25 },
   })
-  const status = page.getByRole('status')
+  const status = page.getByRole('status', { name: 'Selection' })
   await clickCell(8, 3)
   await expect(status).toHaveText('Selected Warden (ally)')
   await clickCell(12, 12)

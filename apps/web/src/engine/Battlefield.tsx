@@ -1,10 +1,10 @@
 import { useGLTF } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
-import { Component, Suspense, useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import * as THREE from 'three'
 import { CAMERA_DISTANCE, cameraOffset, commandFromKey, defaultPose, type CameraCommand } from './cameraPose'
 import { InstancedAsset } from './InstancedAsset'
-import { MAP_SIZE, MOCK_BATTLEFIELD, MOCK_NOTICE, mockAssetIds } from './mockBattlefield'
+import { mockAssetIds } from './mockBattlefield'
 import {
   firstResolvedHit,
   hoverStatus,
@@ -13,13 +13,13 @@ import {
   type GameplayHit,
   type GameplayNode,
 } from './picking'
+import { liveScene, previewScene, type SceneData, type SceneToken } from './sceneData'
 import { starterAssetUrl } from './starterAssets'
 import { TacticalCamera, type CameraApi } from './TacticalCamera'
 import { TileHighlight } from './TileHighlight'
 import { TokenView } from './TokenView'
-
-const INITIAL_POSE = defaultPose(MAP_SIZE)
-const INITIAL_OFFSET = cameraOffset(INITIAL_POSE.polar, INITIAL_POSE.yaw, CAMERA_DISTANCE)
+import { useRoomSocket } from '../services/useRoomSocket'
+import { useRoomStore } from '../stores/roomStore'
 
 class SceneErrorBoundary extends Component<{ children: ReactNode }, { message: string | null }> {
   state = { message: null as string | null }
@@ -125,7 +125,26 @@ function BattlefieldPointer({
   return null
 }
 
+function BlockedCells({ cells }: { cells: SceneData['blocked'] }) {
+  return (
+    <group>
+      {cells.map((cell) => (
+        <mesh
+          key={`${cell.x},${cell.y},${cell.z}`}
+          position={[cell.x + 0.5, cell.z + 0.03, cell.y + 0.5]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          userData={{ gameplay: 'ignore' }}
+        >
+          <planeGeometry args={[0.72, 0.72]} />
+          <meshBasicMaterial color="#cd635e" transparent opacity={0.55} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
 function BattlefieldScene({
+  scene,
   apiRef,
   reducedMotion,
   hoverCell,
@@ -135,6 +154,7 @@ function BattlefieldScene({
   onPick,
   onViewChange,
 }: {
+  scene: SceneData
   apiRef: RefObject<CameraApi | null>
   reducedMotion: boolean
   hoverCell: { x: number; y: number; z: number } | null
@@ -150,22 +170,19 @@ function BattlefieldScene({
       <ambientLight intensity={0.72} />
       <directionalLight position={[12, 18, 8]} intensity={1.7} color="#d9a65e" />
       <directionalLight position={[-10, 8, -6]} intensity={0.4} color="#9cbac5" />
-      <TacticalCamera apiRef={apiRef} mapSize={MAP_SIZE} reducedMotion={reducedMotion} onViewChange={onViewChange} />
+      <TacticalCamera apiRef={apiRef} mapSize={scene.mapSize} reducedMotion={reducedMotion} onViewChange={onViewChange} />
       <Suspense fallback={null}>
         <InstancedAsset
           url={starterAssetUrl('dungeon_floor_stone')}
-          placements={MOCK_BATTLEFIELD.floorPlacements}
-          surfaces={MOCK_BATTLEFIELD.surfaces}
+          placements={scene.floorPlacements}
+          surfaces={scene.surfaces}
         />
-        {MOCK_BATTLEFIELD.pieceGroups.map((group) => (
-          <InstancedAsset
-            key={group.assetId}
-            url={starterAssetUrl(group.assetId)}
-            placements={group.placements}
-          />
+        {scene.pieceGroups.map((group) => (
+          <InstancedAsset key={group.assetId} url={starterAssetUrl(group.assetId)} placements={group.placements} />
         ))}
-        {MOCK_BATTLEFIELD.tokens.map((token) => (
-          <TokenView key={token.id} token={token} selected={selectedTokenId === token.id} />
+        <BlockedCells cells={scene.blocked} />
+        {scene.tokens.map((token) => (
+          <TokenView key={token.id} token={token} selected={selectedTokenId === token.id} reducedMotion={reducedMotion} />
         ))}
       </Suspense>
       {hoverCell ? <TileHighlight cell={hoverCell} tone="hover" /> : null}
@@ -182,25 +199,55 @@ function applyCameraKey(api: CameraApi | null, key: string) {
   return true
 }
 
-export function Battlefield() {
+function rosterLabel(token: SceneToken) {
+  return `${token.name}, ${token.role}, cell ${token.cell.x}, ${token.cell.y}, elevation ${token.cell.z}`
+}
+
+export function BattlefieldView({
+  scene,
+  roomMessage,
+  onDestination,
+}: {
+  scene: SceneData
+  roomMessage?: string
+  onDestination?: (token: SceneToken, cell: SceneToken['cell']) => void
+}) {
   const reducedMotion = useReducedMotion()
   const cameraApi = useRef<CameraApi>(null)
   const [view, setView] = useState<'top-down' | 'isometric'>('isometric')
   const [hover, setHover] = useState<GameplayHit | null>(null)
   const [selectedCell, setSelectedCell] = useState<GameplayHit['cell'] | null>(null)
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null)
+  const selectedToken = scene.tokens.find((token) => token.id === selectedTokenId) ?? null
   const onPick = useCallback((hit: GameplayHit | null) => {
-    const next = selectionFromPick(MOCK_BATTLEFIELD.tokens, hit)
+    if (hit?.tokenId) {
+      const next = selectionFromPick(scene.tokens, hit)
+      setSelectedCell(next.cell)
+      setSelectedTokenId(next.tokenId)
+      return
+    }
+    if (hit && selectedToken && onDestination) {
+      onDestination(selectedToken, hit.cell)
+      return
+    }
+    const next = selectionFromPick(scene.tokens, hit)
     setSelectedCell(next.cell)
     setSelectedTokenId(next.tokenId)
-  }, [])
+  }, [onDestination, scene.tokens, selectedToken])
   const onHover = useCallback((hit: GameplayHit | null) => setHover(hit), [])
+  useEffect(() => {
+    if (!selectedToken) return
+    setSelectedCell(selectedToken.cell)
+  }, [selectedToken])
   const runCommand = (command: CameraCommand) => cameraApi.current?.apply(command)
   const topDown = view === 'top-down'
+  const pose = defaultPose(scene.mapSize)
+  const offset = cameraOffset(pose.polar, pose.yaw, CAMERA_DISTANCE)
+  const statusTokens = scene.tokens.map((token) => ({ id: token.id, name: token.name, team: token.role }))
   return (
     <section className="battlefield" aria-label="3D battlefield">
       <div className="scene-toolbar">
-        <span>20 × 20 LOCAL MOCK</span>
+        <span>{scene.title}</span>
         <div className="toolbar-actions">
           <button type="button" onClick={() => runCommand({ type: 'rotate', direction: -1 })}>Rotate camera clockwise</button>
           <button type="button" onClick={() => runCommand({ type: 'rotate', direction: 1 })}>Rotate camera counterclockwise</button>
@@ -213,9 +260,25 @@ export function Battlefield() {
           className="canvas-wrap"
           tabIndex={0}
           role="application"
-          aria-label="Tactical map. Arrow keys pan, plus and minus zoom, Q and E rotate by 90 degrees, T toggles top-down, R resets the camera."
+          aria-label="Tactical map. Arrow keys pan, plus and minus zoom, Q and E rotate by 90 degrees, T toggles top-down, R resets the camera. Shift and an arrow key moves the selected controllable token."
           onPointerDown={(event) => event.currentTarget.focus()}
           onKeyDown={(event) => {
+            if (event.shiftKey && selectedToken && onDestination) {
+              const step = event.key === 'ArrowRight' ? { x: 1, y: 0 }
+                : event.key === 'ArrowLeft' ? { x: -1, y: 0 }
+                  : event.key === 'ArrowUp' ? { x: 0, y: -1 }
+                    : event.key === 'ArrowDown' ? { x: 0, y: 1 }
+                      : null
+              if (step) {
+                event.preventDefault()
+                onDestination(selectedToken, {
+                  x: selectedToken.cell.x + step.x,
+                  y: selectedToken.cell.y + step.y,
+                  z: selectedToken.cell.z,
+                })
+                return
+              }
+            }
             if (applyCameraKey(cameraApi.current, event.key)) event.preventDefault()
           }}
         >
@@ -223,12 +286,8 @@ export function Battlefield() {
             orthographic
             frameloop="demand"
             camera={{
-              position: [
-                INITIAL_POSE.target[0] + INITIAL_OFFSET[0],
-                INITIAL_POSE.target[1] + INITIAL_OFFSET[1],
-                INITIAL_POSE.target[2] + INITIAL_OFFSET[2],
-              ],
-              zoom: INITIAL_POSE.zoom,
+              position: [pose.target[0] + offset[0], pose.target[1] + offset[1], pose.target[2] + offset[2]],
+              zoom: pose.zoom,
               near: 0.1,
               far: 400,
             }}
@@ -236,6 +295,7 @@ export function Battlefield() {
             fallback={<p className="canvas-fallback">WebGL is unavailable on this device.</p>}
           >
             <BattlefieldScene
+              scene={scene}
               apiRef={cameraApi}
               reducedMotion={reducedMotion}
               hoverCell={hover?.cell ?? null}
@@ -251,25 +311,81 @@ export function Battlefield() {
       <p className="scene-readout">
         <span>{topDown ? 'View: top-down' : 'View: isometric'}</span>
         <span>{hoverStatus(hover?.cell ?? null)}</span>
-        <span role="status">{selectionStatus({ cell: selectedCell, tokenId: selectedTokenId }, MOCK_BATTLEFIELD.tokens)}</span>
-        <span className="mock-note">{MOCK_NOTICE}</span>
+        <span role="status" aria-label="Selection">{selectionStatus({ cell: selectedCell, tokenId: selectedTokenId }, statusTokens)}</span>
+        <span className="mock-note">{scene.notice}</span>
+        {scene.mode === 'live' ? <span>{scene.blocked.length} blocked cells</span> : null}
+        {roomMessage ? <span role="status" aria-label="Room status">{roomMessage}</span> : null}
       </p>
-      <ul className="token-roster" aria-label="Mock tokens">
-        {MOCK_BATTLEFIELD.tokens.map((token) => (
+      <ul className="token-roster" aria-label={scene.mode === 'live' ? 'Room tokens' : 'Mock tokens'}>
+        {scene.tokens.map((token) => (
           <li key={token.id}>
             <button
               type="button"
               aria-pressed={selectedTokenId === token.id}
-              onClick={() => onPick({ cell: token.cell, tokenId: token.id })}
+              data-cell={`${token.cell.x},${token.cell.y},${token.cell.z}`}
+              onClick={() => {
+                setSelectedCell(token.cell)
+                setSelectedTokenId(token.id)
+              }}
             >
-              {token.name}, {token.team}, cell {token.cell.x}, {token.cell.y}, elevation {token.cell.z}
+              {rosterLabel(token)}
             </button>
           </li>
         ))}
       </ul>
-      <p className="scene-caption">Left-drag pans · Right-drag orbits · Scroll zooms · Click a tile or token · 1 square = 5 feet</p>
+      <p className="scene-caption">Left-drag pans · Right-drag orbits · Scroll zooms · Click a tile or token · Shift+arrows move the selected controllable token · 1 square = 5 feet</p>
     </section>
   )
+}
+
+export function Battlefield() {
+  const scene = useMemo(() => previewScene(), [])
+  return <BattlefieldView scene={scene} />
+}
+
+export function LiveBattlefield() {
+  const { sendMove } = useRoomSocket()
+  const map = useRoomStore((state) => state.map)
+  const tokens = useRoomStore((state) => state.tokens)
+  const revision = useRoomStore((state) => state.revision)
+  const message = useRoomStore((state) => state.message)
+  const sceneResult = useMemo(() => {
+    if (!map) return { scene: null, error: null }
+    try {
+      return { scene: liveScene(map, tokens), error: null }
+    } catch (error) {
+      return { scene: null, error: error instanceof Error ? error.message : 'The room snapshot could not be rendered.' }
+    }
+  }, [map, tokens])
+  const scene = sceneResult.scene
+  const onDestination = useCallback((token: SceneToken, cell: SceneToken['cell']) => {
+    const state = useRoomStore.getState()
+    if (state.connection !== 'open' || state.awaitingSnapshot || state.revision === null) {
+      state.setMessage('Moves are paused until the room snapshot is current.')
+      return
+    }
+    if (state.pendingRequestId) {
+      state.setMessage('Move pending.')
+      return
+    }
+    if (!token.controllable) {
+      state.setMessage('That token cannot be moved.')
+      return
+    }
+    const requestId = crypto.randomUUID()
+    if (!sendMove(token.id, cell, state.revision, requestId)) {
+      state.setMessage('Room disconnected. Waiting to reconnect.')
+      return
+    }
+    state.setPending(requestId)
+  }, [sendMove])
+  if (sceneResult.error) {
+    return <p role="alert">{sceneResult.error}</p>
+  }
+  if (!scene || revision === null) {
+    return <p role="status">{message}</p>
+  }
+  return <BattlefieldView scene={scene} roomMessage={message} onDestination={onDestination} />
 }
 
 for (const assetId of mockAssetIds()) useGLTF.preload(starterAssetUrl(assetId))
