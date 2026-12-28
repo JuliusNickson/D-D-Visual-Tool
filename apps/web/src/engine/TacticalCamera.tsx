@@ -46,17 +46,31 @@ function writePose(controls: MapControlsImpl, pose: CameraPose) {
 export function TacticalCamera({
   apiRef,
   mapSize,
+  templateHeight,
   reducedMotion,
   onViewChange,
 }: {
   apiRef: Ref<CameraApi>
   mapSize: number
+  templateHeight?: number
   reducedMotion: boolean
   onViewChange: (view: 'top-down' | 'isometric') => void
 }) {
   const controlsRef = useRef<MapControlsImpl>(null)
   const isoYaw = useRef(defaultPose(mapSize).yaw)
-  const { camera, invalidate } = useThree()
+  const { camera, invalidate, size } = useThree()
+  const fitZoom = templateHeight === undefined ? undefined : Math.min(
+    size.width / ((mapSize + templateHeight) / Math.SQRT2 + 1),
+    size.height / (Math.max(mapSize, templateHeight) + 2),
+  )
+  const home = useCallback(() => {
+    const pose = defaultPose(mapSize)
+    if (templateHeight !== undefined && fitZoom !== undefined) {
+      pose.target[2] = templateHeight / 2
+      pose.zoom = fitZoom
+    }
+    return pose
+  }, [mapSize, templateHeight, fitZoom])
   const publish = useCallback(() => {
     const controls = controlsRef.current
     if (!controls) return
@@ -66,9 +80,9 @@ export function TacticalCamera({
   useLayoutEffect(() => {
     const controls = controlsRef.current
     if (!controls) return
-    writePose(controls, defaultPose(mapSize))
+    writePose(controls, home())
     publish()
-  }, [mapSize, publish])
+  }, [home, publish])
 
   useImperativeHandle(apiRef, () => ({
     apply(command: CameraCommand) {
@@ -77,7 +91,7 @@ export function TacticalCamera({
       const ortho = controls.object as THREE.OrthographicCamera
       withImmediateUpdate(controls, () => {
         if (command.type === 'reset') {
-          const pose = defaultPose(mapSize)
+          const pose = home()
           isoYaw.current = pose.yaw
           writePose(controls, pose)
         } else if (command.type === 'rotate') {
@@ -112,7 +126,7 @@ export function TacticalCamera({
       invalidate()
       publish()
     },
-  }), [invalidate, mapSize, publish])
+  }), [invalidate, home, publish])
 
   return (
     <MapControls

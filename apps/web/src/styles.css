@@ -52,6 +52,17 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(34px, 5vw, 
 .token-label { position: absolute; left: 0; top: 0; pointer-events: none; background: #151b19e6; border-radius: 4px; padding: 1px 5px; color: #f0eadc; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; text-shadow: 0 1px 2px #151b19; white-space: nowrap; }
 .scene-caption { padding: 12px 15px; color: #a2b0a2; font-size: 12px; margin: 0; }
 .canvas-fallback { margin: 25px; }
+.map-preview { max-width: 1280px; margin: auto; }
+.map-preview header, .map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.map-preview header { justify-content: space-between; margin-bottom: 18px; }
+.map-preview h1 { font-size: 36px; margin: 5px 0 0; }
+.map-levels { display: flex; flex-wrap: wrap; gap: 4px; }
+.map-levels button { padding: 10px 12px; color: #c7d2c9; border-radius: 5px; background: #28332e; font-size: 13px; }
+.map-levels button[aria-pressed=true] { color: #17221d; background: #dbbd82; font-weight: 700; box-shadow: inset 0 -3px #a78548; }
+.map-preview .canvas-wrap { height: clamp(350px, 58vh, 680px); }
+.map-legend { color: #afbeb5; margin-top: 16px; font-size: 13px; }
+.map-legend strong { color: #ecd5a5; margin-right: 4px; }
+.map-pin { background: #171e1be8; border: 1px solid #b89659; color: #ffe0a3; border-radius: 5px; padding: 2px 7px; font-size: 12px; white-space: nowrap; pointer-events: none; }
 @media (max-width: 730px) {
   .app-shell { display: flex; flex-direction: column; }
   .sidebar { padding: 18px; gap: 18px; border-right: 0; border-bottom: 1px solid #35423a; }

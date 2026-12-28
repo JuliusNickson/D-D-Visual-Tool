@@ -5,6 +5,8 @@ import { useConnection } from '../services/useConnection'
 const Battlefield = lazy(() => import('../engine/Battlefield').then((module) => ({ default: module.Battlefield })))
 const LiveBattlefield = lazy(() => import('../engine/Battlefield').then((module) => ({ default: module.LiveBattlefield })))
 
+const MapPreview = lazy(() => import('../features/maps/MapPreview'))
+
 function Dashboard() {
   return <div className="dashboard">
     <div className="eyebrow">TACTICAL TABLETOP</div>
@@ -12,10 +14,10 @@ function Dashboard() {
     <p className="intro">A combat-focused virtual tabletop. Explore the first grid prototype and verify the connection to the Rust server.</p>
     <Link className="primary-button" to="/battlefield">Open battlefield <span aria-hidden>↗</span></Link>
     <div className="milestone-panel">
-      <span className="eyebrow">CURRENT MILESTONE · M0</span>
-      <h2>Project foundation</h2>
-      <ul><li>Rust API and connection protocol</li><li>React and orthographic 3D scene</li><li>PostgreSQL migration baseline</li></ul>
-      <p>Movement, combat and multiplayer rooms start in M1.</p>
+      <span className="eyebrow">MAP TEMPLATES · M2.1</span>
+      <h2>Lantern Tavern</h2>
+      <p>Inspect the ground floor and balcony of the first read-only map template.</p>
+      <Link className="primary-button" to="/maps">Explore map <span aria-hidden>↗</span></Link>
     </div>
   </div>
 }
@@ -29,6 +31,7 @@ export function App() {
         <NavLink end to="/">Workshop</NavLink>
         <NavLink end to="/battlefield">Battlefield</NavLink>
         <NavLink to="/battlefield/live">Live room</NavLink>
+        <NavLink to="/maps">Maps</NavLink>
       </nav>
       <div className="connection" aria-live="polite">
         <p><span className={health.data?.status === 'ok' && !health.isError ? 'dot good' : 'dot'} /> API: {health.isPending ? 'checking' : health.isError ? 'offline' : health.data?.status === 'ok' ? 'online' : 'degraded'}</p>
@@ -39,6 +42,7 @@ export function App() {
     <main className="main-content">
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/maps" element={<Suspense fallback={<p>Loading map…</p>}><MapPreview /></Suspense>} />
         <Route path="/battlefield" element={<Suspense fallback={<p>Loading scene…</p>}><Battlefield /></Suspense>} />
         <Route path="/battlefield/live" element={<Suspense fallback={<p>Loading scene…</p>}><LiveBattlefield /></Suspense>} />
         <Route path="*" element={<><h1>Page not found</h1><Link to="/">Return to workshop</Link></>} />

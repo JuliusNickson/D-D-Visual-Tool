@@ -18,6 +18,7 @@ import { starterAssetUrl } from './starterAssets'
 import { TacticalCamera, type CameraApi } from './TacticalCamera'
 import { TileHighlight } from './TileHighlight'
 import { TokenView } from './TokenView'
+import { TemplateObjects } from './TemplateObjects'
 import { useRoomSocket } from '../services/useRoomSocket'
 import { useRoomStore } from '../stores/roomStore'
 
@@ -170,7 +171,7 @@ function BattlefieldScene({
       <ambientLight intensity={0.72} />
       <directionalLight position={[12, 18, 8]} intensity={1.7} color="#d9a65e" />
       <directionalLight position={[-10, 8, -6]} intensity={0.4} color="#9cbac5" />
-      <TacticalCamera apiRef={apiRef} mapSize={scene.mapSize} reducedMotion={reducedMotion} onViewChange={onViewChange} />
+      <TacticalCamera apiRef={apiRef} mapSize={scene.mapSize} templateHeight={scene.template?.height} reducedMotion={reducedMotion} onViewChange={onViewChange} />
       <Suspense fallback={null}>
         <InstancedAsset
           url={starterAssetUrl('dungeon_floor_stone')}
@@ -181,6 +182,7 @@ function BattlefieldScene({
           <InstancedAsset key={group.assetId} url={starterAssetUrl(group.assetId)} placements={group.placements} />
         ))}
         <BlockedCells cells={scene.blocked} />
+        {scene.template && <TemplateObjects details={scene.template} />}
         {scene.tokens.map((token) => (
           <TokenView key={token.id} token={token} selected={selectedTokenId === token.id} reducedMotion={reducedMotion} />
         ))}
@@ -218,6 +220,12 @@ export function BattlefieldView({
   const [hover, setHover] = useState<GameplayHit | null>(null)
   const [selectedCell, setSelectedCell] = useState<GameplayHit['cell'] | null>(null)
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null)
+  useEffect(() => {
+    if (scene.mode === 'template') {
+      setSelectedCell(null)
+      setHover(null)
+    }
+  }, [scene])
   const selectedToken = scene.tokens.find((token) => token.id === selectedTokenId) ?? null
   const onPick = useCallback((hit: GameplayHit | null) => {
     if (hit?.tokenId) {
@@ -260,7 +268,7 @@ export function BattlefieldView({
           className="canvas-wrap"
           tabIndex={0}
           role="application"
-          aria-label="Tactical map. Arrow keys pan, plus and minus zoom, Q and E rotate by 90 degrees, T toggles top-down, R resets the camera. Shift and an arrow key moves the selected controllable token."
+          aria-label={'Tactical map. Arrow keys pan, plus and minus zoom, Q and E rotate by 90 degrees, T toggles top-down, R resets the camera.' + (onDestination ? ' Shift and an arrow key moves the selected controllable token.' : '')}
           onPointerDown={(event) => event.currentTarget.focus()}
           onKeyDown={(event) => {
             if (event.shiftKey && selectedToken && onDestination) {
@@ -316,7 +324,7 @@ export function BattlefieldView({
         {scene.mode === 'live' ? <span>{scene.blocked.length} blocked cells</span> : null}
         {roomMessage ? <span role="status" aria-label="Room status">{roomMessage}</span> : null}
       </p>
-      <ul className="token-roster" aria-label={scene.mode === 'live' ? 'Room tokens' : 'Mock tokens'}>
+      {scene.tokens.length > 0 && <ul className="token-roster" aria-label={scene.mode === 'live' ? 'Room tokens' : 'Mock tokens'}>
         {scene.tokens.map((token) => (
           <li key={token.id}>
             <button
@@ -332,8 +340,8 @@ export function BattlefieldView({
             </button>
           </li>
         ))}
-      </ul>
-      <p className="scene-caption">Left-drag pans · Right-drag orbits · Scroll zooms · Click a tile or token · Shift+arrows move the selected controllable token · 1 square = 5 feet</p>
+      </ul>}
+      <p className="scene-caption">Left-drag pans · Right-drag orbits · Scroll zooms · Click a tile{scene.tokens.length > 0 && ' or token'}{onDestination && ' · Shift+arrows move the selected controllable token'} · 1 square = 5 feet</p>
     </section>
   )
 }

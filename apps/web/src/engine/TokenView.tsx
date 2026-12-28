@@ -1,47 +1,16 @@
 import { useGLTF } from '@react-three/drei'
-import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3, type Group } from 'three'
 import type { SceneToken } from './sceneData'
 import { cellCenter } from './coordinates'
 import { starterAssetUrl } from './starterAssets'
+import { SceneLabel } from './SceneLabel'
 
 const TEAM_COLOR = {
   ally: '#62a8df',
   enemy: '#cd635e',
 } as const
-
-function TokenLabel({ token, group }: { token: SceneToken; group: RefObject<Group | null> }) {
-  const canvas = useThree((state) => state.gl.domElement)
-  const label = useRef<HTMLSpanElement | null>(null)
-  const point = useMemo(() => new Vector3(), [])
-  useLayoutEffect(() => {
-    const element = document.createElement('span')
-    element.className = 'token-label'
-    element.setAttribute('aria-hidden', 'true')
-    element.dataset.tokenId = token.id
-    element.dataset.cell = `${token.cell.x},${token.cell.y},${token.cell.z}`
-    element.textContent = token.name
-    canvas.parentElement?.appendChild(element)
-    label.current = element
-    return () => {
-      element.remove()
-      label.current = null
-    }
-  }, [canvas, token.cell.x, token.cell.y, token.cell.z, token.id, token.name])
-  useFrame(({ camera, size }) => {
-    const element = label.current
-    const node = group.current
-    if (!element || !node) return
-    camera.updateMatrixWorld()
-    point.copy(node.position).project(camera)
-    const left = Math.round((point.x + 1) * size.width / 2)
-    const top = Math.round((1 - point.y) * size.height / 2 - camera.zoom * 0.5 - 3)
-    const transform = `translate(${left}px, ${top}px) translate(-50%, -100%)`
-    if (element.style.transform !== transform) element.style.transform = transform
-  })
-  return null
-}
 
 export function TokenView({
   token,
@@ -95,7 +64,7 @@ export function TokenView({
           <meshBasicMaterial color="#d6b77a" />
         </mesh>
       ) : null}
-      <TokenLabel token={token} group={group} />
+      <SceneLabel text={token.name} token={token} group={group} />
     </group>
   )
 }

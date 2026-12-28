@@ -1,6 +1,6 @@
 # M2 map editor specification
 
-**Status — design decisions approved.** Based on main at `ccad9bf`. This describes the next milestone. No editor route, template API or new migration has shipped. The [development plan](DEVELOPMENT_PLAN.md) defines the exit criteria.
+**M2.1 implements the read-only slice.** [Maps](http://127.0.0.1:5173/maps) displays a bundled Lantern Tavern. The library, editing, recovery, persistence and test encounter workflows below are planned for M2.2–M2.6. The [development plan](DEVELOPMENT_PLAN.md) defines the exit criteria.
 
 ## The experience
 
@@ -40,9 +40,13 @@ The [architecture](ARCHITECTURE.md), [game rules](GAME_RULES.md) and [asset stan
 
 **Controls.** In paint mode left-drag paints and Space + drag pans. Preserve right-drag orbit, wheel zoom, Q/E camera turns, T pitch and R camera reset. Provide a focusable grid cursor with arrow keys, Enter to place or select, Escape to cancel, bracket keys for level, a Rotate object button and keyboard shortcut F. Support Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z and Ctrl/Cmd+S. Ignore editor shortcuts in text fields. Offer visible button equivalents, focus indicators, text errors with jump-to-cell actions, non-color cues and reduced motion.
 
-## Proposed template format v1
+## Template format v1
 
-Use a dedicated Rust template type. Generate TypeScript through the existing Rust export workflow. Do not widen the flat M1 `MapView` or use scene objects as saved state. Keep validation pure and reusable across save, import and snapshot creation. Pass generated IDs into domain functions.
+[Rust template types](../crates/protocol/src/template/mod.rs) are separate from the flat M1 `MapView`. Use `protocol::template::parse_template` for saved document bytes. It returns a normalized document with connectivity warnings or the first typed issue. The editor will need to handle incomplete drafts separately. Future HTTP handlers must also bound incoming bodies before buffering.
+
+The [fixture builder](../crates/protocol/src/template/tavern.rs) assigns fixed item IDs and passes the document through the JSON parser before exporting the typed example. Regenerate both [protocol.ts](../shared/protocol.ts) and [lantern-tavern.ts](../shared/lantern-tavern.ts) from the root with `cargo run --locked -p protocol --bin export-contract`. Run `cargo test --locked -p protocol` to check the generated files and the example below. The [renderer](../apps/web/src/engine/templateScene.ts) consumes only the trusted bundled fixture. It does not validate external files.
+
+The initial prop catalog uses `dungeon_crate` and `table_placeholder`. The [browser test](../apps/web/tests/template.spec.ts) selects stacked floors and checks that the view stays out of the live room.
 
 The portable file contains exactly `schemaVersion`, `name` and `mapData`. The following small example shows an upper landing above a second ground surface. The step occupies the gap at `(1, 1)`.
 

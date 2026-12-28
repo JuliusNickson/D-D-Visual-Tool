@@ -2,7 +2,7 @@
 
 ## 1. Product boundary
 
-This document describes the target system. The [current implementation](PROJECT_STATUS.md) supports the offline battlefield and one local demo room. Campaigns, persistent encounters and role-based access are planned.
+This document describes the target system. The [current implementation](PROJECT_STATUS.md) supports a read-only map template, the offline battlefield and one local demo room. Campaigns, persistent encounters and role-based access are planned.
 
 One campaign contains reusable maps, character templates, assets and encounters. A DM builds a battlefield, spawns combatants, starts a room, controls hidden information, and adjudicates combat. Players join with assigned characters and request movement/actions. Full character leveling and lore management remain in Aurora/Obsidian. In-person screen mode may show party-filtered state without control.
 
@@ -34,7 +34,7 @@ apps/web/src/
   engine/               # R3F scene, input, camera, overlays, asset cache
   stores/               # revisioned room state and local UI state
   services/             # API and WebSocket adapters
-shared/                 # Rust-generated protocol.ts and demo-snapshot.json
+shared/                 # Rust-generated protocol.ts, demo-snapshot.json and lantern-tavern.ts
 crates/
   grid-engine/          # surface graph, costs, line of sight, geometry
   combat-core/          # rules, commands, events, encounter aggregates
@@ -95,6 +95,9 @@ REST (planned): /api/v1/campaigns, /maps, /characters, /assets, /encounters, /ro
 DM: edit terrain, spawn, reveal, override and resolve combat. Player: assigned tokens only and visible battlefield. Spectator: no writes. Check permission for every command including undo, history and measurement. Reconnect uses filtered snapshot and resumes; no hidden data in browser devtools.
 
 ## 8. Frontend
+
+The read-only `/maps` view uses a [validated template](M2_MAP_EDITOR.md#template-format-v1) bundled at build time. It filters surfaces, edge objects, props and spawns by level while retaining the camera. It sends no room commands.
+
 The workshop at `/` links to the local fixture at `/battlefield` and the live room at `/battlefield/live`. Both use the same scene and roster components. The live socket feeds a revisioned Zustand store. Selection, hover and camera controls stay local to each view. Animation interpolates confirmed positions. During a disconnect the client pauses movement and keeps the last scene until a replacement snapshot arrives.
 
 Planned screens include campaign and character libraries, the map editor, encounter prep and DM/player/spectator views. TanStack Query will manage template CRUD. Use separate scene layers for surfaces, walls, props, tokens, overlays and camera/input. Use reusable instanced meshes and resource cleanup; don't store mutable Three.js objects in serialized state. Switch camera to top-down for precise targeting; allow pan/zoom/90-degree rotation.
