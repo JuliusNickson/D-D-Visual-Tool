@@ -1,3 +1,4 @@
+pub mod room;
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
@@ -21,6 +22,7 @@ pub fn app(state: AppState) -> Router {
         .route("/health", get(health))
         .route("/api/v1/ws", get(websocket))
         .with_state(state)
+        .merge(room::routes())
 }
 
 async fn health(State(state): State<AppState>) -> impl IntoResponse {

@@ -1,6 +1,6 @@
 # D-D Visual Tool — Tactical Tabletop
 
-An original combat-focused D&D-compatible virtual tabletop: Rust authoritative backend, React/TypeScript and Three.js visualization. Early development prototype (M0). No official D&D affiliation.
+An original combat-focused D&D-compatible virtual tabletop: Rust authoritative backend, React/TypeScript and Three.js visualization. M1 backend prototype with an M0 scene preview. No official D&D affiliation.
 
 ## Prerequisites
 
@@ -28,7 +28,7 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The workshop links to the 3D grid preview. Health endpoint: http://127.0.0.1:3001/health. WebSocket status turns connected after the versioned hello/ping/pong handshake. A missing database is reported as not configured, not falsely marked connected. Vite proxies the same-origin HTTP and WS requests to port 3001. The grid is a local rendering demonstration, not server-synchronized encounter state.
+Open http://127.0.0.1:5173. The workshop links to the 3D grid preview. Health endpoint: http://127.0.0.1:3001/health. WebSocket status turns connected after the versioned hello/ping/pong handshake. A missing database is reported as not configured, not falsely marked connected. Vite proxies the same-origin HTTP and WS requests to port 3001. The grid still uses local preview data. See the [M1 room guide](docs/M1_BACKEND.md) for the live map, socket and frontend integration steps.
 
 ### Add local PostgreSQL
 
@@ -67,7 +67,7 @@ CI configuration runs Rust, SQL migration smoke, frontend unit/build, and browse
 
 ## Development workflow
 
-Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rules](docs/GAME_RULES.md) and [development plan](docs/DEVELOPMENT_PLAN.md). Use small branches/PRs. Cursor follows the scoped .cursor/rules alongside AGENTS.md; Codex can work in a separate worktree. Start M1 only after reviewing M0's acceptance criteria and the remaining decisions. No public game sessions or write endpoints yet.
+Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rules](docs/GAME_RULES.md) and [development plan](docs/DEVELOPMENT_PLAN.md). Use small branches/PRs. Cursor follows the scoped .cursor/rules alongside AGENTS.md; Codex can work in a separate worktree. The M1 demo accepts movement on loopback only. Keep API and web ports private. The room resets on restart.
 
 ## Product and design choices
 
