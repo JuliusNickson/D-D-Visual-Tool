@@ -1,6 +1,6 @@
 # Decisions and ADR log
 
-Status: initial proposal. Adopted defaults are implementation starting points, not permanent product commitments.
+Adopted decisions guide implementation. Prototype decisions apply only to the named milestone. See [project status](PROJECT_STATUS.md) for shipped features.
 
 | ID | Decision | Status | Why |
 |---|---|---|---|
@@ -22,6 +22,14 @@ Status: initial proposal. Adopted defaults are implementation starting points, n
 | ADR-016 | M1 uses a flat square grid, 5 feet per cell and one cardinal step per command | Prototype | Test synchronization before introducing edition rules, diagonals and budgets |
 | ADR-017 | Generate shared TypeScript declarations from Rust with ts-rs and export the public snapshot from the server | Prototype | Give the renderer a typed contract and test for drift |
 | ADR-018 | M1 uses one ephemeral localhost room with a shared Scout and public sample data | Prototype | Exercise simultaneous clients without making a production identity decision |
+| ADR-019 | M2 D1 · Default 20×20, fixed rectangular boards up to 40×40, levels −4 to +8 (−20 to +40 ft), holes and stacked floors | Adopted | Bound validation and undo while supporting basements and balconies. |
+| ADR-020 | M2 D2 · Straight bidirectional stairs and ramps rise one tick over one square between two landings | Adopted | Match the starter stairs and keep connections explicit. |
+| ADR-021 | M2 D3 · Snap to grid cells and edges, rotate in 90° steps and validate catalog footprints | Adopted | Preserve usable floor space and predictable placement. |
+| ADR-022 | M2 D4 · One explicitly enabled, loopback-only DM library backed by PostgreSQL | Adopted | Support local authoring while keeping editor access separate from the shared demo. |
+| ADR-023 | M2 D5 · Manual Save and Save As with revision checks, automatic browser-local draft recovery and session undo | Adopted | Recover interrupted work without silently overwriting saved templates. |
+| ADR-024 | M2 D6 · Create independent in-memory encounter copies from saved map revisions | Adopted | Prove terrain isolation before durable encounter storage. |
+
+The [M2 specification](M2_MAP_EDITOR.md#approved-decisions) defines the scope and acceptance checks for ADR-019–024. The [draft recovery requirements](M2_MAP_EDITOR.md#automatic-draft-recovery) apply to new, imported and previously saved maps.
 
 ## ADR template
 - Date / decision owner

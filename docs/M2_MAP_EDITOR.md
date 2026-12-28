@@ -1,6 +1,6 @@
 # M2 map editor specification
 
-**Status — proposed for review.** Based on main at `ccad9bf`. This describes the next milestone. No editor route, template API or new migration has shipped. The [development plan](DEVELOPMENT_PLAN.md) defines the exit criteria.
+**Status — design decisions approved.** Based on main at `ccad9bf`. This describes the next milestone. No editor route, template API or new migration has shipped. The [development plan](DEVELOPMENT_PLAN.md) defines the exit criteria.
 
 ## The experience
 
@@ -8,18 +8,18 @@ A DM creates a small tavern, draws a room, replaces one wall with a door, adds a
 
 Keep [M1](M1_BACKEND.md) intact. The offline preview at `/battlefield` and shared room at `/battlefield/live` remain separate from the editor. M2 does not add multiplayer editing, playable combat on saved maps, pathfinding, triggered terrain, user model uploads or public sharing.
 
-## Decisions for review
+## Approved decisions
 
-The [architecture](ARCHITECTURE.md), [game rules](GAME_RULES.md) and [asset standards](ASSET_STANDARDS.md) already establish Rust authority, overlapping surfaces, five-foot cells and height ticks, quarter-turn placement and independent encounter copies. The following choices are proposals. Record accepted decisions in [DECISIONS.md](DECISIONS.md) before implementing the affected contracts.
+The [architecture](ARCHITECTURE.md), [game rules](GAME_RULES.md) and [asset standards](ASSET_STANDARDS.md) already establish Rust authority, overlapping surfaces, five-foot cells and height ticks, quarter-turn placement and independent encounter copies. [ADR-019 through ADR-024](DECISIONS.md) record the M2 choices below. Review the detailed wire format, migration and session checks together before implementation.
 
-| Decision | Recommended starting point | Trade-off and timing |
+| Decision | Adopted for M2 | Consequences |
 | --- | --- | --- |
-| D1. Board size and elevation | Default 20×20. Allow rectangular boards up to 40×40 and levels −4 through +8. Allow holes and stacked floors. | Fixed dimensions after creation simplify bounds and undo. A resize tool needs a policy for clipped objects. Decide before the schema. |
-| D2. Stairs and ramps | Straight, bidirectional, one-tick rise with a lower landing, one sloped square and an upper landing. | Fits the starter stair model. Long slopes and turns need multiple connections. Decide before the schema. |
-| D3. Object placement | Snap walls and doors to edges. Use catalog footprints for blocking props. Allow one prop per occupied square at each elevation. | Predictable collision and rotation, less freedom for decorative clutter. Decide before the schema. |
-| D4. Who can save | One local DM library backed by PostgreSQL, explicitly enabled for development. Keep editor data off both demo sockets. | Supports single-machine authoring. Shared libraries would bring ownership, authentication and access control forward from M8. Decide before adding endpoints. |
-| D5. Saving and recovery | Explicit Save, Save As, JSON export and session undo. Detect stale writes. | Fewer surprise overwrites. Unsaved work can be lost on a crash. Decide whether local draft recovery is needed before UI work. |
-| D6. Encounter proof | A local, read-only test encounter created from a saved map revision and held in server memory. | Proves isolation in M2. Surviving a server restart would require encounter persistence earlier than planned. Decide before integration. |
+| D1. Board size and elevation | Default 20×20. Allow rectangular boards up to 40×40 and levels −4 through +8. Allow holes and stacked floors. | Fixed dimensions after creation simplify bounds and undo. A resize tool needs a policy for clipped objects. |
+| D2. Stairs and ramps | Straight, bidirectional, one-tick rise with a lower landing, one sloped square and an upper landing. | Fits the starter stair model. Long slopes and turns need multiple connections. |
+| D3. Object placement | Snap to cells and edges with 90° rotations. Place walls and doors on edges. Use catalog footprints for blocking props. Allow one prop per occupied square at each elevation. | Predictable collision and rotation, less freedom for decorative clutter. |
+| D4. Who can save | One local DM library backed by PostgreSQL, explicitly enabled for development. Keep editor data off both demo sockets. | Supports single-machine authoring. Shared libraries would bring ownership, authentication and access control forward from M8. |
+| D5. Saving and recovery | Explicit Save and Save As, automatic local draft recovery, JSON export and session undo. Detect stale writes. | A recovered draft stays unsaved until the DM saves it. Recovery is limited to the same browser profile and origin. |
+| D6. Encounter proof | A local, read-only test encounter created from a saved map revision and held in server memory. | Proves isolation in M2. Surviving a server restart would require encounter persistence earlier than planned. |
 
 ## Editor workflow
 
@@ -101,6 +101,16 @@ The portable file contains exactly `schemaVersion`, `name` and `mapData`. The fo
 
 **Failures.** Return typed errors with a stable code, readable message and bounded field issues containing a document path and optional cell. Use 400 for malformed input, 413 for size, 422 for invalid content or unsupported schema, 404 for missing or inaccessible resources and 503 for unavailable storage. Use 409 for a stale expected revision and 412 for a stale update or delete. Return 428 for a missing If-Match header. Compare and write in one transaction. Keep the draft after failure. Offer reload with confirmation or Save As after a conflict. Never retry a stale write automatically.
 
+### Automatic draft recovery
+
+Save a local recovery copy after each completed edit, including undo and redo. Coalesce rapid edits and show “Draft saved locally” only when the latest write succeeds. Keep the unsaved indicator until an explicit server save succeeds. Closing the page can lose edits made after the last completed local write.
+
+- Use browser-local storage such as IndexedDB. Keep independent draft IDs for new maps, imported copies and concurrent tabs. Store the document, template ID and base revision if present, draft format version, edit sequence and timestamp. Exclude credentials, session tokens, encounter data and undo history.
+- On returning to Maps, offer **Restore**, **Keep for later** and **Discard** with the map name and last local write time. Confirm discard. Validate shape, size and version before loading. Allow unfinished work such as an empty board. Never apply an unreadable draft over the current document.
+- Restore into a dirty editor without writing to PostgreSQL. Check the saved revision before updating. If it changed or the template was deleted, preserve the draft and offer Save As. If offline, defer the comparison until the service returns.
+- On successful save or confirmed discard, clear only the matching draft through that edit sequence. A delayed response must preserve newer edits and other tabs’ drafts. Cancel obsolete queued writes so a discarded draft cannot reappear.
+- If local storage fails, keep editing available, warn that recovery is unavailable and offer manual save or export for valid maps. Clearing browser data removes local drafts.
+
 **Import/export.** Validate shape, counts, ID uniqueness, asset references and geometry in that order. Reject unknown fields and versions. Preview issues before replacing any draft. Import always opens an unsaved copy. Export the current valid draft as UTF-8 JSON with surfaces sorted by z, y, x and other arrays by ID. Exclude server metadata, camera, selection, undo history and transient validation state. Revalidate on the server before persistence. Compare semantic equality after round trip.
 
 **Isolation.** Capture the template ID, source revision and a deep copy of its terrain, object states and spawn markers in one consistent read. Later template edits or deletion cannot alter the copy. Use independent mutable domain state even though the test viewer is read-only. Exercise independence in both directions in Rust tests. Do not replace the shared demo room or expand its wire format.
@@ -109,17 +119,18 @@ The portable file contains exactly `schemaVersion`, `name` and `mapData`. The fo
 
 | Phase | End-to-end outcome | Required evidence |
 | --- | --- | --- |
-| M2.1 | Agree on D1–D3. Parse and validate an original fixture in Rust, generate TS types and render a read-only example. | Shared fixture round trip, generated type drift test, stacked floors, duplicate edges, missing landing, invalid ramp and map limits. |
-| M2.2 | Agree on D4. Create, list, reload, duplicate, update and delete templates from a minimal library. | Fresh and upgraded PostgreSQL, denied access, DB outage, two concurrent edits with one winner, stale delete and no partial writes. |
-| M2.3 | Agree on D5. Create a map, paint and erase floors, fill regions, save and reopen. | Mouse and keyboard flows, rectangular board framing, one undo per stroke, redo invalidation and safe cancellation. |
+| M2.1 | Parse and validate an original fixture in Rust, generate TS types and render a read-only example. | Shared fixture round trip, generated type drift test, stacked floors, duplicate edges, missing landing, invalid ramp and map limits. |
+| M2.2 | Create, list, reload, duplicate, update and delete templates from a minimal library. | Fresh and upgraded PostgreSQL, denied access, DB outage, two concurrent edits with one winner, stale delete and no partial writes. |
+| M2.3 | Create a map, paint and erase floors, fill regions, save and reopen. Recover unsaved edits after interruption. | Mouse and keyboard flows, rectangular board framing, one undo per stroke, redo invalidation, safe cancellation and recovery of new and saved maps. |
 | M2.4 | Add layers, edge pieces, stairs, ramps, props and starts. | Pick above and below a balcony after camera rotation. Test all four facings, boundary placements, support removal and undo. |
-| M2.5 | Complete import/export, history and conflict recovery. | Round trip the tavern, reject oversized or malformed files and unknown assets, keep the draft after errors. |
-| M2.6 | Agree on D6. Create and compare an independent test encounter. | Run the acceptance scenario below, capture scene evidence and repeat the [M1 live checks](../README.md#live-browser-checks) on a fresh API. |
+| M2.5 | Complete import/export, history and conflict recovery. | Round trip the tavern, reject oversized or malformed files and unknown assets, keep the draft after errors. Test stale drafts, concurrent tabs, unavailable storage and late saves. |
+| M2.6 | Create and compare an independent test encounter. | Run the acceptance scenario below, capture scene evidence and repeat the [M1 live checks](../README.md#live-browser-checks) on a fresh API. |
 
 ### Acceptance scenario — Lantern Tavern
 
 1. Build a 12×10 stone ground floor at z=0. Enclose it with perimeter walls and replace one south wall with a closed door. Place an entry spawn inside, a crate and a table.
 2. Cover x=7–10 and y=2–4 at z=1 with a balcony. Keep the ground underneath. Add a second spawn on the balcony. Connect `(8,6,0)` to `(8,4,1)` via `(8,5)`. Clear the ground under the run first.
 3. Inspect both floors in top-down and rotated isometric views. Try an overlapping prop, an opposite-side duplicate wall and a ramp without support. Verify useful errors and unchanged data. Undo and redo a valid edit.
-4. Save, reload in another session and compare IDs, surfaces, connections, orientations, states and spawns. Export, import as a new template and compare content. Confirm no shared identity between templates.
-5. Create a test encounter from the original. Change the door state and move a wall in the template, then save. Verify the encounter retains its original source revision, closed door and wall. Verify the existing M1 routes still work.
+4. Save the tavern, move the crate and wait for local draft confirmation. Close the tab without saving. Reopen Maps in the same browser profile, restore the draft and verify the crate moved while the server revision stayed unchanged. Save explicitly and verify the recovery prompt clears.
+5. Reload in another session and compare IDs, surfaces, connections, orientations, states and spawns. Export, import as a new template and compare content. Confirm no shared identity between templates.
+6. Create a test encounter from the original. Change the door state and move a wall in the template, then save. Verify the encounter retains its original source revision, closed door and wall. Verify the existing M1 routes still work.
