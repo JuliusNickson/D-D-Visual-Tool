@@ -2,23 +2,28 @@
 
 ## M0 foundation
 
-The Rust workspace, Axum health and version handshake, PostgreSQL migration, React/Three.js workshop, camera controls and CI are in place. GitHub Actions passed on main at `198633d`, including the PostgreSQL smoke test.
+The Rust workspace, Axum health and version handshake, PostgreSQL migration, React/Three.js workshop, camera controls and CI are in place. The migration creates the `map_templates` table. Template editing and saving are planned for M2.
 
 Team verification remains open. Both developers should confirm local startup and review the [decisions](DECISIONS.md) on game rules and asset provenance. Keep original placeholder assets with recorded sources. The final rules profile and public release license are undecided.
 
 ## M1 vertical slice
 
+**Complete on main at `7ebbf94`.** The workshop’s [milestone panel](../apps/web/src/app/App.tsx) still displays M0. Use the **Live room** navigation link for shared movement.
+
 - Backend is complete. Rust serves one public demo map, validates cardinal movement and synchronizes tokens across local clients. [Room protocol](M1_BACKEND.md).
 - Frontend live movement is complete. The offline preview stays at `/battlefield`. The live room at `/battlefield/live` renders the server snapshot, sends one pending move, animates confirmed positions, and recovers from gaps or reconnect. Disconnect does not fall back to the preview.
-- The rendered two-browser scenario passed locally: both browsers showed Scout at (9, 9, 0) and Sentry at (8, 9, 0) with four blocked cells; a blocked step and a Sentry move left both tokens in place; A moved Scout to (10, 9, 0) and both browsers showed that cell; after B disconnected, A moved to (10, 10, 0) and a new B restored that position. The room resets on server restart. Do not deploy it publicly.
+- The [acceptance record](CURSOR_HANDOFF.md) describes the two-context Scout move, rejected input and rejoin. The room resets on server restart, even with PostgreSQL connected. Keep both servers on loopback.
 
-## Checks for this frontend change
+## Verification at `7ebbf94`
 
-- `cargo test --locked -p server --test m1_room`: 4 passed.
-- `npm --prefix apps/web run lint`, `typecheck`, `test` (36 unit tests) and `build` passed. The build still warns about the Three.js chunk size.
-- Offline Playwright: 3 preview checks passed; the handshake and live-room tests skipped without `VTT_EXPECT_API=1`.
-- Live Playwright with `VTT_EXPECT_API=1` against a fresh API and `DATABASE_URL` unset: 5 passed, including the handshake and the two-browser rendered room test.
-- A separate browser pass confirmed the preview still shows Warden and the raised Sentry, and that two live tabs converged after a confirmed Scout move.
+[GitHub Actions](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/52337148246) passed on main, including the isolated PostgreSQL migration test. The web job runs the default Playwright suite. It does not start the Rust API or enable the two live checks.
+
+| Local check | Result |
+| --- | --- |
+| `cargo test --locked --workspace` | 12 passed, including 4 room integration tests. The separate PostgreSQL smoke test was ignored locally. |
+| Web lint, type checking, Vitest and production build | Passed, 36 unit tests. Vite warned about the size of the battlefield chunk. |
+| Default Playwright | 3 preview tests passed. Handshake and live room skipped. |
+| [Live Playwright](../README.md#live-browser-checks) | 5 passed, none skipped, with a fresh in-memory API. The rerun used separate loopback ports. Vite logged WebSocket `ECONNABORTED` errors during browser testing. |
 
 ## Next task
 

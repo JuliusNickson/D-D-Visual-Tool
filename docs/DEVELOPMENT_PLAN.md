@@ -36,23 +36,24 @@ Schedule is a planning estimate: 16 weeks for two consistent part-time developer
 
 ## M1 — vertical slice (weeks 2–3)
 
-See [project status](PROJECT_STATUS.md) for the completed M1 checks and the [Cursor handoff](CURSOR_HANDOFF.md) for the client acceptance record.
+**Complete.** See [project status](PROJECT_STATUS.md) for the completed M1 checks and the [Cursor handoff](CURSOR_HANDOFF.md) for the client acceptance record.
 
 | ID | Owner | Deliverable | Evidence |
 | --- | --- | --- | --- |
 | M1-01 | Codex | Demo map, Rust room and generated contract | [PR #1](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/1) and real socket tests |
-| M1-02 | Cursor | Local 3D preview, camera, picking, elevation and roster | [Merged PR #2](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/2) and browser checks |
-| M1-03 | Cursor | Render preview and server snapshots through one scene interface | Snapshot fixtures and preview regression tests |
-| M1-04 | Cursor | Confirmed movement, errors, resync and reconnect | Unit tests and live browser interaction |
-| M1-05 | Both | Verify the complete slice | Two independent browsers converge after moves and reconnect |
+| M1-02 | Cursor | Local 3D preview, camera, picking, elevation and roster | [PR #2](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/2) and [PR #4](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/4) |
+| M1-03 | Cursor | Render preview and server snapshots through one scene interface | [Scene tests](../apps/web/src/engine/sceneData.test.ts) and [preview tests](../apps/web/tests/workshop.spec.ts) |
+| M1-04 | Cursor | Confirmed movement, errors, resync and reconnect | [Room state tests](../apps/web/src/stores/roomState.test.ts) and [socket tests](../crates/server/tests/m1_room.rs) |
+| M1-05 | Both | Verify the complete slice | [Two browser contexts share a move and a new context rejoins](../apps/web/tests/live-room.spec.ts) |
 
-A: implement logical grid/surface IDs, map fixture and read endpoint; room prototype with bounded map and token; validated cardinal move, room revision, duplicate request handling, initial public projection (dev identity only on localhost), WebSocket snapshots/deltas. Create tests.
-B: orthographic camera pan/zoom/rotate, lighting, ground grid, mesh hit testing, token selection and drag/click request, confirmed movement animation. Share room across two browsers. Add hover, reset camera and UI error.
-Gate: two independent clients render same server-provided 20x20 map, move a token, reject out-of-bounds and stale requests, converge after reconnect. Never permit dev auth on public deployment.
+The M1 gate covers two independent clients rendering the same server-provided 20×20 map, confirmed movement, rejection of stale and out-of-bounds requests, and convergence on rejoin. The browser test covers the visible workflow and the Rust tests verify command rejection and revisions. The demo accepts a destination click or Shift + arrow on the focused map. Dragging controls the camera. Keep the demo on loopback.
 
 ## M2 — map editor (weeks 4–5)
+
+**Next milestone.** Preserve the existing preview and live room. The live M1 map is a fixed, flat fixture. Agree on the versioned template schema and validation rules for multiple surfaces before wiring the editor to saved maps.
+
 A: versioned map schema, validation limits, surface/edge objects, template CRUD and snapshot copying; tests for invalid ramps and overlapping levels.
-B: terrain palette, brush/fill/erase, layer/elevation controls, prop ghost preview, snap/rotate/delete, spawn points, undo/redo for editing, save/load, import/export JSON. Add first modular kit assets and gallery.
+B: terrain palette, brush/fill/erase, layer/elevation controls, prop ghost preview, snap/rotate/delete, spawn points, undo/redo for editing, save/load, import/export JSON. Reuse the existing starter kit and add an asset gallery.
 Gate: recreate a small tavern with stairs to balcony, walls/door, multiple surfaces; reload without data loss. Edit template while an encounter exists; existing encounter remains unchanged.
 
 ## M3 — character templates (week 6)
