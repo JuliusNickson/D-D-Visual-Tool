@@ -42,6 +42,14 @@ h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(34px, 5vw, 
 .toolbar-actions button { border-radius: 5px; padding: 8px 10px; border: 1px solid #526253; background: #202926; color: #dce4d8; font-size: 12px; letter-spacing: 0; }
 .toolbar-actions button:hover { background: #3c4b40; }
 .canvas-wrap { width: 100%; height: min(68vh, 700px); min-height: 350px; }
+.canvas-wrap:focus-visible { outline: 2px solid #d6b77a; outline-offset: -3px; }
+.scene-readout { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 15px 0; color: #c5d0c4; font-size: 12px; }
+.scene-readout span { margin: 0; }
+.mock-note { color: #a0ada1; }
+.token-roster { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 10px 15px 0; }
+.token-roster button { border-radius: 5px; padding: 8px 10px; border: 1px solid #526253; background: #202926; color: #dce4d8; text-align: left; }
+.token-roster button[aria-pressed="true"] { border-color: #d6b77a; box-shadow: inset 3px 0 0 #d6b77a; }
+.token-label { color: #f0eadc; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; text-shadow: 0 1px 2px #151b19; white-space: nowrap; }
 .scene-caption { padding: 12px 15px; color: #a2b0a2; font-size: 12px; margin: 0; }
 .canvas-fallback { margin: 25px; }
 @media (max-width: 730px) {
