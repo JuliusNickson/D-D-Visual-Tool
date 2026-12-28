@@ -61,10 +61,7 @@ export function resolveGameplayHit(node: GameplayNode | null, instanceId: number
   let current = node
   while (current) {
     const data = current.userData
-    if (data.gameplay === 'ignore') {
-      current = current.parent
-      continue
-    }
+    if (data.gameplay === 'ignore') return null
     if (data.gameplay === 'token') {
       const cell = readCell(data.cell)
       if (cell && typeof data.tokenId === 'string' && data.tokenId.length > 0) {
@@ -72,12 +69,12 @@ export function resolveGameplayHit(node: GameplayNode | null, instanceId: number
       }
     }
     if (data.gameplay === 'surface') {
-      const surfaces = readSurfaces(data.surfaces)
-      if (instanceId !== undefined && instanceId >= 0) {
-        const indexed = surfaces[instanceId]
-        if (indexed) return { cell: indexed }
+      if (instanceId !== undefined) {
+        // Keep indices aligned even if another instance has malformed metadata.
+        const cell = Array.isArray(data.surfaces) ? readCell(data.surfaces[instanceId]) : null
+        return cell ? { cell } : null
       }
-      const fromPoint = surfaceFromHit(surfaces, point)
+      const fromPoint = surfaceFromHit(readSurfaces(data.surfaces), point)
       if (fromPoint) return { cell: fromPoint }
     }
     current = current.parent

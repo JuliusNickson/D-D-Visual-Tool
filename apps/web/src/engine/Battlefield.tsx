@@ -64,7 +64,7 @@ function BattlefieldPointer({
     const pointer = new THREE.Vector2()
     let startX = 0
     let startY = 0
-    let tracking = false
+    let pointerId: number | null = null
     const sample = (event: PointerEvent): GameplayHit | null => {
       const rect = element.getBoundingClientRect()
       if (rect.width === 0 || rect.height === 0) return null
@@ -80,33 +80,46 @@ function BattlefieldPointer({
       )
     }
     const onMove = (event: PointerEvent) => {
-      if (event.buttons !== 0) return
+      if (event.buttons !== 0) {
+        if (pointerId === event.pointerId && Math.hypot(event.clientX - startX, event.clientY - startY) > 4) {
+          pointerId = null
+        }
+        return
+      }
       hoverRef.current(sample(event))
     }
     const onDown = (event: PointerEvent) => {
-      if (event.button !== 0) return
+      if (!event.isPrimary || event.button !== 0) {
+        pointerId = null
+        return
+      }
       startX = event.clientX
       startY = event.clientY
-      tracking = true
+      pointerId = event.pointerId
     }
     const onUp = (event: PointerEvent) => {
-      if (event.button !== 0 || !tracking) return
-      tracking = false
+      if (event.button !== 0 || event.pointerId !== pointerId) return
+      pointerId = null
       const dx = event.clientX - startX
       const dy = event.clientY - startY
       if (dx * dx + dy * dy > 16) return
       pickRef.current(sample(event))
     }
-    const onLeave = () => hoverRef.current(null)
+    const onLeave = () => {
+      pointerId = null
+      hoverRef.current(null)
+    }
     element.addEventListener('pointermove', onMove)
     element.addEventListener('pointerdown', onDown)
     element.addEventListener('pointerup', onUp)
     element.addEventListener('pointerleave', onLeave)
+    element.addEventListener('pointercancel', onLeave)
     return () => {
       element.removeEventListener('pointermove', onMove)
       element.removeEventListener('pointerdown', onDown)
       element.removeEventListener('pointerup', onUp)
       element.removeEventListener('pointerleave', onLeave)
+      element.removeEventListener('pointercancel', onLeave)
     }
   }, [camera, gl, scene])
   return null
@@ -208,6 +221,7 @@ export function Battlefield() {
         >
           <Canvas
             orthographic
+            frameloop="demand"
             camera={{
               position: [
                 INITIAL_POSE.target[0] + INITIAL_OFFSET[0],

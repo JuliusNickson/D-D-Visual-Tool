@@ -35,6 +35,14 @@ describe('grid picking', () => {
     expect(resolveGameplayHit(surface, 0, { x: 0.1, y: 0, z: 0.1 })).toEqual({ cell: floors[0] })
   })
 
+  it('never shifts instance IDs or picks a parent through an ignored object', () => {
+    const surface = node({ gameplay: 'surface', surfaces: [null, floors[0]] })
+    const point = { x: 14.5, y: 1, z: 14.5 }
+    expect(resolveGameplayHit(surface, 0, point)).toBeNull()
+    expect(resolveGameplayHit(surface, 1, point)).toEqual({ cell: floors[0] })
+    expect(resolveGameplayHit(node({ gameplay: 'ignore' }, surface), 1, point)).toBeNull()
+  })
+
   it('resolves the same world hit for every camera yaw because yaw is not an input', () => {
     const surface = node({ gameplay: 'surface', surfaces: floors })
     const point = { x: 8.9, y: 0.01, z: 3.1 }

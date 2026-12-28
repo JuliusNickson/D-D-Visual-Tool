@@ -44,8 +44,8 @@ export function edgePlacement(cell: GridCell, edge: CellEdge): Placement {
     case 'negativeY':
       return { position: [centerX, elevation, cell.y], rotationY: Math.PI }
     case 'positiveX':
-      return { position: [cell.x + 1, elevation, centerZ], rotationY: -Math.PI / 2 }
+      return { position: [cell.x + 1, elevation, centerZ], rotationY: Math.PI / 2 }
     case 'negativeX':
-      return { position: [cell.x, elevation, centerZ], rotationY: Math.PI / 2 }
+      return { position: [cell.x, elevation, centerZ], rotationY: -Math.PI / 2 }
   }
 }

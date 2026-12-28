@@ -17,6 +17,10 @@ describe('grid coordinates', () => {
   it('turns a positive-X edge so the asset length follows logical Y', () => {
     expect(edgePlacement({ x: 4, y: 6, z: 1 }, 'positiveX')).toEqual({
       position: [5, 1, 6.5],
+      rotationY: Math.PI / 2,
+    })
+    expect(edgePlacement({ x: 4, y: 6, z: 1 }, 'negativeX')).toEqual({
+      position: [4, 1, 6.5],
       rotationY: -Math.PI / 2,
     })
   })

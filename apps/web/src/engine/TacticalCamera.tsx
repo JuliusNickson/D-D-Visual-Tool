@@ -56,7 +56,7 @@ export function TacticalCamera({
 }) {
   const controlsRef = useRef<MapControlsImpl>(null)
   const isoYaw = useRef(defaultPose(mapSize).yaw)
-  const { camera } = useThree()
+  const { camera, invalidate } = useThree()
   const publish = useCallback(() => {
     const controls = controlsRef.current
     if (!controls) return
@@ -109,9 +109,10 @@ export function TacticalCamera({
           controls.object.position.z += dz
         }
       })
+      invalidate()
       publish()
     },
-  }), [mapSize, publish])
+  }), [invalidate, mapSize, publish])
 
   return (
     <MapControls
