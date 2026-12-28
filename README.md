@@ -61,6 +61,8 @@ npm run test
 npm run build
 npx playwright install chromium
 npm run test:e2e
+# With a running development API and DATABASE_URL unset
+VTT_EXPECT_API=1 npm run test:e2e
 ```
 
 CI configuration runs Rust, SQL migration smoke, frontend unit/build, and browser checks on pushes to main and pull requests. See docs/PROJECT_STATUS.md for actual local test results and remaining decisions.
@@ -82,6 +84,8 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 
 | File | Purpose |
 | --- | --- |
+| docs/PROJECT_STATUS.md | Shipped work, checks and remaining gaps |
+| docs/CURSOR_HANDOFF.md | Next implementation steps and acceptance test |
 | AGENTS.md | Shared agent operating instructions |
 | .cursor/rules/ | Focused editor rules |
 | docs/ARCHITECTURE.md | System boundaries, state, protocol and deployment |
@@ -96,9 +100,9 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 
 The initial application is a development scaffold, not a usable combat system. It contains no production user authentication, copyrighted rulebook text, or third-party game assets. The demo is intended for local use only.
 
-## First coding-agent prompt
+## Start a Cursor session
 
-> Read AGENTS.md and docs/ARCHITECTURE.md, docs/GAME_RULES.md, docs/DEVELOPMENT_PLAN.md. Inspect the current M0 implementation and docs/PROJECT_STATUS.md. Address remaining foundation acceptance criteria and do not begin M1 before both developers agree on the rule profile and shared contracts. Run available checks and report results. Do not introduce unrelated frameworks or invent production credentials.
+> Read AGENTS.md, docs/PROJECT_STATUS.md and docs/CURSOR_HANDOFF.md. Check the current branch and implement the first unfinished M1 step. Preserve the local battlefield preview and use the Rust contract for live state. Report which checks ran and what still blocks shared movement.
 
 ## First asset-agent prompt
 
@@ -106,4 +110,4 @@ The initial application is a development scaffold, not a usable combat system. I
 
 ## Included asset sample and verification
 
-The archive also includes `assets/generated/starter-kit/` with eight original prototype GLBs and their manifest. Generated using Blender 4.3.2; the container/manifest validator passed for all eight, and all eight were imported successfully into a fresh Blender session. Bounds were inspected (floor exactly 1 × 1 scene units and top at Z=0). This verifies basic export/import, not visual polish, in-browser rendering, or game collision behavior. Asset metadata is a suggestion, not an implemented game engine.
+The eight original Blender starter models and their manifest live in `assets/generated/starter-kit/`. The preview loads models by catalog ID. The build includes only those eight GLBs and their manifest. Restart Vite after regenerating a model. A floor tile spans one logical cell. Collision and movement rules belong to Rust.

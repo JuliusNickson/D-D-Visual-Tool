@@ -31,7 +31,7 @@ apps/web/src/
   engine/               # R3F scene, input, camera, overlays, asset cache
   stores/               # revisioned room state and local UI state
   services/             # API and WebSocket adapters
-  types/generated/      # protocol outputs
+shared/                 # Rust-generated TypeScript and public demo fixture from the room branch
 crates/
   grid-engine/          # surface graph, costs, line of sight, geometry
   combat-core/          # rules, commands, events, encounter aggregates

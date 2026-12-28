@@ -3,6 +3,9 @@
 ## Mission and scope
 Build a combat-first VTT, not an entire campaign platform: isometric-style 3D battlefield, map editor, grid movement/elevation, reusable combat profiles, initiative, damage, conditions, targeting, interactive terrain, and permission-filtered DM/player sessions. Aurora and Obsidian remain outside the core.
 
+## Current task
+Read [project status](docs/PROJECT_STATUS.md) and inspect the checkout before planning work. For M1, use the [Cursor handoff](docs/CURSOR_HANDOFF.md) to find the first unfinished step. The local preview and the Rust room use different maps. Only confirmed movement rendered in two independent browsers closes M1.
+
 ## Read before changing
 - `docs/ARCHITECTURE.md`: canonical technical boundaries.
 - `docs/GAME_RULES.md`: canonical gameplay defaults; DM override policy.
@@ -35,7 +38,7 @@ Build a combat-first VTT, not an entire campaign platform: isometric-style 3D ba
 - Validate at API boundary and authorization before domain mutation. Use parameterized queries, bounded input sizes, sanitized logs.
 - Asset generation: never clear an existing .blend session. Only run the starter script via headless factory startup into a new directory; preserve sources. Review every generated model in Blender or the VTT.
 
-## Verification commands (after M0 creates scripts)
+## Verification commands
 - `cargo fmt --all -- --check`
 - `cargo clippy --workspace --all-targets -- -D warnings`
 - `cargo test --workspace`
@@ -44,7 +47,9 @@ Build a combat-first VTT, not an entire campaign platform: isometric-style 3D ba
 - `npm --prefix apps/web run test`
 - `npm --prefix apps/web run build`
 - `npm --prefix apps/web run test:e2e`
-Use tracked scripts if different; do not fake success when dependencies or a runtime are missing.
+For the connectivity check, run `VTT_EXPECT_API=1 npm --prefix apps/web run test:e2e` against a running local API with DATABASE_URL unset. Record which browser tests ran and which were skipped. The handshake alone does not exercise room movement.
 
 ## Two-agent collaboration
-Cursor: daily development and focused UI work. Codex: isolated implementation, tests, reviews and procedural assets. Work on separate branches/worktrees; assign one owner per shared contract. Review migrations and protocol changes together. Do not run two agents against the same mutable workspace simultaneously.
+- Cursor owns `apps/web`, including the renderer, UI, room client and browser tests. Follow the scoped rules in `.cursor/rules/`.
+- Codex owns Rust crates, migrations, shared protocol exports, Blender scripts and integration reviews. Review changes to shared contracts and migrations together.
+- Use separate worktrees or branches. Keep generated files reproducible. When a task changes the milestone, update `docs/PROJECT_STATUS.md` and the next task in the same change. Distinguish work on main from open PRs.

@@ -1,6 +1,13 @@
 ---
-description: Shared project operating instructions and milestone discipline
+description: Product goal, current milestone and collaboration boundaries
 alwaysApply: true
 ---
-Read AGENTS.md at the repository root and follow it.
-Before coding, inspect files and the current milestone in docs/DEVELOPMENT_PLAN.md. Keep tasks narrow, preserve unrelated edits, and state actual tests and blockers. Rust owns gameplay state; browser rendering is presentation only. Never send DM-only information to players. Use documented shared contracts; ask before incompatible changes. Do not introduce invented APIs, credentials, or copyrighted game assets.
+Build a combat-first, 2.5D virtual tabletop. The first playable goal is a shared battlefield for two browsers. The wider MVP lets one DM run a five-player encounter with elevation, initiative, conditions, targeting, interactive terrain and save/resume. Aurora and Obsidian remain external.
+
+At the start of a task, read AGENTS.md and docs/PROJECT_STATUS.md, then locate the active gate in docs/DEVELOPMENT_PLAN.md. Inspect the current branch and existing tests before changing files. Follow the user's requested scope.
+
+While M1 is open, the next frontend task is docs/CURSOR_HANDOFF.md. Preserve the 3D preview and connect the live scene to the Rust room. A green connectivity indicator alone cannot establish synchronization. Verify an actual move in two browser contexts.
+
+Cursor owns apps/web. Codex owns crates, migrations, generated shared contracts and Blender tooling. Coordinate changes across those boundaries. Keep Rust authoritative and hidden information off unauthorized clients. Never invent wire types, credentials, asset sources or rulebook content.
+
+Use a separate feature branch. Preserve unrelated edits. Report changed files, tests actually run, skipped checks and the remaining milestone gate. Update project status when a gate changes. Only publish or merge when requested.
