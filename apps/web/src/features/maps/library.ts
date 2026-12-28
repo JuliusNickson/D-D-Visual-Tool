@@ -1,18 +1,21 @@
 import { MAP_SCHEMA_VERSION, type MapTemplate, type SavedTemplate, type TemplatePage } from '../../../../../shared/protocol'
 
 const root = '/api/v1/map-templates'
-const keyName = 'vtt.dm.session'
 const templateId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-export function sessionKey() {
-  try { return sessionStorage.getItem(keyName) ?? '' } catch { return '' }
-}
-
-export function rememberKey(value: string) {
+export async function localLibrary() {
+  // Retire the manual credential left by earlier M2.2 previews.
+  try { sessionStorage.removeItem('vtt.dm.session') } catch { /* Storage is optional. */ }
+  let response: Response
   try {
-    if (value) sessionStorage.setItem(keyName, value)
-    else sessionStorage.removeItem(keyName)
-  } catch { /* The in-memory session still works when storage is unavailable. */ }
+    response = await fetch('/api/v1/editor-session', {
+      method: 'POST', mode: 'same-origin', credentials: 'omit', redirect: 'error', cache: 'no-store',
+    })
+  } catch { throw new Error('Local API offline. Lantern Tavern is still available.') }
+  if (response.status === 404) return null
+  const key = await response.text()
+  if (!response.ok || !templateId.test(key)) throw new Error('Cannot start the local map library. Check the API.')
+  return library(key)
 }
 
 export class LibraryFailure extends Error {
@@ -53,14 +56,14 @@ function saved(v: unknown): v is SavedTemplate {
     && [m.surfaces, m.edges, m.props, m.connections, m.spawns].every(items => Array.isArray(items) && items.every(record))
 }
 
-export function library(key: string) {
+function library(key: string) {
   async function send(path: string, method = 'GET', document?: MapTemplate, revision?: number) {
     const headers = new Headers({ Authorization: 'Bearer ' + key })
     if (document) headers.set('Content-Type', 'application/json')
     if (revision) headers.set('If-Match', '"' + revision + '"')
     let response: Response
     try {
-      response = await fetch(root + path, { method, headers, cache: 'no-store', redirect: 'error',
+      response = await fetch(root + path, { method, headers, cache: 'no-store', redirect: 'error', mode: 'same-origin', credentials: 'omit',
         body: document && JSON.stringify(document) })
     } catch { throw new LibraryFailure(0, 'Cannot reach the local map service. Check the API and try again.') }
     if (method === 'DELETE' && response.status === 204) return null

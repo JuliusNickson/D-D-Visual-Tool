@@ -16,7 +16,7 @@ function Dashboard() {
     <div className="milestone-panel">
       <span className="eyebrow">MAP TEMPLATES · M2.2</span>
       <h2>Map library</h2>
-      <p>Explore Lantern Tavern or unlock your local library to create and manage saved maps.</p>
+      <p>Explore Lantern Tavern or use your local library to create and manage saved maps.</p>
       <Link className="primary-button" to="/maps">Explore maps <span aria-hidden>↗</span></Link>
     </div>
   </div>

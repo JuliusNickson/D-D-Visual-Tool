@@ -16,15 +16,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !address.ip().is_loopback() {
         return Err("The unauthenticated M1 demo requires a loopback BIND_ADDR".into());
     }
-    let editor = match std::env::var("VTT_EDITOR_KEY") {
-        Ok(key) if !key.is_empty() => {
+    let editor = match std::env::var("VTT_LOCAL_EDITOR").as_deref() {
+        Ok("1") => {
             let port = std::env::var("VTT_EDITOR_PORT")
                 .unwrap_or_else(|_| "5173".into())
                 .parse()?;
-            Some(
-                server::library::Editor::new(port, &key)
-                    .ok_or("Use a random UUID v4 editor key and nonzero Vite port")?,
-            )
+            Some(server::library::Editor::new(port).ok_or("Use a nonzero Vite port")?)
         }
         _ => None,
     };

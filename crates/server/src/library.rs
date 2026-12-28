@@ -23,26 +23,34 @@ pub struct Editor {
 }
 
 impl Editor {
-    pub fn new(port: u16, key: &str) -> Option<Self> {
-        let key = Uuid::parse_str(key).ok()?;
-        (port != 0 && key.get_version_num() == 4 && key.get_variant() == uuid::Variant::RFC4122)
-            .then_some(Self { port, key })
+    pub fn new(port: u16) -> Option<Self> {
+        (port != 0).then(|| Self {
+            port,
+            key: Uuid::new_v4(),
+        })
     }
 
-    fn allows(&self, req: &Request) -> bool {
+    fn same_origin(&self, req: &Request) -> bool {
         let headers = req.headers();
         let host = format!("127.0.0.1:{}", self.port);
         let origin = format!("http://{host}");
-        let auth = format!("Bearer {}", self.key);
         let matches = |name: &str, value: &str| {
             let mut entries = headers.get_all(name).iter();
             entries.next().is_some_and(|h| h == value) && entries.next().is_none()
         };
         matches("host", &host)
-            && matches("authorization", &auth)
             && (matches("origin", &origin)
                 || (*req.method() == Method::GET && !headers.contains_key(header::ORIGIN)))
-            && (!headers.contains_key("sec-fetch-site") || matches("sec-fetch-site", "same-origin"))
+            && matches("sec-fetch-site", "same-origin")
+    }
+
+    fn allows(&self, req: &Request) -> bool {
+        let mut credentials = req.headers().get_all(header::AUTHORIZATION).iter();
+        self.same_origin(req)
+            && credentials
+                .next()
+                .is_some_and(|h| h == format!("Bearer {}", self.key).as_str())
+            && credentials.next().is_none()
     }
 }
 
@@ -88,7 +96,7 @@ impl From<StoreError> for Error {
             StoreError::Missing => Self::new(
                 Status::NOT_FOUND,
                 Code::NotFound,
-                "Library or map unavailable. Check the DM key and editor settings.",
+                "Library or map unavailable. Reload Maps to refresh the local session.",
             ),
             StoreError::Stale => Self::new(
                 Status::PRECONDITION_FAILED,
@@ -115,6 +123,19 @@ impl IntoResponse for Error {
     }
 }
 
+// A single trusted local developer per process. Keep the capability out of cookies
+// (shared across localhost ports), browser storage and the demo endpoints.
+async fn session(State(editor): State<Editor>, req: Request) -> Response {
+    if req.method() != Method::POST || !editor.same_origin(&req) {
+        return Error::from(StoreError::Missing).into_response();
+    }
+    (
+        [(header::CACHE_CONTROL, "no-store")],
+        editor.key.to_string(),
+    )
+        .into_response()
+}
+
 async fn guard(State(editor): State<Editor>, req: Request, next: Next) -> Response {
     let mut response = if editor.allows(&req) {
         next.run(req).await
@@ -132,8 +153,13 @@ pub fn routes(db: Option<PgPool>, editor: Editor) -> Router {
     Router::new()
         .route("/api/v1/map-templates", any(collection))
         .route("/api/v1/map-templates/{id}", any(item))
-        .route_layer(middleware::from_fn_with_state(editor, guard))
+        .route_layer(middleware::from_fn_with_state(editor.clone(), guard))
         .with_state(db)
+        .merge(
+            Router::new()
+                .route("/api/v1/editor-session", any(session))
+                .with_state(editor),
+        )
 }
 
 fn revision(headers: &HeaderMap) -> Result<i32, Error> {

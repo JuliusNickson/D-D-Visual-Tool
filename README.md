@@ -68,19 +68,18 @@ Compose reads `.env` automatically. The Rust process needs `DATABASE_URL` in its
 
 ### Local DM library
 
-The API leaves the library disabled unless you set `VTT_EDITOR_KEY`. Use a trusted development machine and a dedicated local PostgreSQL database. Follow the PostgreSQL steps above, replacing the final API command with these lines in the same terminal. Generate a fresh random UUID v4 per API session and keep it out of source control, URLs and logs.
+The library is off by default. For local development, follow the PostgreSQL steps above and set one flag in the API terminal before starting the server. Maps connects automatically without a key prompt.
 
 ```powershell
-$env:VTT_EDITOR_KEY = [guid]::NewGuid().ToString()
-Set-Clipboard -Value $env:VTT_EDITOR_KEY
+$env:VTT_LOCAL_EDITOR = '1'
 cargo run --locked -p server
 ```
 
-On macOS or Linux, set `export VTT_EDITOR_KEY="$(node -p 'crypto.randomUUID()')"` and copy it privately with your clipboard tool before starting the API. Use **Unlock local DM library** in [Maps](http://127.0.0.1:5173/maps) and paste the key. Use the exact 127.0.0.1 address. The API checks the proxy host and browser origin against Vite port 5173. For a different Vite port set `VTT_EDITOR_PORT` in the API terminal. Never use a `VITE_` prefix for secrets.
+In Bash or zsh use `VTT_LOCAL_EDITOR=1 cargo run --locked -p server`. Open [Maps](http://127.0.0.1:5173/maps) using the exact 127.0.0.1 address. For a different Vite port set `VTT_EDITOR_PORT` in the API terminal. Reload Maps after restarting the API.
 
 Choose **New map** for a 1–40 cell stone rectangle on each axis or **Copy Lantern Tavern**. Open a saved map to rename, save, duplicate, reload or delete it by typing its saved name. After a stale edit, use **Save As** to preserve your version or **Reload** to discard it. Floor painting and automatic recovery arrive in M2.3.
 
-The key lives in browser session storage for reloads. **Lock library** clears the tab's access. To invalidate all keys, stop the API and restart with a new key or remove the variable. Keep both servers on loopback. This development feature has no user accounts or per-map roles.
+Only enable this on a trusted development machine. Anyone using the enabled local preview can manage every saved map. Keep both servers on loopback and do not share or tunnel the preview. Restart the API without the flag to turn off access. This development session does not provide user accounts or per-map roles.
 
 ### Checks
 
@@ -106,7 +105,7 @@ npm run test:e2e
 
 ### Live browser checks
 
-The default Playwright run starts or reuses Vite and runs six tests including the offline tavern, locked library and simulated storage outage. It skips the API handshake, shared movement and real library writes. [CI](.github/workflows/ci.yml) uses this default and runs PostgreSQL migration and library integration tests separately.
+The default Playwright run starts or reuses Vite and runs six tests including the offline tavern, disabled library and simulated storage outage. It skips the API handshake, shared movement and real library writes. [CI](.github/workflows/ci.yml) uses this default and runs PostgreSQL migration and library integration tests separately.
 
 For the two live room tests, start a **fresh Rust API** with `DATABASE_URL` unset. The handshake expects an unconfigured database. The movement test requires the spawn positions and leaves the Scout at `(10, 10, 0)`. Restart the API before each repeat and avoid moving the Scout in other tabs during the test.
 
@@ -123,7 +122,7 @@ $env:VTT_EXPECT_API = '1'
 try { npm --prefix apps/web run test:e2e } finally { $env:VTT_EXPECT_API = $previous }
 ```
 
-Run the database browser test separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1` and the same `VTT_EDITOR_KEY` as the API. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts`. It creates and deletes test maps and checks stale edits across two tabs.
+Run the database browser test separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts`. It creates and deletes test maps and checks stale edits across two tabs.
 
 See the [M1 acceptance record](docs/CURSOR_HANDOFF.md) for coverage and [project status](docs/PROJECT_STATUS.md) for results.
 

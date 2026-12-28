@@ -10,6 +10,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 const ROOT: &str = "/api/v1/map-templates";
+const SESSION: &str = "/api/v1/editor-session";
 const HOST: &str = "127.0.0.1:5173";
 const ORIGIN: &str = "http://127.0.0.1:5173";
 
@@ -18,12 +19,14 @@ struct Client {
     key: Uuid,
 }
 impl Client {
-    fn new(pool: Option<PgPool>) -> Self {
-        let key = Uuid::new_v4();
-        Self {
-            router: routes(pool, Editor::new(5173, &key.to_string()).unwrap()),
-            key,
-        }
+    async fn new(pool: Option<PgPool>) -> Self {
+        let router = routes(pool, Editor::new(5173).unwrap());
+        let res = router.clone().oneshot(session_request()).await.unwrap();
+        assert_eq!(res.status(), 200);
+        assert_eq!(res.headers()["cache-control"], "no-store");
+        let bytes = to_bytes(res.into_body(), 36).await.unwrap();
+        let key = Uuid::parse_str(std::str::from_utf8(&bytes).unwrap()).unwrap();
+        Self { router, key }
     }
     fn request(&self, method: &str, path: &str) -> axum::http::request::Builder {
         Request::builder()
@@ -31,6 +34,7 @@ impl Client {
             .uri(path)
             .header("host", HOST)
             .header("origin", ORIGIN)
+            .header("sec-fetch-site", "same-origin")
             .header("authorization", format!("Bearer {}", self.key))
     }
     async fn call(&self, method: &str, path: &str, rev: Option<&str>, body: &str) -> (u16, Value) {
@@ -60,10 +64,62 @@ impl Client {
     }
 }
 
+fn session_request() -> Request<Body> {
+    Request::post(SESSION)
+        .header("host", HOST)
+        .header("origin", ORIGIN)
+        .header("sec-fetch-site", "same-origin")
+        .body(Body::empty())
+        .unwrap()
+}
+
+#[tokio::test]
+async fn sessions_are_opt_in_same_origin_and_process_local() {
+    assert_eq!(
+        server::app(Default::default())
+            .oneshot(session_request())
+            .await
+            .unwrap()
+            .status(),
+        404
+    );
+    let first = Client::new(None).await;
+    let next = Client::new(None).await;
+    let old = first.request("GET", ROOT).body(Body::empty()).unwrap();
+    assert_eq!(
+        next.router.clone().oneshot(old).await.unwrap().status(),
+        404
+    );
+    let mut get = session_request();
+    *get.method_mut() = axum::http::Method::GET;
+    assert_eq!(
+        next.router.clone().oneshot(get).await.unwrap().status(),
+        404
+    );
+    for (name, value) in [
+        ("host", "example.org"),
+        ("origin", "http://127.0.0.1:5174"),
+        ("sec-fetch-site", "cross-site"),
+    ] {
+        let mut req = session_request();
+        req.headers_mut().insert(name, value.parse().unwrap());
+        assert_eq!(
+            next.router.clone().oneshot(req).await.unwrap().status(),
+            404
+        );
+        let mut missing = session_request();
+        missing.headers_mut().remove(name);
+        assert_eq!(
+            next.router.clone().oneshot(missing).await.unwrap().status(),
+            404
+        );
+    }
+}
+
 #[tokio::test]
 async fn disabled_denied_and_unavailable() {
-    let client = Client::new(None);
-    assert!(Editor::new(5173, "bad").is_none());
+    let client = Client::new(None).await;
+    assert!(Editor::new(0).is_none());
     let request = || client.request("GET", ROOT).body(Body::empty()).unwrap();
     assert_eq!(
         server::app(Default::default())
@@ -153,7 +209,7 @@ async fn upgrade_crud_conflicts_and_outage() {
         .await
         .unwrap();
     persistence::migrate(&pool).await.unwrap();
-    let c = Client::new(Some(pool.clone()));
+    let c = Client::new(Some(pool.clone())).await;
     let old = format!("{ROOT}/{legacy}");
     let one = Some(r#""1""#);
     let upgraded = c.call("GET", &format!("{ROOT}/{valid}"), None, "").await.1;

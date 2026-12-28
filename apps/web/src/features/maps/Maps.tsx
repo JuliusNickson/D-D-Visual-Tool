@@ -3,11 +3,11 @@ import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MapTemplate, SavedTemplate } from '../../../../../shared/protocol'
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
-import { library, rememberKey, sessionKey, stoneBoard } from './library'
+import { localLibrary, stoneBoard } from './library'
 import MapPreview from './MapPreview'
 import './maps.css'
 
-type Api = ReturnType<typeof library>
+type Api = NonNullable<Awaited<ReturnType<typeof localLibrary>>>
 const editPath = (map: SavedTemplate) => '/maps/' + map.id + '/edit'
 const date = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -20,8 +20,10 @@ function Library({ api }: { api: Api }) {
   const items = list.data?.pages.flatMap(p => p.items) ?? []
   return <>
     <div className="library-actions">
-      <Link className="gold" to="/maps/new">New map</Link>
-      <Link to="/maps/new?from=tavern">Copy Lantern Tavern</Link>
+      {list.isSuccess && <>
+        <Link className="gold" to="/maps/new">New map</Link>
+        <Link to="/maps/new?from=tavern">Copy Lantern Tavern</Link>
+      </>}
       <button disabled={list.isFetching} onClick={() => list.refetch()}>Refresh</button>
     </div>
     {list.isPending && <p role="status">Loading maps…</p>}
@@ -140,47 +142,25 @@ function OpenMap({ api, id }: { api: Api; id: string }) {
 export default function Maps() {
   const { id } = useParams()
   const home = useLocation().pathname.replace(/\/$/, '') === '/maps'
-  const [key, setKey] = useState(sessionKey)
-  const client = useQueryClient()
-  function session(value: string) {
-    client.removeQueries({ queryKey: ['library'] })
-    rememberKey(value)
-    setKey(value)
-  }
-  const api = library(key)
-  const unlock = useMutation({
-    mutationFn: async (candidate: string) => {
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(candidate)) {
-        throw new Error('Enter the local editor key in UUID format.')
-      }
-      await library(candidate).list(null)
-    },
-    retry: false, gcTime: 0,
-    onSuccess: (_, candidate) => { session(candidate); unlock.reset() },
+  const session = useQuery({
+    queryKey: ['library', 'session'], queryFn: localLibrary,
+    retry: false, gcTime: 0, staleTime: Infinity,
   })
+  const api = session.data
   return <div className="map-preview">
     <section className="library" aria-label="Map library">
       <div className="library-actions">
         <h2>Map library</h2>
         {!home && <Link to="/maps">All maps</Link>}
-        {key && <button onClick={() => session('')}>Lock library</button>}
+        {api && <span className="eyebrow">LOCAL DM</span>}
       </div>
-      {!key ? <details open={!home}>
-        <summary>Unlock local DM library</summary>
-        <p>Use the editor key from your local API session. The library requires PostgreSQL. Lantern Tavern works offline.</p>
-        <form onSubmit={event => {
-          event.preventDefault()
-          unlock.mutate(String(new FormData(event.currentTarget).get('key')).trim().toLowerCase())
-        }}>
-          <fieldset disabled={unlock.isPending}>
-            <label>DM key<input name="key" required autoComplete="off" type="password" maxLength={36} /></label>
-            <button className="gold">Unlock</button>
-          </fieldset>
-        </form>
-        {unlock.error && <p role="alert">{unlock.error.message}</p>}
-      </details> : home ? <Library api={api} /> : !id && <NewMap api={api} />}
+      {session.isPending && <p role="status">Connecting to the local library…</p>}
+      {session.error && <p role="alert">{session.error.message}</p>}
+      {api === null && <p>Local library disabled. Start the API with VTT_LOCAL_EDITOR=1 to manage saved maps.</p>}
+      {(session.error || api === null) && <button onClick={() => session.refetch()}>Reconnect</button>}
+      {api && (home ? <Library api={api} /> : !id && <NewMap api={api} />)}
     </section>
     {home && <MapPreview document={lanternTavern} />}
-    {key && id && <OpenMap api={api} id={id} />}
+    {api && id && <OpenMap api={api} id={id} />}
   </div>
 }

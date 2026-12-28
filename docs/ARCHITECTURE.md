@@ -96,7 +96,7 @@ DM: edit terrain, spawn, reveal, override and resolve combat. Player: assigned t
 
 ## 8. Frontend
 
-The `/maps` view offers a [validated template](M2_MAP_EDITOR.md#template-format-v1) bundled at build time and a separate opt-in [local DM library](M2_MAP_EDITOR.md#saving-loading-and-portability). TanStack Query loads saved maps from the versioned HTTP API. The server checks the editor key before storage access, revalidates stored documents, and locks rows for conditional updates and deletes. The viewer renders the saved terrain or bundled example. It filters surfaces, edge objects, props and spawns by level while retaining the camera. It sends no room commands.
+The `/maps` view offers a [validated template](M2_MAP_EDITOR.md#template-format-v1) bundled at build time and a separate opt-in [local DM library](M2_MAP_EDITOR.md#saving-loading-and-portability). TanStack Query loads saved maps from the versioned HTTP API. The server issues an in-memory session automatically to the enabled local preview and checks it before storage access, revalidates stored documents, and locks rows for conditional updates and deletes. The viewer renders the saved terrain or bundled example. It filters surfaces, edge objects, props and spawns by level while retaining the camera. It sends no room commands.
 
 The workshop at `/` links to the local fixture at `/battlefield` and the live room at `/battlefield/live`. Both use the same scene and roster components. The live socket feeds a revisioned Zustand store. Selection, hover and camera controls stay local to each view. Animation interpolates confirmed positions. During a disconnect the client pauses movement and keeps the last scene until a replacement snapshot arrives.
 

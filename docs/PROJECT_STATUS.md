@@ -38,9 +38,9 @@ Local verification on `feature/m2-1-map-templates` based on `c889122`
 
 ## M2.2 — local DM library
 
-Implemented on `feature/m2-2-map-library` from `b22d13a`. [Local setup](../README.md#local-dm-library) and [HTTP contract](M2_MAP_EDITOR.md#saving-loading-and-portability). The opt-in library creates stone boards and tavern copies, lists summaries, opens saved previews, and supports rename, duplicate, reload, Save As and confirmed deletion. Geometry is read-only. The DM key is a single-machine development credential. Both demo sockets remain separate.
+Implemented on `feature/m2-2-map-library` from `b22d13a`. [Local setup](../README.md#local-dm-library) and [HTTP contract](M2_MAP_EDITOR.md#saving-loading-and-portability). The opt-in library creates stone boards and tavern copies, lists summaries, opens saved previews, and supports rename, duplicate, reload, Save As and confirmed deletion. Geometry is read-only. With `VTT_LOCAL_EDITOR=1`, Maps automatically starts a DM session for the trusted local preview. Both demo sockets remain separate.
 
-- Rust formatting, Clippy and 21 default tests passed. Both opt-in PostgreSQL tests passed separately on PostgreSQL 16. Coverage includes fresh install, v1 upgrade, access denial, pagination, invalid and unsupported documents, simultaneous edits, stale deletion and storage failure.
+- Rust formatting, Clippy and 22 default tests passed. Both opt-in PostgreSQL tests passed separately on PostgreSQL 16. Coverage includes fresh install, v1 upgrade, access denial, pagination, invalid and unsupported documents, simultaneous edits, stale deletion and storage failure.
 - Web lint, type checking, 43 unit tests and production build passed. Vite still warns about the large battlefield chunk.
 - Default Playwright passed six tests and skipped the two live checks and the PostgreSQL workflow. A fresh API without a database passed eight, including handshake and two-context movement, skipping only the PostgreSQL workflow. The dedicated PostgreSQL run passed all three library tests, including conflict recovery across tabs. Vite logged WebSocket `ECONNABORTED` during browser teardown.
 - Inspected the saved tavern at 1160×800 and the library at 375×810. CI runs the default browser checks and both Rust database tests.
