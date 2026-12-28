@@ -1,5 +1,7 @@
 import { MAP_SCHEMA_VERSION, type MapTemplate, type SavedTemplate, type TemplatePage } from '../../../../../shared/protocol'
 
+export type Api = NonNullable<Awaited<ReturnType<typeof localLibrary>>>
+
 const root = '/api/v1/map-templates'
 const templateId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
@@ -97,7 +99,7 @@ function library(key: string) {
       return read('/' + id)
     },
     create: (doc: MapTemplate) => read('', 'POST', doc),
-    update: (map: SavedTemplate, doc: MapTemplate) => read('/' + map.id, 'PUT', doc, map.revision),
+    update: (map: Pick<SavedTemplate, 'id' | 'revision'>, doc: MapTemplate) => read('/' + map.id, 'PUT', doc, map.revision),
     async remove(map: SavedTemplate) {
       if (await send('/' + map.id, 'DELETE', undefined, map.revision) !== null) throw new Error('Delete was not confirmed.')
     },

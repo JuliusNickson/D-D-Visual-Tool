@@ -146,6 +146,7 @@ function BlockedCells({ cells }: { cells: SceneData['blocked'] }) {
 }
 
 function BattlefieldScene({
+  editor,
   scene,
   apiRef,
   reducedMotion,
@@ -156,6 +157,7 @@ function BattlefieldScene({
   onPick,
   onViewChange,
 }: {
+  editor?: ReactNode
   scene: SceneData
   apiRef: RefObject<CameraApi | null>
   reducedMotion: boolean
@@ -190,7 +192,7 @@ function BattlefieldScene({
       </Suspense>
       {hoverCell && (!selectedCell || !sameCell(hoverCell, selectedCell)) ? <TileHighlight cell={hoverCell} tone="hover" /> : null}
       {selectedCell ? <TileHighlight cell={selectedCell} tone="selected" /> : null}
-      <BattlefieldPointer onHover={onHover} onPick={onPick} />
+      {editor ?? <BattlefieldPointer onHover={onHover} onPick={onPick} />}
     </>
   )
 }
@@ -207,17 +209,19 @@ function rosterLabel(token: SceneToken) {
 }
 
 export function BattlefieldView({
+  editor,
   scene,
   roomMessage,
   onDestination,
 }: {
+  editor?: ReactNode
   scene: SceneData
   roomMessage?: string
   onDestination?: (token: SceneToken, cell: SceneToken['cell']) => void
 }) {
   const reducedMotion = useReducedMotion()
   const cameraApi = useRef<CameraApi>(null)
-  const [view, setView] = useState<'top-down' | 'isometric'>('isometric')
+  const [view, setView] = useState<'top-down' | 'isometric' | null>(null)
   const [hover, setHover] = useState<GameplayHit | null>(null)
   const [selectedCell, setSelectedCell] = useState<GameplayHit['cell'] | null>(null)
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null)
@@ -257,21 +261,22 @@ export function BattlefieldView({
     <section className="battlefield" aria-label="3D battlefield">
       <div className="scene-toolbar">
         <span>{scene.title}</span>
-        <div className="toolbar-actions">
+        <fieldset disabled={!view} className="toolbar-actions" aria-label="Camera controls">
           <button type="button" onClick={() => runCommand({ type: 'rotate', direction: -1 })}>Rotate camera clockwise</button>
           <button type="button" onClick={() => runCommand({ type: 'rotate', direction: 1 })}>Rotate camera counterclockwise</button>
           <button type="button" onClick={() => runCommand({ type: 'toggle-pitch' })}>{topDown ? 'Isometric view' : 'Top-down view'}</button>
           <button type="button" onClick={() => runCommand({ type: 'reset' })}>Reset camera</button>
-        </div>
+        </fieldset>
       </div>
       <SceneErrorBoundary>
         <div
           className="canvas-wrap"
           tabIndex={0}
           role="application"
-          aria-label={'Tactical map. Arrow keys pan, plus and minus zoom, Q and E rotate by 90 degrees, T toggles top-down, R resets the camera.' + (onDestination ? ' Shift and an arrow key moves the selected controllable token.' : '')}
+          aria-label={(editor ? 'Floor editor. Arrows move, Enter applies, Escape cancels.' : 'Tactical map. Arrow keys pan.') + ' Plus and minus zoom, Q and E rotate by 90 degrees, T toggles top-down, R resets the camera.' + (onDestination ? ' Shift and an arrow key moves the selected controllable token.' : '')}
           onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
           onKeyDown={(event) => {
+            if (editor && event.key.startsWith('Arrow')) return
             if (event.shiftKey && selectedToken && onDestination) {
               const step = event.key === 'ArrowRight' ? { x: 1, y: 0 }
                 : event.key === 'ArrowLeft' ? { x: -1, y: 0 }
@@ -304,6 +309,7 @@ export function BattlefieldView({
             fallback={<p className="canvas-fallback">WebGL is unavailable on this device.</p>}
           >
             <BattlefieldScene
+              editor={editor}
               scene={scene}
               apiRef={cameraApi}
               reducedMotion={reducedMotion}
@@ -319,9 +325,9 @@ export function BattlefieldView({
       </SceneErrorBoundary>
       <p className="scene-readout">
         <span>{topDown ? 'View: top-down' : 'View: isometric'}</span>
-        <span>{hoverStatus(hover?.cell ?? null)}</span>
-        <span role="status" aria-label="Selection">{selectionStatus({ cell: selectedCell, tokenId: selectedTokenId }, statusTokens)}</span>
-        <span className="mock-note">{scene.notice}</span>
+        {!editor && <span>{hoverStatus(hover?.cell ?? null)}</span>}
+        {!editor && <span role="status" aria-label="Selection">{selectionStatus({ cell: selectedCell, tokenId: selectedTokenId }, statusTokens)}</span>}
+        <span className="mock-note">{editor ? 'Arrows move · Enter applies · Esc cancels' : scene.notice}</span>
         {scene.mode === 'live' ? <span>{scene.blocked.length} blocked cells</span> : null}
         {roomMessage ? <span role="status" aria-label="Room status">{roomMessage}</span> : null}
       </p>
@@ -342,7 +348,7 @@ export function BattlefieldView({
           </li>
         ))}
       </ul>}
-      <p className="scene-caption">Left-drag pans · Right-drag orbits · Scroll zooms · Click a tile{scene.tokens.length > 0 && ' or token'}{onDestination && ' · Shift+arrows move the selected controllable token'} · 1 square = 5 feet</p>
+      <p className="scene-caption">{editor ? 'Space + drag pans' : 'Left-drag pans'} · Right-drag orbits · Scroll zooms{!editor && ' · Click a tile'}{scene.tokens.length > 0 && ' or token'}{onDestination && ' · Shift+arrows move the selected controllable token'} · 1 square = 5 feet</p>
     </section>
   )
 }

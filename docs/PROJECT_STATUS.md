@@ -38,13 +38,24 @@ Local verification on `feature/m2-1-map-templates` based on `c889122`
 
 ## M2.2 — local DM library
 
-Implemented on `feature/m2-2-map-library` from `b22d13a`. [Local setup](../README.md#local-dm-library) and [HTTP contract](M2_MAP_EDITOR.md#saving-loading-and-portability). The opt-in library creates stone boards and tavern copies, lists summaries, opens saved previews, and supports rename, duplicate, reload, Save As and confirmed deletion. Geometry is read-only. With `VTT_LOCAL_EDITOR=1`, Maps automatically starts a DM session for the trusted local preview. Both demo sockets remain separate.
+**Merged on main at `07105ee` via [PR #8](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/8).** [Local setup](../README.md#local-dm-library) and [HTTP contract](M2_MAP_EDITOR.md#saving-loading-and-portability). The opt-in library creates stone boards and tavern copies, lists summaries, opens saved previews, and supports rename, duplicate, reload, Save As and confirmed deletion. M2.2 provided a read-only geometry preview. With `VTT_LOCAL_EDITOR=1`, Maps automatically starts a DM session for the trusted local preview. Both demo sockets remain separate.
 
 - Rust formatting, Clippy and 22 default tests passed. Both opt-in PostgreSQL tests passed separately on PostgreSQL 16. Coverage includes fresh install, v1 upgrade, access denial, pagination, invalid and unsupported documents, simultaneous edits, stale deletion and storage failure.
 - Web lint, type checking, 43 unit tests and production build passed. Vite still warns about the large battlefield chunk.
 - Default Playwright passed six tests and skipped the two live checks and the PostgreSQL workflow. A fresh API without a database passed eight, including handshake and two-context movement, skipping only the PostgreSQL workflow. The dedicated PostgreSQL run passed all three library tests, including conflict recovery across tabs. Vite logged WebSocket `ECONNABORTED` during browser teardown.
 - Inspected the saved tavern at 1160×800 and the library at 375×810. CI runs the default browser checks and both Rust database tests.
 
+## M2.3 — floor editor and automatic draft recovery
+
+Implemented on `feature/m2-3-floor-editor` from `07105ee`. [Editing instructions](../README.md#edit-a-floor) and [recovery contract](M2_MAP_EDITOR.md#automatic-draft-recovery). Start an empty board or stone rectangle, copy the tavern or open a saved map. Edit the ground with mouse or keyboard, confirm fills and support removal, undo or redo up to 100 actions, preview the complete map and download JSON. The existing API and migration are unchanged.
+
+Drafts stay in IndexedDB for the current browser profile and origin. Restore starts a dirty editing session. Only an explicit save updates the server. A changed or missing base leaves the draft available for Save As. If local storage fails, save manually or download the document before leaving.
+
+- Rust formatting, Clippy, 22 workspace tests and both opt-in PostgreSQL 16 tests passed.
+- Web lint, type checking, 49 unit tests and production build passed. Vite still warns about the size of the battlefield bundle.
+- Default Playwright passed 10 tests and skipped two live and three PostgreSQL workflows. With a fresh in-memory API, 12 passed and only the three database workflows were skipped. The PostgreSQL run passed all 10 library, floor and tavern tests, including restore without writes, stale copies, failed storage and keyboard editing.
+- Checked an 8×5 board on desktop and picked the far corner of 40×30 and 40×40 boards at 375×780.
+
 ## Next task
 
-M2.3 adds blank drafts, floor painting, fill, erase, undo/redo and automatic draft recovery. Preserve conditional writes, the offline map example and both M1 routes.
+M2.4 adds elevation layers, edges, stairs, ramps, props and spawn editing. Extend the existing ground-plane picker and history while retaining revision checks, support confirmation, local recovery and both M1 routes.

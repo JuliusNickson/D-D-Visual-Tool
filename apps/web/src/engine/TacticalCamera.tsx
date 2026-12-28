@@ -9,7 +9,6 @@ import {
   MIN_ZOOM,
   TOP_POLAR,
   cameraOffset,
-  clampZoom,
   defaultPose,
   panTarget,
   pitchToggle,
@@ -37,7 +36,7 @@ function writePose(controls: MapControlsImpl, pose: CameraPose) {
   const [offsetX, offsetY, offsetZ] = cameraOffset(pose.polar, pose.yaw, CAMERA_DISTANCE)
   camera.position.set(pose.target[0] + offsetX, pose.target[1] + offsetY, pose.target[2] + offsetZ)
   controls.target.set(pose.target[0], pose.target[1], pose.target[2])
-  camera.zoom = clampZoom(pose.zoom)
+  camera.zoom = THREE.MathUtils.clamp(pose.zoom, controls.minZoom, controls.maxZoom)
   camera.updateProjectionMatrix()
   camera.lookAt(pose.target[0], pose.target[1], pose.target[2])
   controls.update()
@@ -60,7 +59,7 @@ export function TacticalCamera({
   const isoYaw = useRef(defaultPose(mapSize).yaw)
   const { camera, invalidate, size } = useThree()
   const fitZoom = templateHeight === undefined ? undefined : Math.min(
-    size.width / ((mapSize + templateHeight) / Math.SQRT2 + 1),
+    size.width / (Math.max(mapSize, templateHeight, (mapSize + templateHeight) / Math.SQRT2) + 1),
     size.height / (Math.max(mapSize, templateHeight) + 2),
   )
   const home = useCallback(() => {
@@ -102,7 +101,7 @@ export function TacticalCamera({
           controls.setAzimuthalAngle(next.yaw)
           controls.setPolarAngle(next.polar)
         } else if (command.type === 'zoom') {
-          ortho.zoom = clampZoom(ortho.zoom * command.factor)
+          ortho.zoom = THREE.MathUtils.clamp(ortho.zoom * command.factor, controls.minZoom, MAX_ZOOM)
           ortho.updateProjectionMatrix()
         } else {
           const next = panTarget(
@@ -134,7 +133,7 @@ export function TacticalCamera({
       makeDefault
       camera={camera}
       enableDamping={!reducedMotion}
-      minZoom={MIN_ZOOM}
+      minZoom={Math.min(MIN_ZOOM, fitZoom || MIN_ZOOM)}
       maxZoom={MAX_ZOOM}
       minPolarAngle={TOP_POLAR}
       maxPolarAngle={Math.PI / 2.15}
