@@ -11,11 +11,12 @@ fn id(n: u128) -> MapItemId {
 
 pub(super) fn tavern() -> MapTemplate {
     let mut surfaces = vec![];
-    for z in 0..=1 {
+    let landing = cell(8, 6, 1);
+    for z in 0..=2 {
         for y in 0..10 {
             for x in 0..12 {
                 let balcony = (7..=10).contains(&x) && (2..=4).contains(&y);
-                if (z == 0 && (x, y) != (8, 5)) || (z == 1 && balcony) {
+                if (z == 0 && (x, y) != (8, 7)) || cell(x, y, z) == landing || (z == 2 && balcony) {
                     surfaces.push(Surface {
                         x,
                         y,
@@ -50,7 +51,7 @@ pub(super) fn tavern() -> MapTemplate {
         wall(cell(11, y, 0), PositiveX, false);
     }
     for x in 7..=10 {
-        wall(cell(x, 2, 1), NegativeY, false);
+        wall(cell(x, 2, 2), NegativeY, false);
     }
     MapTemplate {
         schema_version: SCHEMA_VERSION,
@@ -60,12 +61,20 @@ pub(super) fn tavern() -> MapTemplate {
             height: 10,
             surfaces,
             edges,
-            connections: vec![MapConnection {
-                id: id(1),
-                kind: ConnectionKind::Stairs,
-                lower: cell(8, 6, 0),
-                upper: cell(8, 4, 1),
-            }],
+            connections: vec![
+                MapConnection {
+                    id: id(1),
+                    kind: ConnectionKind::Stairs,
+                    lower: cell(8, 8, 0),
+                    upper: landing,
+                },
+                MapConnection {
+                    id: id(7),
+                    kind: ConnectionKind::Stairs,
+                    lower: landing,
+                    upper: cell(8, 4, 2),
+                },
+            ],
             props: vec![
                 MapProp {
                     id: id(2),
@@ -95,7 +104,7 @@ pub(super) fn tavern() -> MapTemplate {
                 },
                 MapSpawn {
                     id: id(6),
-                    at: cell(9, 3, 1),
+                    at: cell(9, 3, 2),
                     label: "Lookout".into(),
                     facing: 0,
                 },

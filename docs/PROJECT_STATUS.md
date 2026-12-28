@@ -27,14 +27,14 @@ Team verification remains open. Both developers should confirm local startup and
 
 ## M2.1 — read-only map template
 
-The [M2.1 implementation](M2_MAP_EDITOR.md#template-format-v1) adds a versioned Rust document, bounded JSON validation, generated TypeScript and the shared Lantern Tavern example. The workshop links to `/maps`. Inspect 119 ground cells and 12 balcony cells, including separate surfaces at (8, 3). This view reads the exported fixture without an editor API or PostgreSQL.
+The [M2.1 implementation](M2_MAP_EDITOR.md#template-format-v1) in [PR #7](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/7) adds a versioned Rust document, bounded JSON validation, generated TypeScript and the shared Lantern Tavern example. At `/maps`, inspect 119 ground cells, a 5-foot landing between two stair flights and 12 balcony cells at 10 feet. The ground and balcony overlap at (8, 3). This view reads the exported fixture without an editor API or PostgreSQL.
 
 Local verification on `feature/m2-1-map-templates` based on `c889122`
 
-- Rust formatting, Clippy and 20 workspace tests passed. The separate PostgreSQL migration test was skipped. No migration changed.
-- Web lint, type checking, 39 unit tests and the production build passed. The battlefield bundle still triggers Vite’s size warning.
+- Rust formatting, Clippy and 20 workspace tests passed. The separate migration test passed against disposable PostgreSQL 16. No migration changed.
+- Web lint, type checking, 41 unit tests and the production build passed. The battlefield bundle still triggers Vite’s size warning.
 - Default Playwright passed four tests including the stacked-floor check. It skipped the handshake and live movement. A fresh API on separate loopback ports passed all six with `VTT_EXPECT_API=1`.
-- Inspected the rendered tavern at 1260×830 and 375×780. Tables use placeholder geometry.
+- Inspected the raised balcony in isometric, rotated and top-down views. Tables, supports and railings use placeholder geometry.
 
 ## Next task
 

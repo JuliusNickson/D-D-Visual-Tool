@@ -128,15 +128,16 @@ fn both_landings_and_the_entire_slope_are_reserved() {
     check(|m| m.connections[0].kind = ConnectionKind::Ramp).unwrap();
     rejects(InvalidSlope, |m| {
         m.connections[0].kind = ConnectionKind::Ramp;
-        m.connections[0].upper = cell(9, 4, 1);
+        m.connections[0].upper = cell(9, 4, 2);
     });
     rejects(InvalidSlope, |m| m.connections[0].upper.z = 0);
     rejects(MissingSurface, |m| m.connections[0].upper.z = 2);
-    for z in [0, 1] {
+    rejects(InvalidSlope, |m| m.connections[0].upper = cell(8, 4, 2));
+    for (y, z) in [(7, 0), (7, 1), (5, 1), (5, 2)] {
         rejects(ReservedRun, |m| {
             m.surfaces.push(Surface {
                 x: 8,
-                y: 5,
+                y,
                 z,
                 asset_id: FloorAsset::DungeonFloorStone,
             })
@@ -148,8 +149,10 @@ fn both_landings_and_the_entire_slope_are_reserved() {
         m.connections.push(other);
     });
     for (at, side) in [
-        (cell(8, 6, 0), EdgeSide::NegativeY),
-        (cell(8, 4, 1), EdgeSide::PositiveY),
+        (cell(8, 8, 0), EdgeSide::NegativeY),
+        (cell(8, 6, 1), EdgeSide::PositiveY),
+        (cell(8, 6, 1), EdgeSide::NegativeY),
+        (cell(8, 4, 2), EdgeSide::PositiveY),
     ] {
         rejects(ObstructedEntrance, |m| {
             m.edges[0].at = at;
@@ -186,7 +189,7 @@ fn rotated_footprints_and_spawns() {
 fn disconnected_starts_are_warnings() {
     assert_eq!(
         check(|m| m.connections.clear()).unwrap().warnings,
-        vec![Warning::IsolatedAreas(2), Warning::DisconnectedStarts]
+        vec![Warning::IsolatedAreas(3), Warning::DisconnectedStarts]
     );
     assert_eq!(
         check(|m| m.spawns.clear()).unwrap().warnings,

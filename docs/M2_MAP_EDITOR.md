@@ -133,8 +133,8 @@ Save a local recovery copy after each completed edit, including undo and redo. C
 ### Acceptance scenario — Lantern Tavern
 
 1. Build a 12×10 stone ground floor at z=0. Enclose it with perimeter walls and replace one south wall with a closed door. Place an entry spawn inside, a crate and a table.
-2. Cover x=7–10 and y=2–4 at z=1 with a balcony. Keep the ground underneath. Add a second spawn on the balcony. Connect `(8,6,0)` to `(8,4,1)` via `(8,5)`. Clear the ground under the run first.
-3. Inspect both floors in top-down and rotated isometric views. Try an overlapping prop, an opposite-side duplicate wall and a ramp without support. Verify useful errors and unchanged data. Undo and redo a valid edit.
+2. Cover x=7–10 and y=2–4 at z=2 with a 10-foot balcony. Keep the ground underneath. Place Lookout at `(9,3,2)`. Clear ground at `(8,7,0)` and add a shared landing at `(8,6,1)`. Connect `(8,8,0)` to the landing and the landing to `(8,4,2)` with two straight stair flights. Keep ground under the upper flight at `(8,5,0)`. The bundled preview's posts and rails are visual cues only and add no collision or saved objects.
+3. Inspect the ground, landing and balcony in top-down and rotated isometric views. Try an overlapping prop, an opposite-side duplicate wall and a ramp without support. Verify useful errors and unchanged data. Undo and redo a valid edit.
 4. Save the tavern, move the crate and wait for local draft confirmation. Close the tab without saving. Reopen Maps in the same browser profile, restore the draft and verify the crate moved while the server revision stayed unchanged. Save explicitly and verify the recovery prompt clears.
 5. Reload in another session and compare IDs, surfaces, connections, orientations, states and spawns. Export, import as a new template and compare content. Confirm no shared identity between templates.
 6. Create a test encounter from the original. Change the door state and move a wall in the template, then save. Verify the encounter retains its original source revision, closed door and wall. Verify the existing M1 routes still work.

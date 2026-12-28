@@ -5,6 +5,7 @@ import type { MapSpawn, MapView, TokenView } from '../../../../shared/protocol'
 
 export type TemplateDetails = {
   height: number
+  visibleLevel: number | null
   tables: Placement[]
   ramps: Placement[]
   spawns: MapSpawn[]

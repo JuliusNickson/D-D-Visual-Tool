@@ -41,6 +41,9 @@ export function templateScene({ mapData: map }: MapTemplate, level: number | nul
     mapSize: map.width,
     surfaces, floorPlacements: surfaces.map(s => cellPlacement(s)),
     pieceGroups: groupPieces(pieces), tokens: [], blocked: [],
-    template: { height: map.height, tables, ramps, spawns: map.spawns.filter(s => visible(s.at.z)) },
+    template: {
+      height: map.height, visibleLevel: level,
+      tables, ramps, spawns: map.spawns.filter(s => visible(s.at.z)),
+    },
   }
 }

@@ -18,7 +18,7 @@ export default function MapPreview() {
       <div className="map-levels" role="group" aria-label="Visible floors">
         {[null, ...levels].map(z => (
           <button key={z ?? 'all'} aria-pressed={level === z} onClick={() => setLevel(z)}>
-            {z === null ? 'All floors' : z === 0 ? 'Ground' : `Balcony · ${z * 5} ft`}
+            {z === null ? 'All floors' : z === 0 ? 'Ground' : z === 1 ? 'Landing · 5 ft' : 'Balcony · 10 ft'}
           </button>
         ))}
       </div>
