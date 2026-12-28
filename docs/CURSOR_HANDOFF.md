@@ -1,51 +1,28 @@
-# Cursor’s M1 task · shared movement
+# M1 shared movement acceptance record
 
-**Status** — Complete. The live room is at `/battlefield/live`. Keep this file as the acceptance record. The next milestone is M2 in [the development plan](DEVELOPMENT_PLAN.md).
+**M1 is complete on main at `7ebbf94`.** The next milestone is the [M2 map editor](DEVELOPMENT_PLAN.md). Preserve both battlefield modes. See [project status](PROJECT_STATUS.md) for verification results.
 
-**Goal** — Select the Scout in browser A, click the adjacent cell to the east, and see the same confirmed movement in browsers A and B. A rejected move leaves both tokens in place. Reloading B restores the current room.
+## What shipped
 
-Work in `apps/web`. Keep the preview available for offline development. Defer the editor, character creation, combat mechanics and new art until shared movement works.
+| Component | Responsibility |
+| --- | --- |
+| [Scene data](../apps/web/src/engine/sceneData.ts) and [battlefield](../apps/web/src/engine/Battlefield.tsx) | The same renderer and roster consume either the two-level local preview or the flat live snapshot. Only the live route sends moves. |
+| [Room socket](../apps/web/src/services/useRoomSocket.ts) and [parser](../apps/web/src/services/roomProtocol.ts) | Open the [demo socket](M1_BACKEND.md), validate incoming messages, request resync and reconnect after close. |
+| [Room store](../apps/web/src/stores/roomStore.ts) and [state transitions](../apps/web/src/stores/roomState.ts) | Track one pending request, apply consecutive revisions and replace public state on a snapshot. |
+| [Token view](../apps/web/src/engine/TokenView.tsx) | Move the model, selection ring and label toward confirmed positions. Reduced motion snaps to the new position. The tile highlight follows the confirmed cell. |
 
-## 1. Start from the right code
+## Reproduce the live check
 
-Read [project status](PROJECT_STATUS.md) and inspect `git status --short --branch`. Use a fresh branch based on updated main, such as `feature/m1-live-room`. Keep local changes intact.
+Follow the [live browser setup](../README.md#live-browser-checks). Use a fresh API for each run. To try the sequence manually, open [Live room](http://127.0.0.1:5173/battlefield/live) in two independent browser contexts.
 
-- The preview was merged in [#2](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/2). Reuse its renderer and camera.
-- The demo backend comes from [#1](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/1). Check for `crates/server/src/room.rs`, `shared/protocol.ts`, `shared/demo-snapshot.json` and `docs/M1_BACKEND.md`.
-- If those files are absent, first decouple the preview data from the renderer and test it. For live integration, include the reviewed backend branch in your own integration branch or use updated main once #1 lands. Keep backend changes out of the frontend diff. Do not copy generated files, duplicate DTOs or merge into main as part of this task.
-- Follow the [backend guide at the reviewed commit](https://github.com/JuliusNickson/D-D-Visual-Tool/blob/a7568367f8782d438b02c512f0252b572e5eb735/docs/M1_BACKEND.md). The checked-out contract takes precedence if it has evolved.
+1. Both clients start with Scout at `(9, 9, 0)`, Sentry at `(8, 9, 0)` and four blocked cells.
+2. In A, select Scout and click `(9, 8, 0)`. Expect a blocked message and unchanged positions. Select Sentry and click an empty neighbor. The client reports that the token cannot move.
+3. Select Scout again. Click `(10, 9, 0)` and check both views. In B, rotate the camera, switch to top-down and select Scout on the map.
+4. Close B. In A, move Scout to `(10, 10, 0)`. Open a new context and confirm it receives the current position.
 
-## 2. Implement in small, testable steps
+## What the tests verify
 
-| Step | Where to work | Acceptance |
-| --- | --- | --- |
-| 1. Separate scene data | `src/engine/Battlefield.tsx`, `TokenView.tsx`, `mockBattlefield.ts` | Scene and roster consume the same input. An explicit preview still shows Warden and the raised Sentry. No live data is mixed with preview props. |
-| 2. Connect and validate | `src/services/` and a revisioned room store | Keep `/api/v1/ws` for the version handshake. Use `/api/v1/rooms/demo/ws` for the game. Validate version, room, message shape and values before updating state. Close sockets and timers on unmount. |
-| 3. Render a snapshot | Existing instancing, coordinates and picking modules | Use the snapshot's dimensions, floor, blocked cells and token IDs. Resolve approved assets through `starterAssets.ts`. A full snapshot replaces the store, including after restart. |
-| 4. Request a move | Selection, roster and room service | Allow a controllable token to send a destination with its ID, a fresh request UUID and current revision. Offer a keyboard option. Limit input to one pending request. Indicate pending and rejected states in text. |
-| 5. Reconcile and animate | Store, token view and selection highlight | Apply the next confirmed revision once. Interpolate the model, label and highlight together. Respect reduced motion. On-demand rendering needs invalidation during animation. Keep canonical positions in the store. |
-| 6. Recover | Socket service and store | Ignore duplicate revisions and events from old sockets. On gaps or stale rejections, pause input and request resync. Reconnect with a fresh snapshot. Clear obsolete pending input. Never silently switch a disconnected game to preview mode. |
-
-Start with the first row. Preserve pan, zoom, quarter turns, pitch toggle, reset, upper-surface selection, roster focus and phone layouts. The local map has two elevations. The live demo has one. A logical (x, y, z) cell center renders at (x + 0.5, z, y + 0.5). One square is 5 feet.
-
-## 3. Prove the result
-
-Run the [local setup](../README.md#run-locally) with the room backend and no DATABASE_URL. Start with a fresh process for the initial coordinates. Run these from the repository root after installing web dependencies and Playwright Chromium.
-
-```sh
-cargo test --locked -p server --test m1_room
-npm --prefix apps/web run lint
-npm --prefix apps/web run typecheck
-npm --prefix apps/web run test
-npm --prefix apps/web run build
-VTT_EXPECT_API=1 npm --prefix apps/web run test:e2e
-```
-
-The API flag enables the existing handshake test. Add a separate Playwright scenario using two independent browser contexts and real room traffic. Keep offline preview tests deterministic. Configure the live run to fail if the room is missing.
-
-- [x] Both browsers show the Scout at (9, 9, 0) and Sentry at (8, 9, 0) with four blocked cells. Verify visible positions, not just socket messages.
-- [x] Request (9, 8, 0) from spawn. Show a blocked reason without movement. Sentry cannot be controlled.
-- [x] A clicks (10, 9, 0). Both browsers show the Scout there after exactly one revision. Rotate one view and verify cell selection still works.
-- [x] Disconnect B. Move A to (10, 10, 0), reconnect B and verify both show the latest position. Verify stale requests and out-of-bounds input leave state unchanged.
-- [x] Unit-test invalid frames, duplicate events, lost revisions, stale rejections and a new snapshot with a lower revision after restart.
-- [x] Record the checks, any skipped cases and remaining gaps in [project status](PROJECT_STATUS.md). Only mark M1 complete after the rendered two-browser scenario passes.
+- [Live Playwright](../apps/web/tests/live-room.spec.ts) runs this sequence with two Chromium contexts. It checks token labels’ `data-cell` values, status text, blocked count and canvas selection. Rejoining uses a new context. Automatic reconnect in an existing tab and animation frames are outside this test.
+- [Preview and handshake Playwright](../apps/web/tests/workshop.spec.ts) covers camera controls, selection, elevated picking, narrow layouts and the separate API handshake. Only the handshake and live room tests require `VTT_EXPECT_API=1`.
+- [Parser](../apps/web/src/services/roomProtocol.test.ts) and [store](../apps/web/src/stores/roomState.test.ts) tests cover invalid frames, duplicate revisions, old sockets, gaps, rejected moves and a lower snapshot revision after restart.
+- [Rust room tests](../crates/server/tests/m1_room.rs) exercise real sockets, including stale and out-of-bounds requests, forbidden Sentry moves, retries, competing commands, resync and rejoining. Run `cargo test --locked -p server --test m1_room` from the repository root.

@@ -47,7 +47,7 @@ Read [project status](docs/PROJECT_STATUS.md) and inspect the checkout before pl
 - `npm --prefix apps/web run test`
 - `npm --prefix apps/web run build`
 - `npm --prefix apps/web run test:e2e`
-For the connectivity check, run `VTT_EXPECT_API=1 npm --prefix apps/web run test:e2e` against a running local API with DATABASE_URL unset. Record which browser tests ran and which were skipped. The handshake alone does not exercise room movement.
+For the [live browser checks](README.md#live-browser-checks), run `VTT_EXPECT_API=1 npm --prefix apps/web run test:e2e` against a fresh local API with `DATABASE_URL` unset. This enables both the version handshake and two-context movement test. The latter changes room state. Restart the API before repeating it. Record which browser tests ran and which were skipped.
 
 ## Two-agent collaboration
 - Cursor owns `apps/web`, including the renderer, UI, room client and browser tests. Follow the scoped rules in `.cursor/rules/`.

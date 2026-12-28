@@ -12,12 +12,12 @@ An original combat-focused D&D-compatible virtual tabletop: Rust authoritative b
 
 ## Run locally
 
-From the repository root, use two terminal sessions.
+From the repository root, use two terminal sessions. Leave `DATABASE_URL` unset for the in-memory demo. Docker is optional unless you want to test PostgreSQL.
 
 **Terminal 1 — Rust API**
 
 ```sh
-cargo run -p server
+cargo run --locked -p server
 ```
 
 **Terminal 2 — frontend**
@@ -28,23 +28,45 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The workshop links to the 3D grid preview at `/battlefield` and the live demo room at `/battlefield/live`. Health endpoint: http://127.0.0.1:3001/health. WebSocket status turns connected after the versioned hello/ping/pong handshake. A missing database is reported as not configured, not falsely marked connected. Vite proxies the same-origin HTTP and WS requests to port 3001. The preview uses local mock data. The live room renders the Rust snapshot and confirmed Scout moves. See the [M1 room guide](docs/M1_BACKEND.md) for the live map and socket contract. Start the API before opening the live room, and restart it to restore the spawn positions.
+Open the [workshop](http://127.0.0.1:5173/) and choose a mode.
+
+| Navigation | What you can do |
+| --- | --- |
+| [Battlefield](http://127.0.0.1:5173/battlefield) | Explore the offline preview. Select Warden, the raised Sentry or a tile. There is no movement in this mode. |
+| [Live room](http://127.0.0.1:5173/battlefield/live) | Open two tabs on the same flat map. Both control the Scout. The Sentry stays fixed. |
+
+In **Live room**, select the Scout on the map or in the roster. Click an adjacent empty square or focus the map and press **Shift + an arrow key**. Each move is one cardinal step. From spawn, try east to `(10, 9, 0)` and watch both tabs update. Restart the Rust API to reset the room. Reloading a tab keeps the current room positions.
+
+Vite proxies `/health` and `/api` requests to the [Rust API](http://127.0.0.1:3001/health) on port 3001. The sidebar WebSocket indicator reports the version handshake. The live map has its own [room connection](docs/M1_BACKEND.md) and status. “Database: not configured” is expected for the in-memory demo.
 
 ### Add local PostgreSQL
 
+Use a separate shell at the repository root. Stop the previous Rust API before starting another on port 3001. Create `.env` only if it does not already exist.
+
 ```sh
-cp .env.example .env
-docker compose up -d
+test -f .env || cp .env.example .env
+docker compose up -d --wait postgres
 # bash/zsh: load local-only environment values
 set -a
 source .env
 set +a
-cargo run -p server
+cargo run --locked -p server
 ```
 
-The server connects and applies SQLx migrations on startup when DATABASE_URL is set. Default local-only password is documented in .env.example; do not deploy these values. Keep the actual .env ignored. The DB binds localhost. Set VTT_API_URL if you change API port. No network deployment is supported yet.
+In PowerShell, use the following commands with the repo’s local defaults.
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up -d --wait postgres
+$env:DATABASE_URL = ((Get-Content .env | Where-Object { $_ -match '^DATABASE_URL=' }) -split '=', 2)[1]
+cargo run --locked -p server
+```
+
+Compose reads `.env` automatically. The Rust process needs `DATABASE_URL` in its environment to connect and apply SQLx migrations. The demo room still lives in memory. Keep `.env` ignored and use the example credentials only on localhost. If you change the API port, set `VTT_API_URL` in the Vite shell before startup.
 
 ### Checks
+
+Run from the repository root. Stop any running Vite process in this checkout before reinstalling dependencies with `npm ci`.
 
 ```sh
 cargo fmt --all -- --check
@@ -61,11 +83,28 @@ npm run test
 npm run build
 npx playwright install chromium
 npm run test:e2e
-# With a running development API and DATABASE_URL unset
-VTT_EXPECT_API=1 npm run test:e2e
 ```
 
-CI configuration runs Rust, SQL migration smoke, frontend unit/build, and browser checks on pushes to main and pull requests. See docs/PROJECT_STATUS.md for actual local test results and remaining decisions.
+### Live browser checks
+
+The default Playwright run starts or reuses Vite and runs three preview tests. It skips the API handshake and shared movement tests. [CI](.github/workflows/ci.yml) uses this default and runs the PostgreSQL smoke test separately.
+
+For all five browser tests, start a **fresh Rust API** with `DATABASE_URL` unset. The handshake expects an unconfigured database. The movement test requires the spawn positions and leaves the Scout at `(10, 10, 0)`. Restart the API before each repeat and avoid moving the Scout in other tabs during the test.
+
+Run one of these from the repository root in a second terminal.
+
+```sh
+# Bash or zsh
+VTT_EXPECT_API=1 npm --prefix apps/web run test:e2e
+```
+
+```powershell
+$previous = $env:VTT_EXPECT_API
+$env:VTT_EXPECT_API = '1'
+try { npm --prefix apps/web run test:e2e } finally { $env:VTT_EXPECT_API = $previous }
+```
+
+See the [M1 acceptance record](docs/CURSOR_HANDOFF.md) for coverage and [project status](docs/PROJECT_STATUS.md) for results.
 
 ## Development workflow
 

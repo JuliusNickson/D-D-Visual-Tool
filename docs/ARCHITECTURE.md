@@ -1,6 +1,9 @@
 # Architecture
 
 ## 1. Product boundary
+
+This document describes the target system. The [current implementation](PROJECT_STATUS.md) supports the offline battlefield and one local demo room. Campaigns, persistent encounters and role-based access are planned.
+
 One campaign contains reusable maps, character templates, assets and encounters. A DM builds a battlefield, spawns combatants, starts a room, controls hidden information, and adjudicates combat. Players join with assigned characters and request movement/actions. Full character leveling and lore management remain in Aurora/Obsidian. In-person screen mode may show party-filtered state without control.
 
 ## 2. Stack and dependency direction
@@ -31,7 +34,7 @@ apps/web/src/
   engine/               # R3F scene, input, camera, overlays, asset cache
   stores/               # revisioned room state and local UI state
   services/             # API and WebSocket adapters
-shared/                 # Rust-generated TypeScript and public demo fixture from the room branch
+shared/                 # Rust-generated protocol.ts and demo-snapshot.json
 crates/
   grid-engine/          # surface graph, costs, line of sight, geometry
   combat-core/          # rules, commands, events, encounter aggregates
@@ -86,17 +89,23 @@ Server validates input shape/limits, permissions, turn and current revision; com
 Use per-client stream sequencing or a filtered snapshot refresh on gaps; global revisions can skip due to hidden actions. Do not expose hidden details via error messages, counts, event logs, or secret asset URLs. Avoid broadcasting full internal aggregates. Commands may return a preview endpoint for legal moves and range using only authorized data; avoid hidden-obstacle oracle leaks.
 
 ## 7. Interface and permissions
-REST (planned): /health, /api/v1/campaigns, /maps, /characters, /assets, /encounters, /rooms, room invites and membership; query by authorized owner/campaign. WS: /api/v1/rooms/:id/ws. Use same-origin production proxy, TLS, secure session/token scheme, expiration and revocation. No secrets in URLs/logs. Invite codes should expire and be scoped; validate WebSocket origin and every message. Bound message size, map size, upload type/size, and rate. Use private files or token-gated asset delivery when assets reveal hidden state.
+M1 serves `GET /health`, `GET /api/v1/maps/demo`, the sidebar handshake at `/api/v1/ws` and the live socket at `/api/v1/rooms/demo/ws`. All clients share control of Scout. Rust serializes moves through one in-memory room lock. PostgreSQL is optional and stores no demo state.
+
+REST (planned): /api/v1/campaigns, /maps, /characters, /assets, /encounters, /rooms, room invites and membership; query by authorized owner/campaign. WS: /api/v1/rooms/:id/ws. Use same-origin production proxy, TLS, secure session/token scheme, expiration and revocation. No secrets in URLs/logs. Invite codes should expire and be scoped; validate WebSocket origin and every message. Bound message size, map size, upload type/size, and rate. Use private files or token-gated asset delivery when assets reveal hidden state.
 DM: edit terrain, spawn, reveal, override and resolve combat. Player: assigned tokens only and visible battlefield. Spectator: no writes. Check permission for every command including undo, history and measurement. Reconnect uses filtered snapshot and resumes; no hidden data in browser devtools.
 
 ## 8. Frontend
-Dashboard/campaign, character library, map library/editor, encounter prep, DM/player/spectator combat screens. A shared revisioned store tracks current public view and active selection; REST cache manages CRUD; animations interpolate confirmed states; movement previews are tentative. Use separate scene layers for surfaces, walls, props, tokens, overlays and camera/input. Use reusable instanced meshes and resource cleanup; don't store mutable Three.js objects in serialized state. Switch camera to top-down for precise targeting; allow pan/zoom/90-degree rotation.
+The workshop at `/` links to the local fixture at `/battlefield` and the live room at `/battlefield/live`. Both use the same scene and roster components. The live socket feeds a revisioned Zustand store. Selection, hover and camera controls stay local to each view. Animation interpolates confirmed positions. During a disconnect the client pauses movement and keeps the last scene until a replacement snapshot arrives.
+
+Planned screens include campaign and character libraries, the map editor, encounter prep and DM/player/spectator views. TanStack Query will manage template CRUD. Use separate scene layers for surfaces, walls, props, tokens, overlays and camera/input. Use reusable instanced meshes and resource cleanup; don't store mutable Three.js objects in serialized state. Switch camera to top-down for precise targeting; allow pan/zoom/90-degree rotation.
 Map editor command history can be client-local before save. Combat undo is server-authorized (see GAME_RULES). Render selected elevation or cutaway roofs; selection must work independently of camera orientation.
 
 ## 9. Storage
 Relational user, campaign, membership and assets tables; versioned map/template/encounter JSONB; snapshots plus combat_events unique(room_id, sequence) and unique scoped request id; server owns migrations and revision checking. Either persist all authoritative encounter state in a snapshot or define normalized child rows as canonical, not both as independent truth. Initial approach: snapshot as truth and projections for list views. Use transactions + optimistic revision compare; backups and restore drills before public deployment.
 
 ## 10. Testing and deployment
-M0: local Compose PostgreSQL; dev server and Vite; CI fmt, clippy, unit, lint/typecheck/build. M1: two browser sessions with Rust movement and one shared room; then persistence/roles, then combat.
-Tests: weighted graph, blockers/edge cases, footprint/height, rejected actions no state change, idempotency, persistence failure, reconnect, role-filtered messages and asset access, UI accessibility. Property-test invariant: a successful legal walk never crosses blocked edge or spends beyond budget. Use deterministic injected RNG for dice tests.
+The [M1 acceptance record](CURSOR_HANDOFF.md) separates browser, client state and Rust socket checks. CI runs the preview tests. The live browser suite requires a fresh API and `VTT_EXPECT_API=1`. Follow the [development plan](DEVELOPMENT_PLAN.md) for M2 map editing and later milestones.
+
+Keep existing coverage for rejected moves, idempotency and rejoining. Add tests for weighted paths, blockers, footprints, height, persistence failure, role-filtered messages, asset access and UI accessibility. A successful walk must never cross a blocked edge or exceed its budget. Use deterministic injected RNG for dice tests.
+
 Production later: HTTPS gateway, static web build, Rust service, PostgreSQL, asset storage. One instance with room affinity initially; if scaling horizontally, coordinate single writer ownership. Health/readiness, structured logs without secrets, DB backups, migration rollback plan. Target 40x40 and 30 combatants with 6 concurrent browsers; benchmark actual hardware, not promises.
