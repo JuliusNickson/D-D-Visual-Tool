@@ -17,6 +17,7 @@ import { liveScene, previewScene, type SceneData, type SceneToken } from './scen
 import { starterAssetUrl } from './starterAssets'
 import { TacticalCamera, type CameraApi } from './TacticalCamera'
 import { TileHighlight } from './TileHighlight'
+import { sameCell } from './coordinates'
 import { TokenView } from './TokenView'
 import { TemplateObjects } from './TemplateObjects'
 import { useRoomSocket } from '../services/useRoomSocket'
@@ -187,7 +188,7 @@ function BattlefieldScene({
           <TokenView key={token.id} token={token} selected={selectedTokenId === token.id} reducedMotion={reducedMotion} />
         ))}
       </Suspense>
-      {hoverCell ? <TileHighlight cell={hoverCell} tone="hover" /> : null}
+      {hoverCell && (!selectedCell || !sameCell(hoverCell, selectedCell)) ? <TileHighlight cell={hoverCell} tone="hover" /> : null}
       {selectedCell ? <TileHighlight cell={selectedCell} tone="selected" /> : null}
       <BattlefieldPointer onHover={onHover} onPick={onPick} />
     </>

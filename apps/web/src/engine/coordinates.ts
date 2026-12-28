@@ -16,6 +16,12 @@ export function cellCenter(cell: GridCell): [number, number, number] {
   return [cell.x + 0.5, cell.z, cell.y + 0.5]
 }
 
+/** A four-sided RingGeometry needs its first vertex at a corner, half a diagonal from center. */
+export function cellOutline(tone: 'hover' | 'selected'): [number, number, number, number, number] {
+  const radius = Math.SQRT1_2
+  return [(tone === 'hover' ? 0.9 : 0.82) * radius, radius, 4, 1, Math.PI / 4]
+}
+
 export function sameCell(a: GridCell, b: GridCell): boolean {
   return a.x === b.x && a.y === b.y && a.z === b.z
 }
