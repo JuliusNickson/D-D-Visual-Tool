@@ -71,14 +71,17 @@ Use bounded maps initially (e.g. 40 x 40, z from -4 to +8), signed coordinates a
 Lifecycle: draft -> active -> paused -> active -> completed. Copy map and template data into encounter when spawned; edits to library content do not silently change ongoing encounters. Explicit synchronization requires confirmation. Combatant health/state only persists to original profile via explicit DM operation. Store current snapshot and event log transactionally; use a version per snapshot.
 
 ## 6. Command and network contract
+
+The [M1 room guide](M1_BACKEND.md) defines the current local protocol. Production authentication, persistence and permission filtering below are planned. The demo uses only public fixture data.
+
 Every room has one ordered writer (Tokio actor/channel or mutex-protected aggregate with short critical section). Authenticate connection, resolve membership and role on server. Command envelope includes protocol_version, request_id (UUID), room_id, expected_revision, type, payload. Actor identity derived from session, never trusted from body.
 Example:
 ```json
-{"protocolVersion":1,"requestId":"b8da37ee-e2cf-47ae-b801-8a32820d86c9","roomId":"room-1","expectedRevision":12,"type":"move","payload":{"entityId":"pc-1","destination":{"x":3,"y":5,"z":0}}}
+{"protocolVersion":1,"requestId":"b8da37ee-e2cf-47ae-b801-8a32820d86c9","roomId":"demo","expectedRevision":12,"type":"move","payload":{"entityId":"00000000-0000-0000-0000-000000000001","destination":{"x":3,"y":5,"z":0}}}
 ```
 Server validates input shape/limits, permissions, turn and current revision; computes path/cost or applies command; persists state + audit data atomically; broadcasts role-filtered view events only after commit. Retry request IDs return prior outcome, not a second effect. Bound idempotency retention (document retry window); reject stale revisions with resync instruction. If persistence fails, publish no successful mutation.
 ```json
-{"type":"entity_moved","protocolVersion":1,"requestId":"b8da37ee-e2cf-47ae-b801-8a32820d86c9","revision":13,"payload":{"entityId":"pc-1","position":{"x":3,"y":5,"z":0},"movementRemaining":15}}
+{"type":"entity_moved","protocolVersion":1,"requestId":"b8da37ee-e2cf-47ae-b801-8a32820d86c9","roomId":"demo","revision":13,"entityId":"00000000-0000-0000-0000-000000000001","position":{"x":3,"y":5,"z":0}}
 ```
 Use per-client stream sequencing or a filtered snapshot refresh on gaps; global revisions can skip due to hidden actions. Do not expose hidden details via error messages, counts, event logs, or secret asset URLs. Avoid broadcasting full internal aggregates. Commands may return a preview endpoint for legal moves and range using only authorized data; avoid hidden-obstacle oracle leaks.
 

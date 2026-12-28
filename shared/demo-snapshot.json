@@ -1,0 +1,60 @@
+{
+  "type": "snapshot",
+  "protocolVersion": 1,
+  "roomId": "demo",
+  "revision": 0,
+  "map": {
+    "id": "demo",
+    "width": 20,
+    "height": 20,
+    "elevation": 0,
+    "cellFeet": 5,
+    "floorAssetId": "dungeon_floor_stone",
+    "blocked": [
+      {
+        "x": 9,
+        "y": 8,
+        "z": 0
+      },
+      {
+        "x": 10,
+        "y": 8,
+        "z": 0
+      },
+      {
+        "x": 11,
+        "y": 8,
+        "z": 0
+      },
+      {
+        "x": 11,
+        "y": 9,
+        "z": 0
+      }
+    ]
+  },
+  "tokens": [
+    {
+      "entityId": "00000000-0000-0000-0000-000000000001",
+      "name": "Scout",
+      "assetId": "token_base_generic",
+      "position": {
+        "x": 9,
+        "y": 9,
+        "z": 0
+      },
+      "controllable": true
+    },
+    {
+      "entityId": "00000000-0000-0000-0000-000000000002",
+      "name": "Sentry",
+      "assetId": "token_base_generic",
+      "position": {
+        "x": 8,
+        "y": 9,
+        "z": 0
+      },
+      "controllable": false
+    }
+  ]
+}

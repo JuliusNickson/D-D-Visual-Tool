@@ -19,6 +19,9 @@ Status: initial proposal. Adopted defaults are implementation starting points, n
 | ADR-013 | Hosting, database backups and asset storage provider | Pending | Cost and region unknown |
 | ADR-014 | Asset palette and target model budget | Proposed | Validate with a sample scene |
 | ADR-015 | Public release/licensing and SRD content | Pending | Audit relevant licenses before distribution |
+| ADR-016 | M1 uses a flat square grid, 5 feet per cell and one cardinal step per command | Prototype | Test synchronization before introducing edition rules, diagonals and budgets |
+| ADR-017 | Generate shared TypeScript declarations from Rust with ts-rs and export the public snapshot from the server | Prototype | Give the renderer a typed contract and test for drift |
+| ADR-018 | M1 uses one ephemeral localhost room with a shared Scout and public sample data | Prototype | Exercise simultaneous clients without making a production identity decision |
 
 ## ADR template
 - Date / decision owner
