@@ -1,6 +1,8 @@
 # D-D Visual Tool — Tactical Tabletop
 
-An original combat-focused D&D-compatible virtual tabletop: Rust authoritative backend, React/TypeScript and Three.js visualization. Early development prototype (M0). No official D&D affiliation.
+A combat-focused D&D-compatible virtual tabletop built with Rust, React and Three.js. The goal is to let one DM run a five-player encounter on a 3D battlefield with an orthographic camera. This is an independent project with no official D&D affiliation.
+
+**M1 in progress** — The 3D preview supports camera controls and selection. The next step is to show the same server-confirmed token movement in two browsers. See [project status](docs/PROJECT_STATUS.md) and [Cursor’s next task](docs/CURSOR_HANDOFF.md).
 
 ## Prerequisites
 
@@ -28,7 +30,13 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The workshop links to the 3D grid preview. Health endpoint: http://127.0.0.1:3001/health. WebSocket status turns connected after the versioned hello/ping/pong handshake. A missing database is reported as not configured, not falsely marked connected. Vite proxies the same-origin HTTP and WS requests to port 3001. The grid is a local rendering demonstration, not server-synchronized encounter state.
+Open http://127.0.0.1:5173 and choose **Open battlefield**. The sidebar checks http://127.0.0.1:3001/health and the version handshake at `/api/v1/ws`. Vite proxies these to Rust. The current map is a local preview. A connected sidebar indicates the API is reachable.
+
+### Try the battlefield
+
+- Click a tile or select Warden from the roster. Switch to top-down view and click Sentry on the elevated platform. Check the selected token and elevation in the readout.
+- Drag with the left button to pan, drag with the right to orbit, and scroll to zoom.
+- Focus the map for keyboard controls. Arrows pan, + and − zoom, Q and E turn 90°, T toggles the view and R resets the camera.
 
 ### Add local PostgreSQL
 
@@ -61,13 +69,15 @@ npm run test
 npm run build
 npx playwright install chromium
 npm run test:e2e
+# With a running development API and DATABASE_URL unset
+VTT_EXPECT_API=1 npm run test:e2e
 ```
 
 CI configuration runs Rust, SQL migration smoke, frontend unit/build, and browser checks on pushes to main and pull requests. See docs/PROJECT_STATUS.md for actual local test results and remaining decisions.
 
 ## Development workflow
 
-Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rules](docs/GAME_RULES.md) and [development plan](docs/DEVELOPMENT_PLAN.md). Use small branches/PRs. Cursor follows the scoped .cursor/rules alongside AGENTS.md; Codex can work in a separate worktree. Start M1 only after reviewing M0's acceptance criteria and the remaining decisions. No public game sessions or write endpoints yet.
+Read [AGENTS.md](AGENTS.md) and the [development plan](docs/DEVELOPMENT_PLAN.md). Work in small branches with one owner per contract. Cursor handles the web client. Codex handles Rust, generated types, procedural assets and integration reviews. Keep the development servers on loopback.
 
 ## Product and design choices
 
@@ -82,6 +92,8 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 
 | File | Purpose |
 | --- | --- |
+| docs/PROJECT_STATUS.md | Shipped work, checks and remaining gaps |
+| docs/CURSOR_HANDOFF.md | Next implementation steps and acceptance test |
 | AGENTS.md | Shared agent operating instructions |
 | .cursor/rules/ | Focused editor rules |
 | docs/ARCHITECTURE.md | System boundaries, state, protocol and deployment |
@@ -96,9 +108,9 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 
 The initial application is a development scaffold, not a usable combat system. It contains no production user authentication, copyrighted rulebook text, or third-party game assets. The demo is intended for local use only.
 
-## First coding-agent prompt
+## Start a Cursor session
 
-> Read AGENTS.md and docs/ARCHITECTURE.md, docs/GAME_RULES.md, docs/DEVELOPMENT_PLAN.md. Inspect the current M0 implementation and docs/PROJECT_STATUS.md. Address remaining foundation acceptance criteria and do not begin M1 before both developers agree on the rule profile and shared contracts. Run available checks and report results. Do not introduce unrelated frameworks or invent production credentials.
+> Read AGENTS.md, docs/PROJECT_STATUS.md and docs/CURSOR_HANDOFF.md. Check the current branch and implement the first unfinished M1 step. Preserve the local battlefield preview and use the Rust contract for live state. Report which checks ran and what still blocks shared movement.
 
 ## First asset-agent prompt
 
@@ -106,4 +118,4 @@ The initial application is a development scaffold, not a usable combat system. I
 
 ## Included asset sample and verification
 
-The archive also includes `assets/generated/starter-kit/` with eight original prototype GLBs and their manifest. Generated using Blender 4.3.2; the container/manifest validator passed for all eight, and all eight were imported successfully into a fresh Blender session. Bounds were inspected (floor exactly 1 × 1 scene units and top at Z=0). This verifies basic export/import, not visual polish, in-browser rendering, or game collision behavior. Asset metadata is a suggestion, not an implemented game engine.
+The eight original Blender starter models and their manifest live in `assets/generated/starter-kit/`. The preview loads models by catalog ID. The build includes only those eight GLBs and their manifest. Restart Vite after regenerating a model. A floor tile spans one logical cell. Collision and movement rules belong to Rust.

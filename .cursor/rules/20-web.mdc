@@ -1,6 +1,12 @@
 ---
-description: React, TypeScript, Three.js and scene/UI conventions
+description: React, TypeScript, Three.js and live-room integration
 globs: "apps/web/**/*"
 alwaysApply: false
 ---
-Read docs/ARCHITECTURE.md, docs/GAME_RULES.md and docs/ASSET_STANDARDS.md. Use strict TypeScript and feature-based modules. Keep canonical state in the revisioned room store; Three.js meshes render that state and never own game rules. Input sends requested actions, renders preview, reconciles server response. Dispose GPU resources and cache assets; use instancing for repeated geometry. Make DM and player controls accessible and visually distinct. Test state transitions and interaction; run lint/typecheck/test/build.
+Read docs/ARCHITECTURE.md, docs/GAME_RULES.md and docs/ASSET_STANDARDS.md. For M1, follow docs/CURSOR_HANDOFF.md in order. Check for the Rust room contract before writing networking code.
+
+- Reuse Battlefield, TacticalCamera, InstancedAsset, TokenView, TileHighlight, coordinates and picking. Keep the offline preview explicit. Drive live geometry, labels, selection and roster from one public snapshot.
+- Use strict TypeScript. Import generated room types from shared/protocol.ts and validate incoming JSON at runtime. Keep socket lifecycle in services, the revisioned room state in one store and transient interactions in the UI.
+- Send intents. Animate only server confirmations. Pause input on disconnect or gaps, replace state on snapshot, and clear stale selections. Never calculate final movement, permissions or hidden state in a mesh.
+- Preserve the axis mapping, accessible roster, keyboard controls, visible focus, reduced motion, narrow layouts and asset catalog. The canvas renders on demand. Invalidate while animating and stop when settled.
+- Run lint, typecheck, unit tests, production build and Playwright. Cover real canvas picking and recovery as well as store transitions. Record whether a real Rust room was present and which tests skipped.

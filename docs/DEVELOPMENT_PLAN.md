@@ -35,6 +35,17 @@ Schedule is a planning estimate: 16 weeks for two consistent part-time developer
 **Do not start combat, auth provider integration or large asset creation during M0.**
 
 ## M1 — vertical slice (weeks 2–3)
+
+See [project status](PROJECT_STATUS.md) for branch availability and the [Cursor handoff](CURSOR_HANDOFF.md) for the client workflow.
+
+| ID | Owner | Deliverable | Evidence |
+| --- | --- | --- | --- |
+| M1-01 | Codex | Demo map, Rust room and generated contract | [PR #1](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/1) and real socket tests |
+| M1-02 | Cursor | Local 3D preview, camera, picking, elevation and roster | [Merged PR #2](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/2) and browser checks |
+| M1-03 | Cursor | Render preview and server snapshots through one scene interface | Snapshot fixtures and preview regression tests |
+| M1-04 | Cursor | Confirmed movement, errors, resync and reconnect | Unit tests and live browser interaction |
+| M1-05 | Both | Verify the complete slice | Two independent browsers converge after moves and reconnect |
+
 A: implement logical grid/surface IDs, map fixture and read endpoint; room prototype with bounded map and token; validated cardinal move, room revision, duplicate request handling, initial public projection (dev identity only on localhost), WebSocket snapshots/deltas. Create tests.
 B: orthographic camera pan/zoom/rotate, lighting, ground grid, mesh hit testing, token selection and drag/click request, confirmed movement animation. Share room across two browsers. Add hover, reset camera and UI error.
 Gate: two independent clients render same server-provided 20x20 map, move a token, reject out-of-bounds and stale requests, converge after reconnect. Never permit dev auth on public deployment.

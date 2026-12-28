@@ -31,7 +31,7 @@ apps/web/src/
   engine/               # R3F scene, input, camera, overlays, asset cache
   stores/               # revisioned room state and local UI state
   services/             # API and WebSocket adapters
-  types/generated/      # protocol outputs
+shared/                 # Rust-generated TypeScript and public demo fixture from the room branch
 crates/
   grid-engine/          # surface graph, costs, line of sight, geometry
   combat-core/          # rules, commands, events, encounter aggregates
@@ -71,15 +71,11 @@ Use bounded maps initially (e.g. 40 x 40, z from -4 to +8), signed coordinates a
 Lifecycle: draft -> active -> paused -> active -> completed. Copy map and template data into encounter when spawned; edits to library content do not silently change ongoing encounters. Explicit synchronization requires confirmation. Combatant health/state only persists to original profile via explicit DM operation. Store current snapshot and event log transactionally; use a version per snapshot.
 
 ## 6. Command and network contract
+
+The current preview reads local scene data. Its connectivity check is independent of the game socket. See [the M1 handoff](CURSOR_HANDOFF.md) for the room contract and integration path. The following describes the target architecture. Use the checked-out generated types for actual wire fields.
+
 Every room has one ordered writer (Tokio actor/channel or mutex-protected aggregate with short critical section). Authenticate connection, resolve membership and role on server. Command envelope includes protocol_version, request_id (UUID), room_id, expected_revision, type, payload. Actor identity derived from session, never trusted from body.
-Example:
-```json
-{"protocolVersion":1,"requestId":"b8da37ee-e2cf-47ae-b801-8a32820d86c9","roomId":"room-1","expectedRevision":12,"type":"move","payload":{"entityId":"pc-1","destination":{"x":3,"y":5,"z":0}}}
-```
 Server validates input shape/limits, permissions, turn and current revision; computes path/cost or applies command; persists state + audit data atomically; broadcasts role-filtered view events only after commit. Retry request IDs return prior outcome, not a second effect. Bound idempotency retention (document retry window); reject stale revisions with resync instruction. If persistence fails, publish no successful mutation.
-```json
-{"type":"entity_moved","protocolVersion":1,"requestId":"b8da37ee-e2cf-47ae-b801-8a32820d86c9","revision":13,"payload":{"entityId":"pc-1","position":{"x":3,"y":5,"z":0},"movementRemaining":15}}
-```
 Use per-client stream sequencing or a filtered snapshot refresh on gaps; global revisions can skip due to hidden actions. Do not expose hidden details via error messages, counts, event logs, or secret asset URLs. Avoid broadcasting full internal aggregates. Commands may return a preview endpoint for legal moves and range using only authorized data; avoid hidden-obstacle oracle leaks.
 
 ## 7. Interface and permissions

@@ -1,28 +1,27 @@
-# Project status — foundation
+# Project status
 
-M0 implementation scaffold (not a finished VTT). See DEVELOPMENT_PLAN.md for the planned acceptance gate.
+**M1 is in progress. The next task is to connect the battlefield to the Rust room.** Start with the [Cursor handoff](CURSOR_HANDOFF.md). The [development plan](DEVELOPMENT_PLAN.md) defines the full milestone gates.
 
-## Implemented
-- Cargo workspace: grid-engine, combat-core, protocol, persistence, server.
-- Logical coordinates/bounds and entity identifiers; no pathfinding or combat yet.
-- Axum HTTP health route and read-only WebSocket version handshake.
-- PostgreSQL compose service, migration, optional DB connection.
-- React/TypeScript + React Three Fiber orthographic 20x20 local scene, pan/zoom/orbit and camera reset/top-down view.
-- Web API/WS status hooks; strict TypeScript, Tailwind, Vite, Vitest and Playwright.
-- CI workflow, existing documentation and graybox assets.
+## What you can run
 
-## Pending / next
-- Repository: https://github.com/JuliusNickson/D-D-Visual-Tool (public). Confirm branch conventions, collaboration and licensing. Public repo does not itself grant a software license.
-- Choose edition/rules profile, auth plan, and confirm initial diagonal/height conventions (DECISIONS.md).
-- Approve/develop shared generated protocol types before expanding the contract.
-- M1: map fixture served by Rust, room actor, confirmed movement and two-client synchronization.
-- Do not expose the read-only dev scaffold as a production service. Production auth, invitation, persistence/security controls and hidden-state projection are future milestones.
+| Area | State | How to verify |
+| --- | --- | --- |
+| Foundation | On main | Start Rust and Vite. The sidebar reports HTTP health, the version handshake and database status. |
+| 3D preview | [PR #2](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/2) merged | Open the battlefield, select Warden, switch to top-down, then pick Sentry on the raised platform. |
+| Rust demo room | Implemented in [PR #1](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/1) | Check whether your checkout contains `shared/protocol.ts` and `crates/server/src/room.rs` before testing live play. |
+| Shared browser movement | Pending | Render the same server-confirmed Scout move in two independent browsers and recover after reconnect. |
 
-## Verification
-Local verification:
-- Rust format, Clippy and workspace tests: passed (four unit tests; the isolated PostgreSQL migration smoke test requires a running DB).
-- Frontend lint, TypeScript, Vitest (three tests), and production build: passed.
-- Playwright (two tests): passed against a running Rust API using a temporary headless Chromium executable; verified scene navigation/canvas/camera controls and live HTTP/WebSocket handshake.
-- PostgreSQL migration smoke test is configured in CI; local Docker/PostgreSQL runtime unavailable. No claim of local DB integration success.
-- Build warns about the size of the lazy-loaded Three.js chunk; optimize during performance milestone.
-- GitHub Actions results must be checked after publishing.
+The local preview contains a 20×20 floor, an elevated platform, stairs, walls, a door, a crate and two selectable tokens. It uses instanced starter models. Camera changes preserve selection. Terrain is decorative. The sidebar's connection indicator covers the connectivity test only.
+
+The server demo uses a different, flat map with the Scout, Sentry and four blocked cells. It runs on loopback and resets on restart. Never expose it as a public session. Authentication, DM/player filtering and durable room saves are later milestones.
+
+## Verification at the preview merge
+
+- PR #2 passed GitHub's Rust and web checks, including the PostgreSQL migration smoke test.
+- Local frontend checks passed lint, strict TypeScript, 28 unit tests, production build and four Playwright tests with the API running. These cover the camera, selection, elevation, narrow screens and connectivity.
+- Production preview was checked at 1280×800 and 375×780. All eight bundled models matched the starter files. The lazy-loaded Three.js bundle still triggers a size warning.
+- The room has separate socket tests. A two-browser test of visible movement is still required.
+
+## Open decisions
+
+Keep M1 edition-neutral with one cardinal step per request and 5 feet per cell. Confirm the final rules profile, diagonal costs, identity model and release licensing before their respective milestones. See [decisions](DECISIONS.md). Team confirmation of local setup is separate from CI.
