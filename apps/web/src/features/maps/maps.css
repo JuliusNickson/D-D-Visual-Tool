@@ -30,3 +30,37 @@
   .library { padding: 14px; }
   .library label { max-width: 100%; }
 }
+
+.library.compact { padding: 0; margin-bottom: 12px; border: 0; background: transparent; }
+.library.compact .library-actions { font-size: 13px; color: #b8c1b6; }
+.library select { padding: 9px; border: 1px solid #62776b; border-radius: 5px; background: #151b19; }
+.recovery { border-left: 3px solid #dbbd82; background: #29342e; padding: 12px 16px 0; }
+.recovery h3 { margin-bottom: 8px; color: #efd59f; font-size: 16px; }
+.editor-bar { gap: 10px; margin-bottom: 12px; padding: 14px 16px; }
+.editor-bar fieldset { margin: 0; gap: 7px; }
+.editor-bar label input { width: min(215px, 100%); }
+.editor-bar button { padding: 9px 12px; }
+.editor-bar .save-state { color: #f1cf88; font-size: 13px; }
+.editor-bar .draft-state { color: #bcdccc; font-size: 13px; }
+.editor-bar .tools { gap: 6px; }
+.editor-bar:has(+ .brush-bar) { margin-bottom: 0; border-radius: 10px 10px 0 0; border-bottom: none; }
+.brush-bar { position: sticky; top: 0; z-index: 2; border-radius: 0 0 10px 10px; }
+.brush-bar small { margin-top: 0; }
+.toolbar-actions { min-width: 0; }
+.tools button[aria-pressed=true] { color: #13261e; background: #92d3b1; font-weight: 700; box-shadow: inset 0 -3px #549879; }
+.tools span { margin-left: auto; color: #c2d7ca; font-size: 13px; font-variant-numeric: tabular-nums; }
+.confirm-edit { padding: 10px; background: #151b19; border-radius: 5px; }
+.confirm-edit button { margin: 6px 4px; }
+.confirm-edit p { max-height: 90px; overflow: auto; color: #efc692; }
+.floor-editor .canvas-wrap { touch-action: none; }
+.floor-editor .map-preview > header h1 { display: none; }
+@media (max-width: 730px) {
+  .tools span { width: 100%; }
+  .editor-bar { padding: 12px; }
+  .editor-bar button { padding: 8px; }
+  .floor-editor .canvas-wrap { height: clamp(280px, 47vh, 430px); min-height: 280px; }
+  .floor-editor .toolbar-actions button { padding: 5px; font-size: 11px; }
+  .floor-editor .scene-toolbar { padding: 10px; }
+  .brush-bar { gap: 6px; }
+  .brush-bar small { min-height: 2.8em; }
+}

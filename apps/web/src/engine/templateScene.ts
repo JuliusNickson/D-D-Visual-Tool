@@ -36,7 +36,7 @@ export function templateScene({ mapData: map }: MapTemplate, level: number | nul
   }
   return {
     mode: 'template',
-    title: `${map.width} × ${map.height}  ·  ${surfaces.length} SURFACES`,
+    title: `${map.width} × ${map.height}  ·  ${surfaces.length} ${surfaces.length === 1 ? 'SURFACE' : 'SURFACES'}`,
     notice: 'Read-only template',
     mapSize: map.width,
     surfaces, floorPlacements: surfaces.map(s => cellPlacement(s)),

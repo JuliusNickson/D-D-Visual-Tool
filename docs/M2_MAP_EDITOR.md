@@ -1,6 +1,6 @@
 # M2 map editor specification
 
-**M2.2 adds the local DM library.** [Maps](http://127.0.0.1:5173/maps) still displays Lantern Tavern offline. [Enable the library](../README.md#local-dm-library) to create stone boards, copy the tavern, rename, reload, duplicate and delete maps. Painting, recovery, import/export and test encounters follow in M2.3–M2.6. The [development plan](DEVELOPMENT_PLAN.md) defines the exit criteria.
+**M2.3 adds the ground-floor editor.** [Maps](http://127.0.0.1:5173/maps) supports local blank and stone-filled drafts, tavern copies, strokes, confirmed fills, undo/redo, recovery and portable JSON download. [Enable the library](../README.md#local-dm-library) for PostgreSQL saves. Editing additional elevations and objects, importing maps, and testing encounters follow in M2.4–M2.6. The [development plan](DEVELOPMENT_PLAN.md) defines the exit criteria.
 
 ## The experience
 
@@ -42,7 +42,7 @@ The [architecture](ARCHITECTURE.md), [game rules](GAME_RULES.md) and [asset stan
 
 ## Template format v1
 
-[Rust template types](../crates/protocol/src/template/mod.rs) are separate from the flat M1 `MapView`. Use `protocol::template::parse_template` for saved document bytes. It returns a normalized document with connectivity warnings or the first typed issue. The editor will need to handle incomplete drafts separately. The library bounds incoming bodies at 2 MiB before parsing.
+[Rust template types](../crates/protocol/src/template/mod.rs) are separate from the flat M1 `MapView`. Use `protocol::template::parse_template` for saved document bytes. It returns a normalized document with connectivity warnings or the first typed issue. The editor accepts incomplete local drafts separately. The library bounds incoming bodies at 2 MiB before parsing.
 
 The [fixture builder](../crates/protocol/src/template/tavern.rs) assigns fixed item IDs and passes the document through the JSON parser before exporting the typed example. Regenerate both [protocol.ts](../shared/protocol.ts) and [lantern-tavern.ts](../shared/lantern-tavern.ts) from the root with `cargo run --locked -p protocol --bin export-contract`. Run `cargo test --locked -p protocol` to check the generated files and the example below. The [renderer](../apps/web/src/engine/templateScene.ts) consumes only the trusted bundled fixture. It does not validate external files.
 
@@ -112,6 +112,8 @@ The API requires the exact proxy Host `127.0.0.1:<VTT_EDITOR_PORT>` (default 517
 **Failures.** Return typed errors with a stable code, readable message and bounded field issues containing a document path and optional cell. Use 400 for malformed input, 405 for unsupported methods, 413 for size, 415 for non-JSON documents, 422 for invalid content or unsupported schema, 404 for missing or inaccessible resources and 503 for unavailable storage. Use 409 for a stale expected revision and 412 for a stale update or delete. Return 428 for a missing If-Match header. Compare and write in one transaction. Keep the draft after failure. Offer reload with confirmation or Save As after a conflict. Never retry a stale write automatically.
 
 ### Automatic draft recovery
+
+M2.3 stores version 1 records in the `drafts` object store of `vtt-map-recovery` on this origin. It coalesces changes for 120 ms, attempts to flush on navigation, and marks local success only after transaction completion. Each editing session uses a fresh UUID. Restoration replaces the source record only in the transaction that writes the new copy, with a sequence check. Conditional saves pause editing while awaiting a response. Reload checks the original on the server before replacing local work. See [editor controls](../README.md#edit-a-floor).
 
 Save a local recovery copy after each completed edit, including undo and redo. Coalesce rapid edits and show “Draft saved locally” only when the latest write succeeds. Keep the unsaved indicator until an explicit server save succeeds. Closing the page can lose edits made after the last completed local write.
 

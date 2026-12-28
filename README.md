@@ -1,6 +1,6 @@
 # D-D Visual Tool — Tactical Tabletop
 
-An original combat-focused D&D-compatible virtual tabletop with a Rust backend and React/TypeScript and Three.js visualization. Includes an offline battlefield, a live demo room and an optional local map library. No official D&D affiliation.
+An original combat-focused D&D-compatible virtual tabletop with a Rust backend and React/TypeScript and Three.js visualization. Includes an offline battlefield, a live demo room, a ground-floor editor and an optional local map library. No official D&D affiliation.
 
 ## Prerequisites
 
@@ -35,7 +35,16 @@ Open the [workshop](http://127.0.0.1:5173/) and choose a mode.
 | [Battlefield](http://127.0.0.1:5173/battlefield) | Explore the offline preview. Select Warden, the raised Sentry or a tile. There is no movement in this mode. |
 | [Live room](http://127.0.0.1:5173/battlefield/live) | Open two tabs on the same flat map. Both control the Scout. The Sentry stays fixed. |
 
-In **[Maps](http://127.0.0.1:5173/maps)**, inspect the 12×10 Lantern Tavern template. Switch between all floors, ground, the 5-foot landing and the 10-foot balcony. In top-down view, select tile (8, 3) on the ground and balcony to compare elevations. The landing is at (8, 6). This bundled example works without PostgreSQL or a room connection. Enable the [local library](#local-dm-library) for saved maps.
+In **[Maps](http://127.0.0.1:5173/maps)**, inspect the 12×10 Lantern Tavern template. Switch between all floors, ground, the 5-foot landing and the 10-foot balcony. In top-down view, select tile (8, 3) on the ground and balcony to compare elevations. The landing is at (8, 6). This bundled example works without PostgreSQL or a room connection. Choose **New map** to start a blank or stone-filled draft, or **Copy Lantern Tavern** to edit a local copy. Enable the [local library](#local-dm-library) for saved maps.
+
+### Edit a floor
+
+1. Pick a name and dimensions from 1 to 40 cells on each axis. **Create map** opens a local draft. A server save requires a nonempty name and at least one surface.
+2. Paint or erase with a click or drag. Each stroke is one undo step. **Fill** previews a connected region and changes empty cells to stone or stone to empty. Intact walls, closed doors and stair runs stop the fill. Erasing support requires confirmation before attached objects are removed.
+3. Focus the board and use arrows and Enter to edit. Escape cancels a stroke or preview. Hold Space and drag to pan, or select **Pan**. Right-drag orbits, the wheel zooms, Q/E rotate, T toggles top-down and R resets. **Preview** shows the complete map, including elevated floors.
+4. Use Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z to redo, and Ctrl/Cmd+S to save. The last 100 edits are available during the session. **Export JSON** downloads the portable document.
+
+**Draft saved locally** means the latest edit reached IndexedDB. **Unsaved changes** means the PostgreSQL copy has not been updated. Return to Maps in the same profile and origin to restore a draft, keep it for later or discard it. Restoration never saves to the server. Use **Save As** if the original changed or was deleted. Closing before a local write completes can lose recent work. Clearing browser data removes local drafts.
 
 In **Live room**, select the Scout on the map or in the roster. Click an adjacent empty square or focus the map and press **Shift + an arrow key**. Each move is one cardinal step. From spawn, try east to `(10, 9, 0)` and watch both tabs update. Restart the Rust API to reset the room. Reloading a tab keeps the current room positions.
 
@@ -77,7 +86,7 @@ cargo run --locked -p server
 
 In Bash or zsh use `VTT_LOCAL_EDITOR=1 cargo run --locked -p server`. Open [Maps](http://127.0.0.1:5173/maps) using the exact 127.0.0.1 address. For a different Vite port set `VTT_EDITOR_PORT` in the API terminal. Reload Maps after restarting the API.
 
-Choose **New map** for a 1–40 cell stone rectangle on each axis or **Copy Lantern Tavern**. Open a saved map to rename, save, duplicate, reload or delete it by typing its saved name. After a stale edit, use **Save As** to preserve your version or **Reload** to discard it. Floor painting and automatic recovery arrive in M2.3.
+Choose **New map** for a 1–40 cell stone rectangle on each axis or **Copy Lantern Tavern**. Open a saved map to rename, save, duplicate, reload or delete it by typing its saved name. After a stale edit, use **Save As** to preserve your version or **Reload** to discard it. Only ground-floor geometry can be edited in M2.3.
 
 Only enable this on a trusted development machine. Anyone using the enabled local preview can manage every saved map. Keep both servers on loopback and do not share or tunnel the preview. Restart the API without the flag to turn off access. This development session does not provide user accounts or per-map roles.
 
@@ -105,7 +114,7 @@ npm run test:e2e
 
 ### Live browser checks
 
-The default Playwright run starts or reuses Vite and runs six tests including the offline tavern, disabled library and simulated storage outage. It skips the API handshake, shared movement and real library writes. [CI](.github/workflows/ci.yml) uses this default and runs PostgreSQL migration and library integration tests separately.
+The default Playwright run starts or reuses Vite and runs ten tests covering the offline battlefield, tavern, library, ground editing and recovery. It skips the API handshake, shared movement and three PostgreSQL workflows. [CI](.github/workflows/ci.yml) uses this default and runs PostgreSQL migration and library integration tests separately.
 
 For the two live room tests, start a **fresh Rust API** with `DATABASE_URL` unset. The handshake expects an unconfigured database. The movement test requires the spawn positions and leaves the Scout at `(10, 10, 0)`. Restart the API before each repeat and avoid moving the Scout in other tabs during the test.
 
@@ -122,7 +131,7 @@ $env:VTT_EXPECT_API = '1'
 try { npm --prefix apps/web run test:e2e } finally { $env:VTT_EXPECT_API = $previous }
 ```
 
-Run the database browser test separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts`. It creates and deletes test maps and checks stale edits across two tabs.
+Run the database browser test separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts floors.spec.ts`. It creates and deletes test maps and checks stale edits across two tabs.
 
 See the [M1 acceptance record](docs/CURSOR_HANDOFF.md) for coverage and [project status](docs/PROJECT_STATUS.md) for results.
 

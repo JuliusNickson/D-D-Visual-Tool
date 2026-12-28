@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useLocation } from 'react-router-dom'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MapTemplate, SavedTemplate } from '../../../../../shared/protocol'
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
-import { localLibrary, stoneBoard } from './library'
+import { localLibrary, stoneBoard, type Api } from './library'
+import { listDrafts, clearDraft, type Draft } from './drafts'
+import { Editor } from './Editor'
 import MapPreview from './MapPreview'
 import './maps.css'
 
-type Api = NonNullable<Awaited<ReturnType<typeof localLibrary>>>
-const editPath = (map: SavedTemplate) => '/maps/' + map.id + '/edit'
 const date = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 function Library({ api }: { api: Api }) {
@@ -20,10 +20,6 @@ function Library({ api }: { api: Api }) {
   const items = list.data?.pages.flatMap(p => p.items) ?? []
   return <>
     <div className="library-actions">
-      {list.isSuccess && <>
-        <Link className="gold" to="/maps/new">New map</Link>
-        <Link to="/maps/new?from=tavern">Copy Lantern Tavern</Link>
-      </>}
       <button disabled={list.isFetching} onClick={() => list.refetch()}>Refresh</button>
     </div>
     {list.isPending && <p role="status">Loading maps…</p>}
@@ -37,130 +33,116 @@ function Library({ api }: { api: Api }) {
   </>
 }
 
-function NewMap({ api }: { api: Api }) {
-  const navigate = useNavigate()
+
+function NewMap({ start }: { start: (doc: MapTemplate) => void }) {
   const copy = new URLSearchParams(useLocation().search).get('from') === 'tavern'
-  const create = useMutation({ mutationFn: api.create, retry: false,
-    onSuccess: map => navigate(editPath(map), { replace: true }) })
-  return <form onSubmit={event => {
+  return <form className="library" onSubmit={event => {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     const name = String(fields.get('name')).trim()
-    create.mutate(copy ? { ...lanternTavern, name } : stoneBoard(name, Number(fields.get('width')), Number(fields.get('height'))))
+    const doc = copy ? { ...lanternTavern, name } : stoneBoard(name, Number(fields.get('width')), Number(fields.get('height')))
+    if (fields.get('ground') === 'blank') doc.mapData.surfaces = []
+    start(doc)
   }}>
-    <h2>{copy ? 'Copy Lantern Tavern' : 'New stone map'}</h2>
-    <fieldset disabled={create.isPending}>
-      <label>Map name<input required name="name" maxLength={120} pattern=".*\S.*" defaultValue={copy ? 'Lantern Tavern copy' : ''} /></label>
+    <h2>{copy ? 'Copy Lantern Tavern' : 'New map'}</h2>
+    <p>Start a local draft. Choose Save when it’s ready for the library.</p>
+    <fieldset>
+      <label>Map name<input name="name" maxLength={120} placeholder="Untitled map" defaultValue={copy ? 'Lantern Tavern copy' : ''} /></label>
       {!copy && <>{['Width', 'Height'].map(label => <label key={label}>{label}
         <input type="number" required min={1} max={40} defaultValue={20} name={label.toLowerCase()} />
-      </label>)}</>}
+      </label>)}
+        <label>Ground<select name="ground"><option value="stone">Stone floor</option><option value="blank">Blank grid</option></select></label>
+      </>}
       <button className="gold">Create map</button>
     </fieldset>
-    {create.error && <p role="alert">{create.error.message}</p>}
   </form>
 }
 
-function EditMap({ api, map, reload }: { api: Api; map: SavedTemplate; reload: () => Promise<boolean> }) {
-  const navigate = useNavigate()
-  const client = useQueryClient()
-  const [name, setName] = useState(map.document.name)
-  const [mode, setMode] = useState<'edit' | 'copy' | 'delete'>('edit')
-  const [entry, setEntry] = useState('')
-  const dirty = name !== map.document.name
-  const [refreshing, setRefreshing] = useState(false)
-  useEffect(() => {
-    if (!dirty) return
-    function warn(event: BeforeUnloadEvent) { event.preventDefault() }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
-  const write = useMutation({
-    retry: false,
-    mutationFn: async () => {
-      if (mode === 'delete') return api.remove(map)
-      const doc: MapTemplate = { ...map.document, name: (mode === 'copy' ? entry : name).trim() }
-      return mode === 'copy' ? api.create(doc) : api.update(map, doc)
-    },
-    onSuccess: saved => {
-      if (!saved) navigate('/maps', { replace: true })
-      else if (saved.id !== map.id) navigate(editPath(saved))
-      else client.setQueryData(['library', 'map', map.id], saved)
-    },
-  })
-  function change(next: typeof mode) {
-    write.reset()
-    setMode(next)
-    setEntry(next === 'copy' ? (dirty ? name : name.slice(0, 115) + ' copy') : '')
-  }
-  async function refresh() {
-    if (dirty && !window.confirm('Discard your unsaved name and reload?')) return
-    setRefreshing(true)
-    if (await reload()) {
-      change('edit')
-      setName(map.document.name)
-    }
-    setRefreshing(false)
+function Recovery() {
+  const [later, setLater] = useState<string[]>([])
+  const [failed, setFailed] = useState(false)
+  const drafts = useQuery({ queryKey: ['drafts'], queryFn: listDrafts, gcTime: 0, retry: false, networkMode: 'always' })
+  const items = drafts.data?.items.filter(d => !later.includes(d.id))
+  async function discard(d: Draft) {
+    if (!window.confirm('Discard the local draft of “' + (d.document.name || 'Untitled map') + '”?')) return
+    try {
+      await clearDraft(d.id, d.sequence)
+      await drafts.refetch()
+    } catch { setFailed(true) }
   }
   return <>
-    <section className="library">
-      <small>Revision {map.revision} · {date(map.updatedAt)} · {dirty ? 'Unsaved changes' : 'Saved'}</small>
-      <form onSubmit={e => { e.preventDefault(); write.mutate() }}>
-        <fieldset disabled={write.isPending || refreshing}>
-          {mode === 'edit' ? <>
-            <label>Map name<input value={name} onChange={e => setName(e.target.value)} required maxLength={120} /></label>
-            <button className="gold" disabled={!dirty || !name.trim()}>Save</button>
-            <button type="button" onClick={() => change('copy')}>{dirty ? 'Save As' : 'Duplicate'}</button>
-            <button type="button" onClick={refresh}>Reload</button>
-            <button className="danger" type="button" onClick={() => change('delete')}>Delete</button>
-          </> : <>
-            <label>{mode === 'delete' ? 'Type “' + map.document.name + '” to delete this map' : 'Copy name'}
-              <input required autoFocus maxLength={120} value={entry} onChange={e => setEntry(e.target.value)} />
-            </label>
-            {mode === 'delete' ? <button className="danger" disabled={entry !== map.document.name}>Confirm delete</button>
-              : <button className="gold" disabled={!entry.trim() || entry.trim() === map.document.name}>Save copy</button>}
-            <button type="button" onClick={() => change('edit')}>Cancel</button>
-          </>}
-        </fieldset>
-      </form>
-      {write.error && <p role="alert">{write.error.message}</p>}
-    </section>
-    <MapPreview document={map.document} />
+    {(failed || drafts.error) && <p role="alert">Local recovery is unavailable. Save manually or export a copy.</p>}
+    {!!drafts.data?.invalid && <p role="alert">An unreadable draft was skipped. Your maps are unchanged.</p>}
+    {!!items?.length && <section className="recovery" aria-label="Local drafts">
+      <h3>Recover unsaved work</h3>
+      <ul>{items.map(d => <li key={d.id}>
+        <div><strong>{d.document.name || 'Untitled map'}</strong><small>{date(new Date(d.updated).toISOString())} · {d.base ? 'Based on revision ' + d.base.revision : 'New map'}</small></div>
+        <div className="library-actions">
+          <Link className="gold" to={'/maps/new?restore=' + d.id}>Restore</Link>
+          <button onClick={() => setLater([...later, d.id])}>Keep for later</button>
+          <button className="danger" onClick={() => discard(d)}>Discard</button>
+        </div>
+      </li>)}</ul>
+    </section>}
   </>
 }
 
-function OpenMap({ api, id }: { api: Api; id: string }) {
-  const query = useQuery({ queryKey: ['library', 'map', id], queryFn: () => api.open(id),
-    retry: false, gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false })
-  return <>
-    {query.isFetching && <p role="status">Loading map…</p>}
-    {query.error && <p role="alert">{query.error.message} {!query.data && <button onClick={() => query.refetch()}>Retry</button>}</p>}
-    {query.data && <EditMap key={id + ':' + query.data.revision} api={api} map={query.data}
-      reload={async () => (await query.refetch()).isSuccess} />}
-  </>
+function Workspace({ api, id }: { api?: Api | null; id?: string }) {
+  const navigate = useNavigate()
+  const client = useQueryClient()
+  const { search } = useLocation()
+  const restore = !id && new URLSearchParams(search).get('restore')
+  const [created, setCreated] = useState<MapTemplate>()
+  const draft = useQuery({
+    queryKey: ['restore', restore], enabled: !!restore, retry: false, networkMode: 'always',
+    gcTime: 0, staleTime: Infinity, queryFn: async () => {
+      const found = (await listDrafts()).items.find(d => d.id === restore)
+      if (!found) throw new Error('Draft unavailable. Return to Maps to check local recovery.')
+      return found
+    },
+  })
+  const saved = useQuery({
+    queryKey: ['library', 'map', id], enabled: !!id && !!api, gcTime: 0, staleTime: Infinity, retry: false,
+    queryFn: () => {
+      if (!id || !api) throw new Error('Reconnect to the library.')
+      return api.open(id)
+    },
+  })
+  function open(map: SavedTemplate) {
+    client.setQueryData(['library', 'map', map.id], map)
+    if (map.id !== id) navigate('/maps/' + map.id + '/edit', { replace: true })
+  }
+  if (!id && !restore && !created) return <NewMap start={setCreated} />
+  if (saved.error || draft.error) return <p role="alert">{saved.error?.message ?? draft.error?.message}
+    {saved.error && <button onClick={() => saved.refetch()}>Retry</button>}</p>
+  const initial = id ? saved.data?.document : draft.data?.document ?? created
+  if (!initial) return <p>{id && !api ? 'Connect to open this saved map.' : 'Opening map…'}</p>
+  return <Editor api={api} initial={initial} saved={saved.data} restored={draft.data} open={open} />
 }
 
 export default function Maps() {
   const { id } = useParams()
   const home = useLocation().pathname.replace(/\/$/, '') === '/maps'
   const session = useQuery({
-    queryKey: ['library', 'session'], queryFn: localLibrary,
+    queryKey: ['library', 'session'], queryFn: localLibrary, networkMode: 'always',
     retry: false, gcTime: 0, staleTime: Infinity,
   })
   const api = session.data
   return <div className="map-preview">
-    <section className="library" aria-label="Map library">
+    <section className={home ? 'library' : 'library compact'} aria-label="Map library">
       <div className="library-actions">
-        <h2>Map library</h2>
-        {!home && <Link to="/maps">All maps</Link>}
+        {home ? <h2>Map library</h2> : <Link to="/maps">All maps</Link>}
+        {home && <><Link className="gold" to="/maps/new">New map</Link>
+          <Link to="/maps/new?from=tavern">Copy Lantern Tavern</Link></>}
         {api && <span className="eyebrow">LOCAL DM</span>}
+        {session.isPending && <span role="status">Connecting…</span>}
+        {session.error && <span role="alert">{session.error.message}</span>}
+        {api === null && <span>Local library disabled. Drafts stay on this device.</span>}
+        {(session.error || api === null) && <button onClick={() => session.refetch()}>Reconnect</button>}
       </div>
-      {session.isPending && <p role="status">Connecting to the local library…</p>}
-      {session.error && <p role="alert">{session.error.message}</p>}
-      {api === null && <p>Local library disabled. Start the API with VTT_LOCAL_EDITOR=1 to manage saved maps.</p>}
-      {(session.error || api === null) && <button onClick={() => session.refetch()}>Reconnect</button>}
-      {api && (home ? <Library api={api} /> : !id && <NewMap api={api} />)}
+      {home && <Recovery />}
+      {home && api && <Library api={api} />}
     </section>
-    {home && <MapPreview document={lanternTavern} />}
-    {api && id && <OpenMap api={api} id={id} />}
+    {home ? <MapPreview document={lanternTavern} /> : <Workspace api={api} id={id} />}
   </div>
 }
