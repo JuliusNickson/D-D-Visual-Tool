@@ -27,4 +27,4 @@ Team verification remains open. Both developers should confirm local startup and
 
 ## Next task
 
-Start M2 map editor work from [the development plan](DEVELOPMENT_PLAN.md). Keep the M1 preview and live room working while the editor is added.
+The [M2 design decisions](M2_MAP_EDITOR.md#approved-decisions) are approved, including automatic local draft recovery. Implementation starts with M2.1, a validated template fixture shared by Rust and the renderer. Preserve both M1 routes and follow the [development plan](DEVELOPMENT_PLAN.md).
