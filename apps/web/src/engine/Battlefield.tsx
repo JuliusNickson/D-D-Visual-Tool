@@ -270,7 +270,7 @@ export function BattlefieldView({
           tabIndex={0}
           role="application"
           aria-label={'Tactical map. Arrow keys pan, plus and minus zoom, Q and E rotate by 90 degrees, T toggles top-down, R resets the camera.' + (onDestination ? ' Shift and an arrow key moves the selected controllable token.' : '')}
-          onPointerDown={(event) => event.currentTarget.focus()}
+          onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
           onKeyDown={(event) => {
             if (event.shiftKey && selectedToken && onDestination) {
               const step = event.key === 'ArrowRight' ? { x: 1, y: 0 }

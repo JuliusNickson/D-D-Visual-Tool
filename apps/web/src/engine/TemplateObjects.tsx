@@ -46,8 +46,8 @@ function TavernBalcony() {
 
 export function TemplateObjects({ details }: { details: TemplateDetails }) {
   return <group userData={{ gameplay: 'ignore' }}>
-    {(details.visibleLevel === null || details.visibleLevel === 2) && <TavernBalcony />}
-    {(details.visibleLevel === null || details.visibleLevel === 1) && [8.1, 8.9].map(x => (
+    {details.tavern && (details.visibleLevel === null || details.visibleLevel === 2) && <TavernBalcony />}
+    {details.tavern && (details.visibleLevel === null || details.visibleLevel === 1) && [8.1, 8.9].map(x => (
       <group key={x} position-x={x}>
         <Timber at={[0, 0.86, 6]} size={[0.16, 0.18, 2]} />
         <Timber at={[0, 0.4, 6.85]} size={[0.16, 0.8, 0.16]} />

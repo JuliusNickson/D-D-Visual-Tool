@@ -5,7 +5,7 @@ import { useConnection } from '../services/useConnection'
 const Battlefield = lazy(() => import('../engine/Battlefield').then((module) => ({ default: module.Battlefield })))
 const LiveBattlefield = lazy(() => import('../engine/Battlefield').then((module) => ({ default: module.LiveBattlefield })))
 
-const MapPreview = lazy(() => import('../features/maps/MapPreview'))
+const Maps = lazy(() => import('../features/maps/Maps'))
 
 function Dashboard() {
   return <div className="dashboard">
@@ -14,10 +14,10 @@ function Dashboard() {
     <p className="intro">A combat-focused virtual tabletop. Explore the first grid prototype and verify the connection to the Rust server.</p>
     <Link className="primary-button" to="/battlefield">Open battlefield <span aria-hidden>↗</span></Link>
     <div className="milestone-panel">
-      <span className="eyebrow">MAP TEMPLATES · M2.1</span>
-      <h2>Lantern Tavern</h2>
-      <p>Inspect the ground floor and balcony of the first read-only map template.</p>
-      <Link className="primary-button" to="/maps">Explore map <span aria-hidden>↗</span></Link>
+      <span className="eyebrow">MAP TEMPLATES · M2.2</span>
+      <h2>Map library</h2>
+      <p>Explore Lantern Tavern or use your local library to create and manage saved maps.</p>
+      <Link className="primary-button" to="/maps">Explore maps <span aria-hidden>↗</span></Link>
     </div>
   </div>
 }
@@ -42,7 +42,8 @@ export function App() {
     <main className="main-content">
       <Routes>
         <Route path="/" element={<Dashboard />} />
-        <Route path="/maps" element={<Suspense fallback={<p>Loading map…</p>}><MapPreview /></Suspense>} />
+        {['/maps', '/maps/new', '/maps/:id/edit'].map(path =>
+          <Route key={path} path={path} element={<Suspense fallback={<p>Loading maps…</p>}><Maps /></Suspense>} />)}
         <Route path="/battlefield" element={<Suspense fallback={<p>Loading scene…</p>}><Battlefield /></Suspense>} />
         <Route path="/battlefield/live" element={<Suspense fallback={<p>Loading scene…</p>}><LiveBattlefield /></Suspense>} />
         <Route path="*" element={<><h1>Page not found</h1><Link to="/">Return to workshop</Link></>} />

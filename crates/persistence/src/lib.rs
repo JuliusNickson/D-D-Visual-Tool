@@ -1,5 +1,6 @@
 //! Persistence boundary. The local schema is intentionally small.
 use sqlx::{postgres::PgPoolOptions, PgPool};
+pub mod templates;
 
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations");
 

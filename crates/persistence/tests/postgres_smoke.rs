@@ -9,4 +9,13 @@ async fn migration_creates_map_template_table() {
         .await
         .expect("query");
     assert!(exists);
+    let mut tx = pool.begin().await.unwrap();
+    let revision: i32 = sqlx::query_scalar(
+        "INSERT INTO map_templates(id,name) VALUES (gen_random_uuid(),'smoke') RETURNING revision",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(revision, 1);
+    tx.rollback().await.unwrap();
 }
