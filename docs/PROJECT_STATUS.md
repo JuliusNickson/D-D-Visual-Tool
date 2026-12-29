@@ -47,7 +47,7 @@ Local verification on `feature/m2-1-map-templates` based on `c889122`
 
 ## M2.3 — floor editor and automatic draft recovery
 
-Implemented on `feature/m2-3-floor-editor` from `07105ee`. [Editing instructions](../README.md#edit-a-floor) and [recovery contract](M2_MAP_EDITOR.md#automatic-draft-recovery). Start an empty board or stone rectangle, copy the tavern or open a saved map. Edit the ground with mouse or keyboard, confirm fills and support removal, undo or redo up to 100 actions, preview the complete map and download JSON. The existing API and migration are unchanged.
+**Merged on main at `bd5be2e` via [PR #9](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/9).** [Editing instructions](../README.md#edit-a-floor) and [recovery contract](M2_MAP_EDITOR.md#automatic-draft-recovery). Start an empty board or stone rectangle, copy the tavern or open a saved map. Edit the ground with mouse or keyboard, confirm fills and support removal, undo or redo up to 100 actions, preview the complete map and download JSON. The existing API and migration are unchanged.
 
 Drafts stay in IndexedDB for the current browser profile and origin. Restore starts a dirty editing session. Only an explicit save updates the server. A changed or missing base leaves the draft available for Save As. If local storage fails, save manually or download the document before leaving.
 
@@ -56,6 +56,14 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 - Default Playwright passed 10 tests and skipped two live and three PostgreSQL workflows. With a fresh in-memory API, 12 passed and only the three database workflows were skipped. The PostgreSQL run passed all 10 library, floor and tavern tests, including restore without writes, stale copies, failed storage and keyboard editing.
 - Checked an 8×5 board on desktop and picked the far corner of 40×30 and 40×40 boards at 375×780.
 
+## M2.4 — layered floors and pieces
+
+Implemented on `feature/m2-4-map-geometry` from `bd5be2e`. The [editor](../README.md#edit-a-floor) picks on the active plane from −4 to 8. Wall and door slots, two-level runs, table footprints and starts get placement feedback before Rust revalidates the document. Undo covers replacement, rotation, movement and confirmed support removal. No changes to storage or the wire format.
+
+- Web lint, type checking, 58 unit tests and production build passed with the existing bundle-size warning. Inspected the desktop and 375-pixel layouts.
+- All 14 browser checks for the local library, floors, geometry and tavern passed against PostgreSQL 16. The first live run passed 14 tests and timed out rejoining the demo. The two-browser movement and rejoin test passed on a fresh API.
+- Rust formatting, Clippy and 22 workspace tests passed. Ran both opt-in PostgreSQL integration tests separately.
+
 ## Next task
 
-M2.4 adds elevation layers, edges, stairs, ramps, props and spawn editing. Extend the existing ground-plane picker and history while retaining revision checks, support confirmation, local recovery and both M1 routes.
+M2.5 validates portable files before opening a separate unsaved map. Test a tavern round trip, rejected imports and recovery during a delayed server save. Preserve the original draft and existing server revision.

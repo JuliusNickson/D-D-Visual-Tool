@@ -174,7 +174,7 @@ function BattlefieldScene({
       <ambientLight intensity={0.72} />
       <directionalLight position={[12, 18, 8]} intensity={1.7} color="#d9a65e" />
       <directionalLight position={[-10, 8, -6]} intensity={0.4} color="#9cbac5" />
-      <TacticalCamera apiRef={apiRef} mapSize={scene.mapSize} templateHeight={scene.template?.height} reducedMotion={reducedMotion} onViewChange={onViewChange} />
+      <TacticalCamera apiRef={apiRef} mapSize={scene.mapSize} templateHeight={scene.template?.height} level={scene.template?.visibleLevel ?? 0} reducedMotion={reducedMotion} onViewChange={onViewChange} />
       <Suspense fallback={null}>
         <InstancedAsset
           url={starterAssetUrl('dungeon_floor_stone')}
@@ -273,7 +273,7 @@ export function BattlefieldView({
           className="canvas-wrap"
           tabIndex={0}
           role="application"
-          aria-label={(editor ? 'Floor editor. Arrows move, Enter applies, Escape cancels.' : 'Tactical map. Arrow keys pan.') + ' Plus and minus zoom, Q and E rotate by 90 degrees, T toggles top-down, R resets the camera.' + (onDestination ? ' Shift and an arrow key moves the selected controllable token.' : '')}
+          aria-label={(editor ? 'Floor editor. Arrows move, Enter applies, brackets change level, F rotates and Escape cancels.' : 'Tactical map. Arrow keys pan.') + ' Plus and minus zoom, Q and E rotate by 90 degrees, T toggles top-down, R resets the camera.' + (onDestination ? ' Shift and an arrow key moves the selected controllable token.' : '')}
           onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
           onKeyDown={(event) => {
             if (editor && event.key.startsWith('Arrow')) return

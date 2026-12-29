@@ -10,3 +10,7 @@ Read docs/ARCHITECTURE.md, docs/GAME_RULES.md and docs/ASSET_STANDARDS.md. Keep 
 - Send intents. Animate only server confirmations. Pause input on disconnect or gaps, replace state on snapshot, and clear stale selections. Never calculate final movement, permissions or hidden state in a mesh.
 - Preserve the axis mapping, accessible roster, keyboard controls, visible focus, reduced motion, narrow layouts and asset catalog. The canvas renders on demand. Invalidate while animating and stop when settled.
 - Run lint, typecheck, unit tests, production build and Playwright. Cover real canvas picking and recovery as well as store transitions. Record whether a real Rust room was present and which tests skipped.
+
+- Under /maps, keep the active level, hover, pending edits, and selection separate from the portable document. Reuse the history, geometry, recovery and library modules. Do not infer placement from GLB meshes.
+- Validate external files and server responses at runtime. Keep server revisions, session keys and undo history out of exports. Only an explicit save can write a draft to PostgreSQL.
+- Test offline editing, narrow screens and keyboard input. Use the README instructions for a fresh API and a separate disposable local library. Record which checks used real storage.

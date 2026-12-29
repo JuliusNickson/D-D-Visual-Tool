@@ -46,12 +46,14 @@ export function TacticalCamera({
   apiRef,
   mapSize,
   templateHeight,
+  level = 0,
   reducedMotion,
   onViewChange,
 }: {
   apiRef: Ref<CameraApi>
   mapSize: number
   templateHeight?: number
+  level?: number
   reducedMotion: boolean
   onViewChange: (view: 'top-down' | 'isometric') => void
 }) {
@@ -83,6 +85,16 @@ export function TacticalCamera({
     publish()
   }, [home, publish])
 
+  // Shift both ends of the view together. Layer changes must preserve orbit, pan and zoom.
+  useLayoutEffect(() => {
+    const controls = controlsRef.current
+    if (!controls) return
+    controls.object.position.y += level - controls.target.y
+    controls.target.y = level
+    controls.update()
+    invalidate()
+  }, [level, home, invalidate])
+
   useImperativeHandle(apiRef, () => ({
     apply(command: CameraCommand) {
       const controls = controlsRef.current
@@ -91,6 +103,7 @@ export function TacticalCamera({
       withImmediateUpdate(controls, () => {
         if (command.type === 'reset') {
           const pose = home()
+          pose.target[1] = level
           isoYaw.current = pose.yaw
           writePose(controls, pose)
         } else if (command.type === 'rotate') {
@@ -125,7 +138,7 @@ export function TacticalCamera({
       invalidate()
       publish()
     },
-  }), [invalidate, home, publish])
+  }), [invalidate, home, publish, level])
 
   return (
     <MapControls

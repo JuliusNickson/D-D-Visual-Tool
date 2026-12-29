@@ -1,6 +1,17 @@
-# M1 shared movement acceptance record
+# Cursor handoff
 
-**M1 is complete on main at `7ebbf94`.** The next milestone is the [M2 map editor](DEVELOPMENT_PLAN.md). Preserve both battlefield modes. See [project status](PROJECT_STATUS.md) for verification results.
+Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as the end-to-end target.
+
+## Maps
+
+- Work in [features/maps](../apps/web/src/features/maps). Keep drafts independent of saved maps and retain offline editing when the local library is disabled.
+- Use the existing geometry checks for placement feedback. Keep the active level in logical coordinates and test a rotated board and a narrow screen.
+- Next, validate portable JSON before opening an independent draft. Round-trip a tavern copy and verify that a rejected file or delayed save never destroys work.
+- Run the [browser checks](../README.md#live-browser-checks), including the two opt-in modes separately. Update the status and handoff with actual coverage.
+
+## M1 shared movement acceptance record
+
+**M1 is complete on main at `7ebbf94`.** Preserve both battlefield modes. See [project status](PROJECT_STATUS.md) for verification results.
 
 ## What shipped
 

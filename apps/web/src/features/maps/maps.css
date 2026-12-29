@@ -64,3 +64,36 @@
   .brush-bar { gap: 6px; }
   .brush-bar small { min-height: 2.8em; }
 }
+
+.edit-workspace { display: grid; gap: 10px; grid-template-columns: 146px minmax(0, 1fr) 180px; align-items: start; }
+.map-stage { min-width: 0; }
+.edit-workspace .library { padding: 13px; min-width: 0; gap: 12px; margin: 0; }
+.palette .piece-list, .inspector fieldset { margin: 0; display: grid; gap: 7px; grid-template-columns: minmax(0, 1fr); }
+.inspector strong { color: #f1e5ca; font: 21px Georgia, serif; }
+.inspector span { font-variant-numeric: tabular-nums; color: #bccabe; }
+.edit-workspace .library :is(select,input) { width: 100%; min-width: 0; padding: 8px; }
+.edit-workspace .library button { text-align: left; padding: 9px 10px; }
+.piece-list button[aria-pressed=true] { border-color: #92d3b1; color: #b7f1da; box-shadow: inset 3px 0 #92d3b1; }
+.tools .level-control { display: flex; margin-left: auto; gap: 4px; }
+.level-control button { min-width: 34px; font-weight: 700; }
+.level-control select { font-size: 13px; }
+.brush-status { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; min-height: 32px; }
+.brush-status strong { color: #edce90; font-size: 13px; font-variant-numeric: tabular-nums; }
+.brush-status button { padding: 5px 9px; }
+.drawer-toggle { display: none; }
+.floor-editor .toolbar-actions { flex-wrap: wrap; }
+@media (max-width: 1150px) {
+  .edit-workspace { display: flex; flex-direction: column; align-items: stretch; }
+  .drawer-toggle { display: inline-block; }
+  .edit-workspace .library { display: none; order: -1; }
+  .edit-workspace[data-drawer=pieces] .palette, .edit-workspace[data-drawer=inspector] .inspector { display: grid; }
+  .palette .piece-list, .inspector fieldset { grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); }
+  .tools .level-control { margin-left: 0; }
+}
+@media (max-width: 730px) {
+  .brush-bar { position: static; }
+  .brush-bar .tools { gap: 4px; }
+  .brush-bar button { padding: 7px 9px; }
+  .brush-status small { min-height: 0; }
+  .map-stage .toolbar-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

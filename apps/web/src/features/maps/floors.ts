@@ -40,19 +40,19 @@ const key = (p: Point) => p.x + ',' + p.y
 const offsets = { positiveX: [1, 0], negativeX: [-1, 0], positiveY: [0, 1], negativeY: [0, -1] }
 const boundary = (a: Point, b: Point) => [key(a), key(b)].sort().join('|')
 
-export function ground(m: MapData) {
-  const floors = new Set(m.surfaces.filter(s => s.z === 0).map(key))
-  const reserved = new Set(m.connections.filter(c => !c.lower.z || !c.upper.z)
+export function ground(m: MapData, level = 0) {
+  const floors = new Set(m.surfaces.filter(s => s.z === level).map(key))
+  const reserved = new Set(m.connections.filter(c => c.lower.z === level || c.upper.z === level)
     .map(({ lower, upper }) => key({ x: (lower.x + upper.x) / 2, y: (lower.y + upper.y) / 2 })))
   return { floors, reserved }
 }
 
-export function region(m: MapData, start: Point) {
-  const { floors, reserved } = ground(m)
+export function region(m: MapData, start: Point, level = 0) {
+  const { floors, reserved } = ground(m, level)
   if (!inside(m, start) || reserved.has(key(start))) return []
   const barriers = new Set<string>()
   for (const { at, side, state } of m.edges) {
-    if (at.z !== 0 || (state !== 'intact' && state !== 'closed')) continue
+    if (at.z !== level || (state !== 'intact' && state !== 'closed')) continue
     const [dx, dy] = offsets[side]
     barriers.add(boundary(at, { x: at.x + dx, y: at.y + dy }))
   }
@@ -79,13 +79,14 @@ export type Change = {
   next: MapTemplate
 }
 
-export function plan(doc: MapTemplate, points: Point[], tool: Tool): Change | string {
+export function plan(doc: MapTemplate, points: Point[], tool: Tool, level = 0): Change | string {
+  if (!Number.isInteger(level) || level < -4 || level > 8) return 'Choose a level from −4 to 8.'
   const m = doc.mapData
-  const { floors, reserved } = ground(m)
+  const { floors, reserved } = ground(m, level)
   const first = points[0]
   if (!first || tool === 'Pan') return 'Select a cell on the board.'
   const erase = tool === 'Erase' || (tool === 'Fill' && floors.has(key(first)))
-  const targets = tool === 'Fill' ? region(m, first) : points
+  const targets = tool === 'Fill' ? region(m, first, level) : points
   if (points.some(p => !inside(m, p))) return 'Outside the board.'
   if (points.some(p => reserved.has(key(p)))) return 'Stairs or a ramp reserve this cell.'
   const selected = new Set<string>()
@@ -98,10 +99,10 @@ export function plan(doc: MapTemplate, points: Point[], tool: Tool): Change | st
   if (!cells.length) return erase ? 'Already empty.' : 'Already stone.'
   if (!erase) {
     if (m.surfaces.length + cells.length > 8192) return 'This edit would exceed 8,192 surfaces.'
-    const added: Surface[] = cells.map(({ x, y }) => ({ x, y, z: 0, assetId: 'dungeon_floor_stone' }))
+    const added: Surface[] = cells.map(({ x, y }) => ({ x, y, z: level, assetId: 'dungeon_floor_stone' }))
     return { cells, erase, removed: [], next: { ...doc, mapData: { ...m, surfaces: [...m.surfaces, ...added] } } }
   }
-  const hit = (p: MapCell) => p.z === 0 && selected.has(key(p))
+  const hit = (p: MapCell) => p.z === level && selected.has(key(p))
   const removed: string[] = []
   function keep(label: string, ...support: MapCell[]) {
     const at = support.find(hit)
