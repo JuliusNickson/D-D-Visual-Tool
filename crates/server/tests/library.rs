@@ -293,3 +293,118 @@ async fn upgrade_crud_conflicts_and_outage() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn encounter_routes_enforce_the_same_session_and_request_bounds() {
+    let client = Client::new(None).await;
+    let id = Uuid::new_v4();
+    let create = format!("{ROOT}/{id}/test-encounters");
+    let read = format!("/api/v1/test-encounters/{id}");
+    for (method, path) in [("POST", &create), ("GET", &read)] {
+        let mut req = client.request(method, path).body(Body::empty()).unwrap();
+        req.headers_mut().remove("authorization");
+        let denied = client.router.clone().oneshot(req).await.unwrap();
+        assert_eq!(denied.status(), 404);
+        assert_eq!(denied.headers()["cache-control"], "no-store");
+    }
+    let body = r#"{"expectedRevision":1}"#;
+    assert_eq!(client.call("POST", &create, None, body).await.0, 503);
+    assert_eq!(client.call("GET", &create, None, "").await.0, 405);
+    assert_eq!(client.call("PUT", &read, None, body).await.0, 405);
+    assert_eq!(client.call("GET", &read, None, "").await.0, 404);
+    for bad in [
+        "{",
+        "{}",
+        r#"{"expectedRevision":0}"#,
+        r#"{"expectedRevision":1,"document":{}}"#,
+    ] {
+        assert_eq!(client.call("POST", &create, None, bad).await.0, 400);
+    }
+    let huge = " ".repeat(protocol::template::MAX_BYTES + 1);
+    assert_eq!(client.call("POST", &create, None, &huge).await.0, 413);
+    let missing_type = client
+        .request("POST", &create)
+        .body(Body::from(body))
+        .unwrap();
+    assert_eq!(
+        client.router.oneshot(missing_type).await.unwrap().status(),
+        415
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires isolated development PostgreSQL and DATABASE_URL"]
+async fn test_encounter_freezes_one_revision_until_successful_replacement() {
+    let admin = PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    let schema = format!("encounter_{}", Uuid::new_v4().simple());
+    let pool = isolated(&admin, &schema).await;
+    persistence::migrate(&pool).await.unwrap();
+    let client = Client::new(Some(pool.clone())).await;
+    let initial = board("Hall");
+    let (status, map) = client.call("POST", ROOT, None, &initial).await;
+    assert_eq!(status, 201);
+    let path = format!("{ROOT}/{}", map["id"].as_str().unwrap());
+    let create = format!("{path}/test-encounters");
+    let first = r#"{"expectedRevision":1}"#;
+    let (status, source) = client.call("POST", &create, None, first).await;
+    assert_eq!(status, 201);
+    assert_eq!(source["templateId"], map["id"]);
+    assert_ne!(source["id"], map["id"]);
+    assert_eq!(source["sourceRevision"], 1);
+    let read = format!("/api/v1/test-encounters/{}", source["id"].as_str().unwrap());
+    let frozen = json!({"source":source, "document":map["document"]});
+    assert_eq!(
+        client.call("GET", &read, None, "").await,
+        (200, frozen.clone())
+    );
+    let different = Client::new(Some(pool.clone())).await;
+    assert_eq!(different.call("GET", &read, None, "").await.0, 404);
+    let mut denied = client.request("GET", &read).body(Body::empty()).unwrap();
+    denied.headers_mut().remove("authorization");
+    assert_eq!(
+        client
+            .router
+            .clone()
+            .oneshot(denied)
+            .await
+            .unwrap()
+            .status(),
+        404
+    );
+    let mut changed = map["document"].clone();
+    changed["mapData"]["surfaces"][0]["x"] = json!(1);
+    assert_eq!(
+        client
+            .call("PUT", &path, Some(r#""1""#), &changed.to_string())
+            .await
+            .0,
+        200
+    );
+    let (status, conflict) = client.call("POST", &create, None, first).await;
+    assert_eq!(status, 409);
+    assert_eq!(conflict["code"], "conflict");
+    assert_eq!(client.call("GET", &read, None, "").await.1, frozen);
+    let (status, next) = client
+        .call("POST", &create, None, r#"{"expectedRevision":2}"#)
+        .await;
+    assert_eq!(status, 201);
+    assert_eq!(next["sourceRevision"], 2);
+    assert_eq!(client.call("GET", &read, None, "").await.0, 404);
+    let latest = format!("/api/v1/test-encounters/{}", next["id"].as_str().unwrap());
+    assert_eq!(
+        client.call("DELETE", &path, Some(r#""2""#), "").await.0,
+        204
+    );
+    assert_eq!(client.call("POST", &create, None, first).await.0, 404);
+    pool.close().await;
+    assert_eq!(
+        client.call("GET", &latest, None, "").await,
+        (200, json!({"source":next, "document":changed}))
+    );
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+}

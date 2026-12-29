@@ -1,6 +1,6 @@
 # M2 map editor specification
 
-**M2.5 adds portable file import.** In [Maps](http://127.0.0.1:5173/maps), create a local draft or copy Lantern Tavern. The [editing guide](../README.md#edit-a-floor) covers level selection, placement, recovery and export. [Enable the library](../README.md#local-dm-library) for PostgreSQL saves. Use [Import JSON](../README.md#exchange-a-map) to preview a file and start a separate draft. M2.6 adds isolated test encounters.
+**M2.6 adds isolated test encounters.** In [Maps](http://127.0.0.1:5173/maps), create a local draft or copy Lantern Tavern. The [editing guide](../README.md#edit-a-floor) covers level selection, placement, recovery and export. [Enable the library](../README.md#local-dm-library) for PostgreSQL saves. Use [Import JSON](../README.md#exchange-a-map) to preview a file and start a separate draft. Follow the [comparison walkthrough](../README.md#compare-a-test-encounter) to verify an independent copy.
 
 ## The experience
 
@@ -97,7 +97,7 @@ Anyone using the enabled preview has full DM library access. The browser checks 
 
 The API requires the exact proxy Host `127.0.0.1:<VTT_EDITOR_PORT>` (default 5173), matching HTTP Origin on writes and on reads when present, same-origin Fetch Metadata on every request, and the session credential on every template request. GET may omit Origin. Reject duplicate credentials and invalid access before reading bodies or querying storage. Responses are marked `no-store`. Writes with documents require JSON. SQL uses bound values. Both M1 sockets remain separate.
 
-**Contract.** The first five operations below are implemented. Test encounters remain planned for M2.6. Generated [response types](../shared/protocol.ts) come from [Rust](../crates/protocol/src/template/library.rs). POST and PUT take a portable document directly. A saved response wraps `document` with `id`, `revision`, `createdAt` and `updatedAt` in UTC. Lists return `items` ordered by UUID with a nullable `nextCursor` for the next `?cursor=` request. Unreadable legacy dimensions can be null. A locked row is checked for compatibility and matching revision before mutation.
+**Contract.** All seven routes below use the same local DM session checks. Generated [response types](../shared/protocol.ts) come from [Rust](../crates/protocol/src/template/library.rs). Template POST and PUT take a portable document directly. A saved response wraps `document` with `id`, `revision`, `createdAt` and `updatedAt` in UTC. Lists return `items` ordered by UUID with a nullable `nextCursor` for the next `?cursor=` request. Unreadable legacy dimensions can be null. A locked row is checked for compatibility and matching revision before mutation.
 
 | HTTP operation | Semantics |
 | --- | --- |
@@ -108,6 +108,8 @@ The API requires the exact proxy Host `127.0.0.1:<VTT_EDITOR_PORT>` (default 517
 | `DELETE /api/v1/map-templates/{id}` | Require the saved revision via `If-Match` using the quoted revision ETag returned by reads and writes. Return 204 on success. |
 | `POST /api/v1/map-templates/{id}/test-encounters` | Accept `expectedRevision`. Copy the validated saved terrain into a new, session-scoped test encounter and return its ID and source revision. |
 | `GET /api/v1/test-encounters/{id}` | Return the authorized read-only copy for comparison. Keep at most one per editor session. Expire on session end or server restart. |
+
+Creation accepts only `{"expectedRevision": 2}` with a positive integer revision. The 201 response is an `EncounterSource` containing `id`, `templateId` and `sourceRevision`. GET returns `{ source, document }`. The viewer at `/maps/test/{id}` compares that document with a separate read of the source. A replaced or expired ID returns 404. Creation requires storage, but reading a captured map does not.
 
 **Failures.** Return typed errors with a stable code, readable message and bounded field issues containing a document path and optional cell. Use 400 for malformed input, 405 for unsupported methods, 413 for size, 415 for non-JSON documents, 422 for invalid content or unsupported schema, 404 for missing or inaccessible resources and 503 for unavailable storage. Use 409 for a stale expected revision and 412 for a stale update or delete. Return 428 for a missing If-Match header. Compare and write in one transaction. Keep the draft after failure. Offer reload with confirmation or Save As after a conflict. Never retry a stale write automatically.
 
@@ -139,6 +141,8 @@ Save a local recovery copy after each completed edit, including undo and redo. C
 | M2.6 | Create and compare an independent test encounter. | Run the acceptance scenario below, capture scene evidence and repeat the [M1 live checks](../README.md#live-browser-checks) on a fresh API. |
 
 ### Acceptance scenario — Lantern Tavern
+
+The [browser tests](../apps/web/tests/encounter.spec.ts) include two paths. One creates the layout from a stone rectangle through the real editor and compares the result with the original fixture, ignoring only newly allocated IDs and the test name. The other restores a moved crate, rejects a stale capture and compares a copy with a changed and then deleted source. The [file tests](../apps/web/tests/portable.spec.ts) check map ID independence and preservation of internal IDs. See [test setup](../README.md#live-browser-checks) for the screenshot and database requirements.
 
 1. Build a 12×10 stone ground floor at z=0. Enclose it with perimeter walls and replace one south wall with a closed door. Place an entry spawn inside, a crate and a table.
 2. Cover x=7–10 and y=2–4 at z=2 with a 10-foot balcony. Keep the ground underneath. Place Lookout at `(9,3,2)`. Clear ground at `(8,7,0)` and add a shared landing at `(8,6,1)`. Connect `(8,8,0)` to the landing and the landing to `(8,4,2)` with two straight stair flights. Keep ground under the upper flight at `(8,5,0)`. The bundled preview's posts and rails are visual cues only and add no collision or saved objects.

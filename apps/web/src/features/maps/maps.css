@@ -97,3 +97,9 @@
   .brush-status small { min-height: 0; }
   .map-stage .toolbar-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.comparison button[aria-pressed=true] { border-color: #90c9b0; box-shadow: inset 3px 0 #90c9b0; }
+.change-list { max-height: 225px; overflow: auto; }
+.change-list table { width: 100%; table-layout: fixed; text-align: left; font-size: 13px; }
+.change-list th { color: #ebc783; }
+.change-list td, .change-list th { border-top: 1px solid #39473f; padding: 8px 4px; }
