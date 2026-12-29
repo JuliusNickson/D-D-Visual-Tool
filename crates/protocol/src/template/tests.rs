@@ -196,3 +196,28 @@ fn disconnected_starts_are_warnings() {
         vec![Warning::MissingSpawns]
     );
 }
+
+#[test]
+fn test_encounter_owns_terrain_in_both_directions() {
+    let mut saved = SavedTemplate {
+        id: TemplateId(Uuid::from_u128(14)),
+        revision: 3,
+        created_at: String::new(),
+        updated_at: String::new(),
+        document: tavern::tavern(),
+    };
+    let original = saved.document.clone();
+    let mut copy = TestEncounter::capture(TestEncounterId(Uuid::from_u128(15)), &saved);
+    saved.document.map_data.edges[0].state = EdgeState::Broken;
+    saved.document.map_data.surfaces.pop();
+    saved.document.map_data.connections.clear();
+    saved.revision += 1;
+    assert_eq!(copy.source.template_id, saved.id);
+    assert_eq!(copy.source.source_revision, 3);
+    assert_eq!(copy.document, original);
+    let after_edit = saved.document.clone();
+    copy.document.map_data.spawns[0].label = "Guest".into();
+    copy.document.map_data.props.clear();
+    copy.document.map_data.edges.clear();
+    assert_eq!(saved.document, after_edit);
+}

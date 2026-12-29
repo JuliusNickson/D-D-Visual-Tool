@@ -13,6 +13,7 @@ import {
 import { history, edit, undo, redo, plan, inside, type Change, type Point } from './floors'
 import { LibraryFailure, type Api } from './library'
 import type { Draft } from './drafts'
+import { rememberEncounter } from './encounter'
 import { download } from './portable'
 import { useRecovery } from './useRecovery'
 import MapPreview from './MapPreview'
@@ -91,10 +92,19 @@ export function Editor({ initial, saved, restored, api, open }: Props) {
       setNotice('Could not clear the local recovery copy.')
     }),
   })
-  const busy = write.isPending
+  const capture = useMutation({
+    retry: false, networkMode: 'always',
+    mutationFn: async () => {
+      if (!saved || dirty || !api) throw new Error('Save your changes first.')
+      return api.capture(saved)
+    },
+    onSuccess: result => rememberEncounter(result.id),
+  })
+  const busy = write.isPending || capture.isPending
   const locked = busy || mode !== 'edit' || !!preview
   const canSave = !!api && !locked && dirty && !validation && !conflict && !check.isFetching
   function change(next: typeof mode) {
+    capture.reset()
     write.reset()
     setMode(next)
     setEntry(next === 'copy' ? (doc.name !== saved?.document.name ? doc.name : doc.name.slice(0, 115) + ' copy') : '')
@@ -289,6 +299,12 @@ export function Editor({ initial, saved, restored, api, open }: Props) {
                 setFileError(e instanceof Error ? e.message : 'Cannot export the map.')
               }
             }}>Export JSON</button>
+            {saved && <button type="button" disabled={dirty || !api} onClick={() => {
+              if (window.confirm('Create a read-only copy of revision ' + saved.revision +
+                '? This replaces the previous local test encounter for all tabs.')) {
+                capture.mutate(undefined, { onSuccess: result => navigate('/maps/test/' + result.id) })
+              }
+            }}>Create test encounter</button>}
             {saved && <button className="danger" type="button" disabled={!api} onClick={() => change('delete')}>Delete</button>}
           </> : <>
             <label>{mode === 'delete' ? 'Type “' + saved?.document.name + '” to delete this map' : 'Copy name'}
@@ -302,6 +318,7 @@ export function Editor({ initial, saved, restored, api, open }: Props) {
       </form>
       {conflict && <p role="alert">The original changed or was deleted. Use Save As to keep this draft.</p>}
       {check.error && !conflict && <p role="alert">Could not check the original. The server will check the revision when you save.</p>}
+      {capture.error && <p role="alert">{capture.error.message}</p>}
       {fileError && <p role="alert">{fileError}</p>}
       {write.error && <p role="alert">{write.error.message}</p>}
     </section>

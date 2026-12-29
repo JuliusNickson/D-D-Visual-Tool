@@ -5,6 +5,8 @@ import type { MapTemplate, SavedTemplate } from '../../../../../shared/protocol'
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import { localLibrary, stoneBoard, type Api } from './library'
 import { listDrafts, clearDraft, type Draft } from './drafts'
+import { EncounterViewer } from './EncounterViewer'
+import { lastEncounter } from './encounter'
 import { ImportMap } from './ImportMap'
 import { Editor } from './Editor'
 import MapPreview from './MapPreview'
@@ -123,7 +125,8 @@ function Workspace({ api, id }: { api?: Api | null; id?: string }) {
 }
 
 export default function Maps() {
-  const { id } = useParams()
+  const { id, encounterId } = useParams()
+  const previous = lastEncounter()
   const home = useLocation().pathname.replace(/\/$/, '') === '/maps'
   const session = useQuery({
     queryKey: ['library', 'session'], queryFn: localLibrary, networkMode: 'always',
@@ -137,6 +140,7 @@ export default function Maps() {
         {home && <><Link className="gold" to="/maps/new">New map</Link>
           <Link to="/maps/new?from=tavern">Copy Lantern Tavern</Link>
           <Link to="/maps/new?from=file">Import JSON</Link></>}
+        {api && previous && !encounterId && <Link to={'/maps/test/' + previous}>View test encounter</Link>}
         {api && <span className="eyebrow">LOCAL DM</span>}
         {session.isPending && <span role="status">Connecting…</span>}
         {session.error && <span role="alert">{session.error.message}</span>}
@@ -146,6 +150,8 @@ export default function Maps() {
       {home && <Recovery />}
       {home && api && <Library api={api} />}
     </section>
-    {home ? <MapPreview document={lanternTavern} /> : <Workspace api={api} id={id} />}
+    {home ? <MapPreview document={lanternTavern} /> : encounterId
+      ? api && <EncounterViewer api={api} id={encounterId} key={encounterId} />
+      : <Workspace api={api} id={id} />}
   </div>
 }

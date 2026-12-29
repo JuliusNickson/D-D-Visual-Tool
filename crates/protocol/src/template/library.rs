@@ -51,3 +51,40 @@ pub struct LibraryError {
     pub message: String,
     pub issues: Vec<Issue>,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct TestEncounterId(pub Uuid);
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CreateTestEncounter {
+    pub expected_revision: i32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct EncounterSource {
+    pub id: TestEncounterId,
+    pub template_id: TemplateId,
+    pub source_revision: i32,
+}
+
+/// The HTTP viewer is read-only. This copy owns all terrain and object state.
+#[derive(Debug, Serialize, Deserialize, TS)]
+pub struct TestEncounter {
+    pub source: EncounterSource,
+    pub document: MapTemplate,
+}
+
+impl TestEncounter {
+    pub fn capture(id: TestEncounterId, saved: &SavedTemplate) -> Self {
+        Self {
+            source: EncounterSource {
+                id,
+                template_id: saved.id,
+                source_revision: saved.revision,
+            },
+            document: saved.document.clone(),
+        }
+    }
+}

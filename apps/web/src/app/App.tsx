@@ -42,7 +42,7 @@ export function App() {
     <main className="main-content">
       <Routes>
         <Route path="/" element={<Dashboard />} />
-        {['/maps', '/maps/new', '/maps/:id/edit'].map(path =>
+        {['/maps', '/maps/new', '/maps/:id/edit', '/maps/test/:encounterId'].map(path =>
           <Route key={path} path={path} element={<Suspense fallback={<p>Loading maps…</p>}><Maps /></Suspense>} />)}
         <Route path="/battlefield" element={<Suspense fallback={<p>Loading scene…</p>}><Battlefield /></Suspense>} />
         <Route path="/battlefield/live" element={<Suspense fallback={<p>Loading scene…</p>}><LiveBattlefield /></Suspense>} />

@@ -1,6 +1,6 @@
 # D-D Visual Tool — Tactical Tabletop
 
-An original combat-focused D&D-compatible virtual tabletop with a Rust backend and React/TypeScript and Three.js visualization. Includes an offline battlefield, a live demo room, a multi-level map editor and an optional local map library. No official D&D affiliation.
+An original combat-focused D&D-compatible virtual tabletop with a Rust backend and React/TypeScript and Three.js visualization. Includes an offline battlefield, a live demo room, a multi-level map editor and an optional local map library with read-only test encounters. No official D&D affiliation.
 
 ## Prerequisites
 
@@ -101,6 +101,14 @@ Choose **New map** for a 1–40 cell stone rectangle on each axis or **Copy Lant
 
 Only enable this on a trusted development machine. Anyone using the enabled local preview can manage every saved map. Keep both servers on loopback and do not share or tunnel the preview. Restart the API without the flag to turn off access. This development session does not provide user accounts or per-map roles.
 
+### Compare a test encounter
+
+1. Enable the [local DM library](#local-dm-library), copy Lantern Tavern and save it. Choose **Create test encounter** on the saved map. Confirm the revision. The API keeps one read-only copy for this local DM session across all tabs.
+2. Select **Edit source map**. Use **Select** on the south door at (5, 9, 0), open it, move a wall and save. Choose **View test encounter**. Use the two revision buttons to compare the scenes and the table to check each change.
+3. If a different tab saved a change, choose **Refresh comparison**. A stale creation request leaves the previous copy in place. Reload the source before creating another test.
+
+The encounter survives source deletion. A new test replaces it, and an API restart clears it. The viewer URL or the current tab’s shortcut can reopen the copy while it exists. These snapshots have no live tokens or combat turns. The shared movement demo runs separately.
+
 ### Checks
 
 Run from the repository root. Stop any running Vite process in this checkout before reinstalling dependencies with `npm ci`.
@@ -142,7 +150,7 @@ $env:VTT_EXPECT_API = '1'
 try { npm --prefix apps/web run test:e2e } finally { $env:VTT_EXPECT_API = $previous }
 ```
 
-Run the database browser test separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts floors.spec.ts geometry.spec.ts portable.spec.ts template.spec.ts`. It creates and deletes test maps and checks stale edits, independent imports and delayed saves across tabs.
+Run the database browser test separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts floors.spec.ts geometry.spec.ts portable.spec.ts template.spec.ts encounter.spec.ts`. It creates and deletes test maps and checks stale edits, independent imports, delayed saves across tabs and encounter isolation. The [tavern test](apps/web/tests/encounter.spec.ts) writes `tavern-comparison.png` under Playwright’s test results. A later run replaces that directory.
 
 See the [M1 acceptance record](docs/CURSOR_HANDOFF.md) for coverage and [project status](docs/PROJECT_STATUS.md) for results.
 
@@ -178,11 +186,11 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 | scripts/blender/generate_starter_kit.py | Example generator for modular GLB assets |
 | scripts/blender/validate_kit.py | GLB container and manifest checks |
 
-The initial application is a development scaffold, not a usable combat system. It contains no production user authentication, copyrighted rulebook text, or third-party game assets. The demo is intended for local use only.
+This local prototype supports map authoring and a separate movement demo. Combat turns and player permissions are planned. It contains no production user authentication, copyrighted rulebook text, or third-party game assets. The demo is intended for local use only.
 
 ## Start a Cursor session
 
-> Read AGENTS.md, docs/PROJECT_STATUS.md and docs/DEVELOPMENT_PLAN.md. Check the current branch and implement the next unfinished milestone. Preserve the local battlefield preview and the live room. Report which checks ran and what still blocks the active gate.
+> Read AGENTS.md, docs/PROJECT_STATUS.md, docs/CURSOR_HANDOFF.md and docs/DEVELOPMENT_PLAN.md. Check main and open PRs, then work on the next unclaimed web task. Coordinate generated types with Codex. Preserve the local battlefield preview and the live room. Report which checks ran and what still blocks the active gate.
 
 ## First asset-agent prompt
 

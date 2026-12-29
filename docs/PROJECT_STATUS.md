@@ -1,5 +1,9 @@
 # Project status
 
+**Current checkpoint** · [M2 map editor verification](#m26--isolated-test-encounters) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+
+Maps supports layered editing, recovery, portable files and a read-only test encounter. Live movement still uses the separate demo room. The next milestone introduces reusable player and enemy profiles.
+
 ## M0 foundation
 
 The Rust workspace, Axum health and version handshake, PostgreSQL migration, React/Three.js workshop, camera controls and CI are in place. The migration creates the `map_templates` table. Migration 0002 adds revision checks for the M2.2 library.
@@ -66,11 +70,21 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M2.5 — portable maps and recovery under concurrent edits
 
-Implemented on `feature/m2-5-map-import` from `b2bb0bc`. [Import JSON](../README.md#exchange-a-map) validates a bounded local file, previews counts and opens a new unsaved copy. Download validates and sorts a copy of the current map. Saved server documents go through the same runtime checks. No dependency, schema or migration changes.
+**Merged on main at `40bd5c3` via [PR #11](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/11).** [Import JSON](../README.md#exchange-a-map) validates a bounded local file, previews counts and opens a new unsaved copy. Download validates and sorts a copy of the current map. Saved server documents go through the same runtime checks. No dependency, schema or migration changes.
 
 - Web lint, type checking, 63 unit tests and production build passed. The battlefield chunk still exceeds Vite’s warning threshold.
 - All 16 local library, geometry, floor, file exchange and tavern browser checks passed with PostgreSQL 16. The imported copy received a different template ID on explicit save. A delayed update left a newer restored draft available in a second tab.
 
+## M2.6 — isolated test encounters
+
+The [M2 acceptance scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) now has automated coverage. The [comparison walkthrough](../README.md#compare-a-test-encounter) uses a single local DM session. Capturing a saved revision creates a server-owned copy independent of later changes or deletion. A stale request preserves the existing copy. Restarting the server or creating another test clears the previous one. No migration, demo socket change or new dependency is required.
+
+- Rebuilt the 12×10 tavern from a plain stone rectangle in the editor. The reloaded layout matched all 132 surfaces, 48 edges, 2 stair flights, 3 props and 2 starts in the reference.
+- Recovered a moved crate after closing the editing tab and verified the server still had revision 1. Explicit Save created revision 2. A stale capture from another tab failed. Revision 3 moved a wall from (0,0,0) to (1,1,0) and opened the south door. The encounter still showed revision 2 and the original closed door. Verified it remained readable after source deletion.
+- Rust formatting, Clippy, 24 workspace tests and 3 opt-in PostgreSQL integration tests passed. Regenerated the shared contract and ran its drift checks.
+- Web lint, type checking, 65 unit tests and the production build passed. Vite still reports the large battlefield chunk.
+- The fresh API run passed 16 browser tests, including two-client movement, rejection and rejoin. It skipped 7 PostgreSQL cases. The disposable library run passed all 18 Maps tests, including those 7. The [Playwright scenario](../apps/web/tests/encounter.spec.ts) attaches the comparison screenshot to its results.
+
 ## Next task
 
-M2.6 adds a read-only, in-memory test encounter from a specific saved revision. Prove the source and encounter remain independent, exercise the [Lantern Tavern acceptance scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) and rerun the shared movement tests on a fresh API.
+Start [M3.1 — reusable profiles](DEVELOPMENT_PLAN.md#m3--character-templates-week-6). Codex owns the Rust profile contract, validation and generated examples. Cursor owns the [profile viewer and editing flow](CURSOR_HANDOFF.md#next-web-work--m3-profiles). Keep mutable combatant state separate and use original example data.

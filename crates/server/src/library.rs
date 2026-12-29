@@ -10,16 +10,19 @@ use axum::{
 };
 use persistence::templates::{self, StoreError};
 use protocol::template::{
-    parse_template, LibraryCode as Code, LibraryError, Problem, SavedTemplate, TemplateId,
-    ValidatedTemplate, MAX_BYTES,
+    parse_template, CreateTestEncounter, LibraryCode as Code, LibraryError, Problem, SavedTemplate,
+    TemplateId, TestEncounter, TestEncounterId, ValidatedTemplate, MAX_BYTES,
 };
 use sqlx::PgPool;
+use std::sync::Arc;
+use tokio::sync::Mutex;
 use uuid::Uuid;
 
 #[derive(Clone)]
 pub struct Editor {
     port: u16,
     key: Uuid,
+    encounter: Arc<Mutex<Option<Arc<TestEncounter>>>>,
 }
 
 impl Editor {
@@ -27,6 +30,7 @@ impl Editor {
         (port != 0).then(|| Self {
             port,
             key: Uuid::new_v4(),
+            encounter: Arc::default(),
         })
     }
 
@@ -153,8 +157,21 @@ pub fn routes(db: Option<PgPool>, editor: Editor) -> Router {
     Router::new()
         .route("/api/v1/map-templates", any(collection))
         .route("/api/v1/map-templates/{id}", any(item))
+        .with_state(db.clone())
+        .merge(
+            Router::new()
+                .route(
+                    "/api/v1/map-templates/{id}/test-encounters",
+                    any(create_encounter),
+                )
+                .with_state((db, editor.clone())),
+        )
+        .merge(
+            Router::new()
+                .route("/api/v1/test-encounters/{id}", any(read_encounter))
+                .with_state(editor.clone()),
+        )
         .route_layer(middleware::from_fn_with_state(editor.clone(), guard))
-        .with_state(db)
         .merge(
             Router::new()
                 .route("/api/v1/editor-session", any(session))
@@ -184,7 +201,7 @@ fn revision(headers: &HeaderMap) -> Result<i32, Error> {
     Ok(n)
 }
 
-async fn document(req: Request) -> Result<ValidatedTemplate, Error> {
+async fn json_body(req: Request) -> Result<axum::body::Bytes, Error> {
     let mut types = req.headers().get_all(header::CONTENT_TYPE).iter();
     let mime = types
         .next()
@@ -199,9 +216,13 @@ async fn document(req: Request) -> Result<ValidatedTemplate, Error> {
             "Expected application/json.",
         ));
     }
-    let bytes = to_bytes(req.into_body(), MAX_BYTES)
+    to_bytes(req.into_body(), MAX_BYTES)
         .await
-        .map_err(|_| Error::size())?;
+        .map_err(|_| Error::size())
+}
+
+async fn document(req: Request) -> Result<ValidatedTemplate, Error> {
+    let bytes = json_body(req).await?;
     parse_template(&bytes).map_err(|issue| {
         if issue.problem == Problem::InvalidDocument
             && serde_json::from_slice::<serde_json::Value>(&bytes).is_err()
@@ -275,4 +296,54 @@ async fn item(
         }
         _ => Err(Error::method()),
     }
+}
+
+async fn create_encounter(
+    State((db, editor)): State<(Option<PgPool>, Editor)>,
+    Path(raw): Path<String>,
+    req: Request,
+) -> Result<Response, Error> {
+    if req.method() != Method::POST {
+        return Err(Error::method());
+    }
+    let id = TemplateId(Uuid::parse_str(&raw).map_err(|_| Error::bad())?);
+    let input: CreateTestEncounter =
+        serde_json::from_slice(&json_body(req).await?).map_err(|_| Error::bad())?;
+    if input.expected_revision < 1 {
+        return Err(Error::bad());
+    }
+    // get validates one complete row. Never combine a separate revision lookup
+    // with a later document read or accept a caller-supplied snapshot.
+    let saved = templates::get(db.as_ref().ok_or(StoreError::Unavailable)?, id).await?;
+    if saved.revision != input.expected_revision {
+        return Err(Error::new(
+            Status::CONFLICT,
+            Code::Conflict,
+            "This map changed. Reload it before creating a test encounter.",
+        ));
+    }
+    let snapshot = TestEncounter::capture(TestEncounterId(Uuid::new_v4()), &saved);
+    let source = snapshot.source;
+    *editor.encounter.lock().await = Some(Arc::new(snapshot));
+    Ok((Status::CREATED, Json(source)).into_response())
+}
+
+async fn read_encounter(
+    State(editor): State<Editor>,
+    Path(raw): Path<String>,
+    req: Request,
+) -> Result<Response, Error> {
+    if req.method() != Method::GET {
+        return Err(Error::method());
+    }
+    let id = TestEncounterId(Uuid::parse_str(&raw).map_err(|_| Error::bad())?);
+    let current = editor.encounter.lock().await.clone();
+    let snapshot = current.filter(|e| e.source.id == id).ok_or_else(|| {
+        Error::new(
+            Status::NOT_FOUND,
+            Code::NotFound,
+            "This test encounter expired or was replaced.",
+        )
+    })?;
+    Ok(Json(snapshot.as_ref()).into_response())
 }

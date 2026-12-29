@@ -1,12 +1,20 @@
 # Cursor handoff
 
-Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as the end-to-end target.
+Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as a regression test.
 
-## Maps
+## Next web work — M3 profiles
+
+Follow [the M3 sequence](DEVELOPMENT_PLAN.md#m3--character-templates-week-6). The goal is one reusable player or enemy definition that can be used more than once without sharing mutable HP.
+
+1. Check for an active Rust profile contract or PR. Coordinate the editor field list, accessible labels and validation messages with Codex before binding inputs. If the contract is pending, document missing decisions in the handoff. Avoid a parallel wire format.
+2. After the generated fixture lands, show player and enemy profiles in a read-only preview. Cover empty, invalid, keyboard and phone layouts. Keep Aurora and Obsidian references inert.
+3. Implement editing, import/export and server saves against the agreed contract. Keep per-encounter HP and conditions out of the profile. Verify two instances can diverge without mutating the saved source.
+
+## Maps regression checks
 
 - Work in [features/maps](../apps/web/src/features/maps). Keep drafts independent of saved maps and retain offline editing when the local library is disabled.
 - Use the existing geometry checks for placement feedback. Keep the active level in logical coordinates and test a rotated board and a narrow screen.
-- Reuse the checked portable document and read-only map preview. Next, compare a saved revision with an independent test encounter after a door change and a wall move. Never send unsaved edits to the encounter endpoint.
+- Reuse the checked portable document and read-only map preview. Compare a saved revision with an independent test encounter after a door change and a wall move. Never send unsaved edits to the encounter endpoint.
 - Run the [browser checks](../README.md#live-browser-checks), including the two opt-in modes separately. Update the status and handoff with actual coverage.
 
 ## M1 shared movement acceptance record

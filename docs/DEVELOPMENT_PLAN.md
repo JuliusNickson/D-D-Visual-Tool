@@ -50,18 +50,25 @@ The M1 gate covers two independent clients rendering the same server-provided 20
 
 ## M2 — map editor (weeks 4–5)
 
-**In progress.** M2.1 shipped the Rust template contract, placement checks and read-only Lantern Tavern view. M2.2 shipped the opt-in PostgreSQL library and revision checks. M2.3 shipped ground-floor editing, history and IndexedDB recovery. M2.4 shipped layered geometry, a palette and an inspector. M2.5 adds validated file exchange and verifies recovery under concurrent edits. M2.6 proves encounter isolation. Preserve the existing preview and live room.
+**Implemented through M2.6.** The [verification record](PROJECT_STATUS.md#m26--isolated-test-encounters) covers the release checks. M2.1–M2.3 established the template contract, library, floor editor and recovery. M2.4–M2.6 added multi-level objects, portable files and a read-only comparison against an independent encounter. Preserve all three routes for offline preview, live movement and Maps.
 
 Follow the [M2 map editor specification](M2_MAP_EDITOR.md) and [adopted decisions](DECISIONS.md) for implementation phases and the Lantern Tavern acceptance scenario.
 
-A: versioned map schema, validation limits, surface/edge objects, template CRUD and snapshot copying; tests for invalid ramps and overlapping levels.
-B: terrain palette, brush/fill/erase, layer/elevation controls, prop ghost preview, snap/rotate/delete, spawn points, undo/redo for editing, automatic local draft recovery, explicit save/load, import/export JSON. Reuse the existing starter kit and add an asset gallery.
-Gate: recreate a small tavern with stairs to balcony, walls/door, multiple surfaces; reload without data loss. Recover interrupted edits without changing the saved template until explicit save. Edit template while an encounter exists; existing encounter remains unchanged.
+The exit check rebuilds a tavern with stairs, a balcony, walls, a door, furniture and two starts. Reopen the saved layout, restore an interrupted edit and verify that only an explicit save changes the server copy. A captured encounter must retain its original terrain after source changes and deletion.
 
 ## M3 — character templates (week 6)
-A: profile schema/ownership, CRUD, uniqueness, typed abilities, resistances, speeds, external reference fields, spawn instances.
-B: character library/editor, portrait/model selection, import/export validated JSON, token size and character ownership settings.
-Gate: clone two enemy instances from same template; damage one without altering the other or the source template. Handle malformed import with useful error; no arbitrary file reads from external links.
+
+**Next milestone.** Start with a reusable profile and prove that two spawned instances have independent mutable HP. Keep the M2 test viewer read-only.
+
+| Step | Codex | Cursor | Evidence |
+| --- | --- | --- | --- |
+| M3.1 | Define typed Rust profile fields, bounds, ownership and sample data. Generate TypeScript. | Review the editor fields and empty, invalid and read-only states. Bind to the generated fixture once available. | Round trip one player and one enemy. Reject malformed fields and unsafe external references. |
+| M3.2 | Add revision-checked storage and authorized create, read, update and delete. | Add the profile library, editor, validated import/export and conflict recovery. | Independent saved copies, stale save rejection and recovery after a failed import. |
+| M3.3 | Instantiate two combatants from one immutable profile and test HP isolation. | Display both instances, their current HP and their profile of origin. | Damage one instance. Verify the other and the saved profile remain unchanged. |
+
+Treat Aurora and Obsidian references as inert text. Keep credentials, current HP and encounter conditions out of portable profiles. Coordinate the schema and permission choices before implementing persistence.
+
+Profiles need stable identity, ownership, typed abilities, resistances, speeds, token size and external reference fields. The web editor should include portrait or model selection and clear errors for malformed files. Verify that two enemies created from the same profile can take damage independently without changing the source.
 
 ## M4 — movement & elevation (weeks 7–8)
 A: weighted graph/Dijkstra reachable area, A* or Dijkstra destination routing with admissible heuristic if used; edge blockers, difficult terrain, occupied footprints, stairs, configurable diagonal rules; validated action budget, teleport, forced movement, flight layer model.

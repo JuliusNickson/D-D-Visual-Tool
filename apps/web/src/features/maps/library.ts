@@ -1,9 +1,11 @@
 import { checkedDocument } from './portable'
-import { MAP_SCHEMA_VERSION, type MapTemplate, type SavedTemplate, type TemplatePage } from '../../../../../shared/protocol'
+import { MAP_SCHEMA_VERSION, type MapTemplate, type SavedTemplate, type TemplatePage,
+  type CreateTestEncounter, type EncounterSource, type TestEncounter } from '../../../../../shared/protocol'
 
 export type Api = NonNullable<Awaited<ReturnType<typeof localLibrary>>>
 
 const root = '/api/v1/map-templates'
+const tests = '/api/v1/test-encounters/'
 const templateId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export async function localLibrary() {
@@ -55,14 +57,20 @@ function saved(v: unknown): v is SavedTemplate {
   try { checkedDocument(v.document); return true } catch { return false }
 }
 
+function source(v: unknown): v is EncounterSource {
+  return record(v) && typeof v.id === 'string' && templateId.test(v.id)
+    && typeof v.templateId === 'string' && templateId.test(v.templateId)
+    && typeof v.sourceRevision === 'number' && Number.isSafeInteger(v.sourceRevision) && v.sourceRevision > 0
+}
+
 function library(key: string) {
-  async function send(path: string, method = 'GET', document?: MapTemplate, revision?: number) {
+  async function send(url: string, method = 'GET', document?: MapTemplate | CreateTestEncounter, revision?: number) {
     const headers = new Headers({ Authorization: 'Bearer ' + key })
     if (document) headers.set('Content-Type', 'application/json')
     if (revision) headers.set('If-Match', '"' + revision + '"')
     let response: Response
     try {
-      response = await fetch(root + path, { method, headers, cache: 'no-store', redirect: 'error', mode: 'same-origin', credentials: 'omit',
+      response = await fetch(url, { method, headers, cache: 'no-store', redirect: 'error', mode: 'same-origin', credentials: 'omit',
         body: document && JSON.stringify(document) })
     } catch { throw new LibraryFailure(0, 'Cannot reach the local map service. Check the API and try again.') }
     if (method === 'DELETE' && response.status === 204) return null
@@ -81,13 +89,13 @@ function library(key: string) {
     return data
   }
   async function read(path: string, method?: string, document?: MapTemplate, revision?: number) {
-    const data = await send(path, method, document, revision)
+    const data = await send(root + path, method, document, revision)
     if (!saved(data)) throw new Error('Unexpected saved map format.')
     return data
   }
   return {
     async list(cursor: string | null) {
-      const data = await send(cursor ? '?cursor=' + encodeURIComponent(cursor) : '')
+      const data = await send(root + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''))
       if (!page(data)) throw new Error('Unexpected library format.')
       return data
     },
@@ -97,8 +105,22 @@ function library(key: string) {
     },
     create: (doc: MapTemplate) => read('', 'POST', doc),
     update: (map: Pick<SavedTemplate, 'id' | 'revision'>, doc: MapTemplate) => read('/' + map.id, 'PUT', doc, map.revision),
+    async capture(map: SavedTemplate) {
+      if (!templateId.test(map.id)) throw new Error('Invalid map address.')
+      const data = await send(root + '/' + map.id + '/test-encounters', 'POST', { expectedRevision: map.revision })
+      if (!source(data) || data.templateId !== map.id || data.sourceRevision !== map.revision)
+        throw new Error('Unexpected encounter source. Reload the map.')
+      return data
+    },
+    async encounter(id: string): Promise<TestEncounter> {
+      if (!templateId.test(id)) throw new Error('Invalid test encounter address.')
+      const data = await send(tests + id)
+      if (!record(data) || !source(data.source) || data.source.id !== id)
+        throw new Error('Unexpected test encounter. Check the address.')
+      return { source: data.source, document: checkedDocument(data.document) }
+    },
     async remove(map: SavedTemplate) {
-      if (await send('/' + map.id, 'DELETE', undefined, map.revision) !== null) throw new Error('Delete was not confirmed.')
+      if (await send(root + '/' + map.id, 'DELETE', undefined, map.revision) !== null) throw new Error('Delete was not confirmed.')
     },
   }
 }
