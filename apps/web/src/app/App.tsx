@@ -14,9 +14,9 @@ function Dashboard() {
     <p className="intro">A combat-focused virtual tabletop. Explore the first grid prototype and verify the connection to the Rust server.</p>
     <Link className="primary-button" to="/battlefield">Open battlefield <span aria-hidden>↗</span></Link>
     <div className="milestone-panel">
-      <span className="eyebrow">MAP EDITOR · M2.3</span>
+      <span className="eyebrow">MAP EDITOR</span>
       <h2>Map library</h2>
-      <p>Paint a floor, recover a draft or explore Lantern Tavern.</p>
+      <p>Build a layered battlefield, recover a draft or explore Lantern Tavern.</p>
       <Link className="primary-button" to="/maps">Explore maps <span aria-hidden>↗</span></Link>
     </div>
   </div>

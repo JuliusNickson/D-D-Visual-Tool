@@ -3,7 +3,9 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { InstancedMesh, Matrix4, Plane, Raycaster, Vector2, Vector3 } from 'three'
 import type { MapData } from '../../../../../shared/protocol'
 import { TileHighlight } from '../../engine/TileHighlight'
-import { inside, line, type Change, type Point, type Tool } from './floors'
+import { inside, line, type Change, type Point } from './floors'
+import { nearestEdge, type Brush, type Facing, type Item } from './geometry'
+import { Ghost, LowerFloors } from './PlacementView'
 
 function Overlay({ points, erase }: { points: Point[]; erase: boolean }) {
   const ref = useRef<InstancedMesh>(null)
@@ -24,15 +26,19 @@ function Overlay({ points, erase }: { points: Point[]; erase: boolean }) {
 
 type Props = {
   map: MapData
-  tool: Tool
+  tool: Brush
+  level: number
+  showLower: boolean
+  ghost?: Item
+  invalid: boolean
   cursor: Point
-  move: (p: Point) => void
-  apply: (points: Point[]) => void
+  move: (p: Point, edge: Facing, hover: boolean) => void
+  apply: (points: Point[], edge?: Facing) => void
   preview: Change | null
   disabled: boolean
 }
 
-export function FloorGrid({ map, tool, cursor, move, apply, preview, disabled }: Props) {
+export function FloorGrid({ map, tool, level, showLower, ghost, invalid, cursor, move, apply, preview, disabled }: Props) {
   const { gl, camera } = useThree()
   const [stroke, setStroke] = useState<Point[]>([])
   const actions = useRef({ move, apply })
@@ -46,12 +52,14 @@ export function FloorGrid({ map, tool, cursor, move, apply, preview, disabled }:
 
   useLayoutEffect(() => {
     const canvas = gl.domElement
-    const plane = new Plane(new Vector3(0, 1, 0), 0)
+    const plane = new Plane(new Vector3(0, 1, 0), -level)
     const ray = new Raycaster()
     const pos = new Vector3()
     let space = false
     let pointer: number | null = null
     let last: Point | null = null
+    let edge: Facing | undefined
+    const single = tool !== 'Paint' && tool !== 'Erase'
     const cells = new Map<string, Point>()
     function pick(e: PointerEvent) {
       const rect = canvas.getBoundingClientRect()
@@ -74,12 +82,15 @@ export function FloorGrid({ map, tool, cursor, move, apply, preview, disabled }:
     function track(e: PointerEvent) {
       if (!e.isPrimary || disabled || (pointer !== null && pointer !== e.pointerId)) return
       const p = pick(e)
-      if (p) actions.current.move(p)
+      if (p) {
+        edge = nearestEdge(pos.x - p.x, pos.z - p.y)
+        actions.current.move(p, edge, pointer === null)
+      }
       if (pointer === null) return
       if (p) {
         if (p.x === last?.x && p.y === last.y) return
-        if (tool === 'Fill') cells.clear()
-        for (const cell of line(tool === 'Fill' ? p : last ?? p, p)) cells.set(cell.x + ',' + cell.y, cell)
+        if (single) cells.clear()
+        for (const cell of line(single ? p : last ?? p, p)) cells.set(cell.x + ',' + cell.y, cell)
         setStroke([...cells.values()])
       }
       last = p
@@ -101,7 +112,7 @@ export function FloorGrid({ map, tool, cursor, move, apply, preview, disabled }:
       const points = [...cells.values()]
       const commit = last !== null
       cancel()
-      if (commit && points.length) actions.current.apply(points)
+      if (commit && points.length) actions.current.apply(points, edge)
     }
     function key(e: KeyboardEvent) {
       if (e.code === 'Space' && document.activeElement?.contains(canvas)) {
@@ -129,14 +140,18 @@ export function FloorGrid({ map, tool, cursor, move, apply, preview, disabled }:
       window.removeEventListener('keydown', key, true)
       window.removeEventListener('keyup', key, true)
     }
-  }, [camera, gl, map, tool, disabled])
+  }, [camera, gl, map, tool, level, disabled])
 
   return <>
-    <lineSegments position-y={0.001}>
-      <bufferGeometry><bufferAttribute attach="attributes-position" args={[grid, 3]} /></bufferGeometry>
-      <lineBasicMaterial color="#899b92" transparent opacity={0.42} />
-    </lineSegments>
-    <Overlay points={preview?.cells ?? stroke} erase={preview?.erase ?? tool === 'Erase'} />
-    <TileHighlight cell={{ ...cursor, z: 0 }} tone="selected" />
+    {showLower && <LowerFloors map={map} level={level} />}
+    {ghost && <Ghost item={ghost} invalid={invalid} />}
+    <group position-y={level}>
+      <lineSegments position-y={0.001}>
+        <bufferGeometry><bufferAttribute attach="attributes-position" args={[grid, 3]} /></bufferGeometry>
+        <lineBasicMaterial color="#899b92" transparent opacity={0.42} />
+      </lineSegments>
+      <Overlay points={preview?.cells ?? stroke} erase={preview?.erase ?? tool === 'Erase'} />
+    </group>
+    <TileHighlight cell={{ ...cursor, z: level }} tone="selected" />
   </>
 }
