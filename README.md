@@ -47,6 +47,14 @@ In **[Maps](http://127.0.0.1:5173/maps)**, inspect the 12×10 Lantern Tavern tem
 6. Use **Select** and the inspector to move, rotate, rename a start, change an initial state or delete a piece. Placement errors keep the original object. Click again, use the arrows or press Escape to release a rejected target.
 7. Use Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z to redo, and Ctrl/Cmd+S to save. The last 100 edits are available during the session. **Export JSON** downloads the portable document.
 
+### Exchange a map
+
+Choose **Export JSON** in the editor to download a valid map. From **Maps → Import JSON**, choose the file and check its name, dimensions and object counts. **Open unsaved copy** starts a separate draft with an empty undo history. The original stays in place. Save explicitly to create a new library ID at revision 1. The copy keeps its internal piece IDs so the contents can be compared.
+
+Files must be UTF-8 JSON, version 1, at most 2 MiB, with at least one surface. Unknown fields, duplicate IDs, unsupported assets and invalid placements are rejected before opening. The file excludes library credentials, metadata, drafts and camera state. An invalid file leaves existing drafts intact.
+
+### Recover a draft
+
 **Draft saved locally** means the latest edit reached IndexedDB. **Unsaved changes** means the PostgreSQL copy has not been updated. Return to Maps in the same profile and origin to restore a draft, keep it for later or discard it. Restoration never saves to the server. Use **Save As** if the original changed or was deleted. Closing before a local write completes can lose recent work. Clearing browser data removes local drafts.
 
 In **Live room**, select the Scout on the map or in the roster. Click an adjacent empty square or focus the map and press **Shift + an arrow key**. Each move is one cardinal step. From spawn, try east to `(10, 9, 0)` and watch both tabs update. Restart the Rust API to reset the room. Reloading a tab keeps the current room positions.
@@ -134,7 +142,7 @@ $env:VTT_EXPECT_API = '1'
 try { npm --prefix apps/web run test:e2e } finally { $env:VTT_EXPECT_API = $previous }
 ```
 
-Run the database browser test separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts floors.spec.ts geometry.spec.ts template.spec.ts`. It creates and deletes test maps and checks stale edits across two tabs.
+Run the database browser test separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts floors.spec.ts geometry.spec.ts portable.spec.ts template.spec.ts`. It creates and deletes test maps and checks stale edits, independent imports and delayed saves across tabs.
 
 See the [M1 acceptance record](docs/CURSOR_HANDOFF.md) for coverage and [project status](docs/PROJECT_STATUS.md) for results.
 

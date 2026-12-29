@@ -6,7 +6,7 @@ Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs bef
 
 - Work in [features/maps](../apps/web/src/features/maps). Keep drafts independent of saved maps and retain offline editing when the local library is disabled.
 - Use the existing geometry checks for placement feedback. Keep the active level in logical coordinates and test a rotated board and a narrow screen.
-- Next, validate portable JSON before opening an independent draft. Round-trip a tavern copy and verify that a rejected file or delayed save never destroys work.
+- Reuse the checked portable document and read-only map preview. Next, compare a saved revision with an independent test encounter after a door change and a wall move. Never send unsaved edits to the encounter endpoint.
 - Run the [browser checks](../README.md#live-browser-checks), including the two opt-in modes separately. Update the status and handoff with actual coverage.
 
 ## M1 shared movement acceptance record

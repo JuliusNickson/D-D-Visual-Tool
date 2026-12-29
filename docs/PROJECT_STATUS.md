@@ -58,12 +58,19 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M2.4 — layered floors and pieces
 
-Implemented on `feature/m2-4-map-geometry` from `bd5be2e`. The [editor](../README.md#edit-a-floor) picks on the active plane from −4 to 8. Wall and door slots, two-level runs, table footprints and starts get placement feedback before Rust revalidates the document. Undo covers replacement, rotation, movement and confirmed support removal. No changes to storage or the wire format.
+**Merged on main at `b2bb0bc` via [PR #10](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/10).** The [editor](../README.md#edit-a-floor) picks on the active plane from −4 to 8. Wall and door slots, two-level runs, table footprints and starts get placement feedback before Rust revalidates the document. Undo covers replacement, rotation, movement and confirmed support removal. No changes to storage or the wire format.
 
 - Web lint, type checking, 58 unit tests and production build passed with the existing bundle-size warning. Inspected the desktop and 375-pixel layouts.
-- All 14 browser checks for the local library, floors, geometry and tavern passed against PostgreSQL 16. The first live run passed 14 tests and timed out rejoining the demo. The two-browser movement and rejoin test passed on a fresh API.
+- All 14 browser checks for the local library, floors, geometry and tavern passed against PostgreSQL 16. The first live run passed 14 tests and timed out rejoining the demo. All five workshop and live tests passed twice on fresh APIs.
 - Rust formatting, Clippy and 22 workspace tests passed. Ran both opt-in PostgreSQL integration tests separately.
+
+## M2.5 — portable maps and recovery under concurrent edits
+
+Implemented on `feature/m2-5-map-import` from `b2bb0bc`. [Import JSON](../README.md#exchange-a-map) validates a bounded local file, previews counts and opens a new unsaved copy. Download validates and sorts a copy of the current map. Saved server documents go through the same runtime checks. No dependency, schema or migration changes.
+
+- Web lint, type checking, 63 unit tests and production build passed. The battlefield chunk still exceeds Vite’s warning threshold.
+- All 16 local library, geometry, floor, file exchange and tavern browser checks passed with PostgreSQL 16. The imported copy received a different template ID on explicit save. A delayed update left a newer restored draft available in a second tab.
 
 ## Next task
 
-M2.5 validates portable files before opening a separate unsaved map. Test a tavern round trip, rejected imports and recovery during a delayed server save. Preserve the original draft and existing server revision.
+M2.6 adds a read-only, in-memory test encounter from a specific saved revision. Prove the source and encounter remain independent, exercise the [Lantern Tavern acceptance scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) and rerun the shared movement tests on a fresh API.

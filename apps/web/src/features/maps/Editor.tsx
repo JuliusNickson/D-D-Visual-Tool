@@ -13,6 +13,7 @@ import {
 import { history, edit, undo, redo, plan, inside, type Change, type Point } from './floors'
 import { LibraryFailure, type Api } from './library'
 import type { Draft } from './drafts'
+import { download } from './portable'
 import { useRecovery } from './useRecovery'
 import MapPreview from './MapPreview'
 
@@ -22,19 +23,6 @@ type Props = {
   restored?: Draft
   api?: Api | null
   open: (map: SavedTemplate) => void
-}
-
-function download(doc: MapTemplate) {
-  const m = doc.mapData
-  const sorted = <T extends { id: string }>(items: T[]) => [...items].sort((a,b) => a.id.localeCompare(b.id))
-  const mapData = { ...m, surfaces: [...m.surfaces].sort((a,b) => a.z-b.z || a.y-b.y || a.x-b.x),
-    edges: sorted(m.edges), connections: sorted(m.connections), props: sorted(m.props), spawns: sorted(m.spawns) }
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ ...doc, mapData })], { type: 'application/json' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'map.json'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function cellCount(change: Change) {
@@ -66,6 +54,7 @@ export function Editor({ initial, saved, restored, api, open }: Props) {
     setCursor(current => current.x === p.x && current.y === p.y ? current : p)
   }
   const [preview, setPreview] = useState<Change | null>(null)
+  const [fileError, setFileError] = useState('')
   const [notice, setNotice] = useState('')
   const [review, setReview] = useState(false)
   const [mode, setMode] = useState<'edit' | 'copy' | 'delete'>('edit')
@@ -294,7 +283,12 @@ export function Editor({ initial, saved, restored, api, open }: Props) {
             <button className="gold" disabled={!canSave}>Save</button>
             {base && <button type="button" disabled={!api || !map.surfaces.length} onClick={() => change('copy')}>{dirty ? 'Save As' : 'Duplicate'}</button>}
             {base && <button type="button" disabled={!api} onClick={() => submit('reload')}>Reload</button>}
-            <button type="button" disabled={!!validation} onClick={() => download(doc)}>Export JSON</button>
+            <button type="button" disabled={!!validation} onClick={() => {
+              setFileError('')
+              try { download(doc) } catch (e) {
+                setFileError(e instanceof Error ? e.message : 'Cannot export the map.')
+              }
+            }}>Export JSON</button>
             {saved && <button className="danger" type="button" disabled={!api} onClick={() => change('delete')}>Delete</button>}
           </> : <>
             <label>{mode === 'delete' ? 'Type “' + saved?.document.name + '” to delete this map' : 'Copy name'}
@@ -308,6 +302,7 @@ export function Editor({ initial, saved, restored, api, open }: Props) {
       </form>
       {conflict && <p role="alert">The original changed or was deleted. Use Save As to keep this draft.</p>}
       {check.error && !conflict && <p role="alert">Could not check the original. The server will check the revision when you save.</p>}
+      {fileError && <p role="alert">{fileError}</p>}
       {write.error && <p role="alert">{write.error.message}</p>}
     </section>
     <section className="library editor-bar brush-bar" aria-label="Level and tools">

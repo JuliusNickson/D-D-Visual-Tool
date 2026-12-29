@@ -1,6 +1,6 @@
 # M2 map editor specification
 
-**M2.4 adds elevation and object editing.** In [Maps](http://127.0.0.1:5173/maps), create a local draft or copy Lantern Tavern. The [editing guide](../README.md#edit-a-floor) covers level selection, placement, recovery and export. [Enable the library](../README.md#local-dm-library) for PostgreSQL saves. File import and isolated test encounters follow in M2.5 and M2.6.
+**M2.5 adds portable file import.** In [Maps](http://127.0.0.1:5173/maps), create a local draft or copy Lantern Tavern. The [editing guide](../README.md#edit-a-floor) covers level selection, placement, recovery and export. [Enable the library](../README.md#local-dm-library) for PostgreSQL saves. Use [Import JSON](../README.md#exchange-a-map) to preview a file and start a separate draft. M2.6 adds isolated test encounters.
 
 ## The experience
 
