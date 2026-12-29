@@ -5,6 +5,7 @@ import type { MapTemplate, SavedTemplate } from '../../../../../shared/protocol'
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import { localLibrary, stoneBoard, type Api } from './library'
 import { listDrafts, clearDraft, type Draft } from './drafts'
+import { ImportMap } from './ImportMap'
 import { Editor } from './Editor'
 import MapPreview from './MapPreview'
 import './maps.css'
@@ -112,7 +113,8 @@ function Workspace({ api, id }: { api?: Api | null; id?: string }) {
     client.setQueryData(['library', 'map', map.id], map)
     if (map.id !== id) navigate('/maps/' + map.id + '/edit', { replace: true })
   }
-  if (!id && !restore && !created) return <NewMap start={setCreated} />
+  if (!id && !restore && !created) return new URLSearchParams(search).get('from') === 'file'
+    ? <ImportMap start={setCreated} /> : <NewMap start={setCreated} />
   if (saved.error || draft.error) return <p role="alert">{saved.error?.message ?? draft.error?.message}
     {saved.error && <button onClick={() => saved.refetch()}>Retry</button>}</p>
   const initial = id ? saved.data?.document : draft.data?.document ?? created
@@ -133,7 +135,8 @@ export default function Maps() {
       <div className="library-actions">
         {home ? <h2>Map library</h2> : <Link to="/maps">All maps</Link>}
         {home && <><Link className="gold" to="/maps/new">New map</Link>
-          <Link to="/maps/new?from=tavern">Copy Lantern Tavern</Link></>}
+          <Link to="/maps/new?from=tavern">Copy Lantern Tavern</Link>
+          <Link to="/maps/new?from=file">Import JSON</Link></>}
         {api && <span className="eyebrow">LOCAL DM</span>}
         {session.isPending && <span role="status">Connecting…</span>}
         {session.error && <span role="alert">{session.error.message}</span>}

@@ -10,13 +10,14 @@ export type Draft = {
   document: MapTemplate
 }
 
+export const MAX_BYTES = 2 * 1024 * 1024
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const integer = (v: unknown, min: number, max: number): v is number =>
   typeof v === 'number' && Number.isSafeInteger(v) && v >= min && v <= max
 
 function shape(v: unknown, keys: string): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)
-    && Object.keys(v).sort().join(' ') === keys
+    && Object.keys(v).length === keys.split(' ').length && keys.split(' ').every(k => Object.hasOwn(v, k))
 }
 
 // Recovery can hold empty maps and unnamed work. Check data before the renderer sees it.
@@ -57,7 +58,7 @@ export function portable(doc: unknown): doc is MapTemplate {
     && Array.isArray(spawns) && spawns.length <= 128 && spawns.every((s: unknown) =>
       shape(s, 'at facing id label') && item(s.id) && cell(s.at) && integer(s.facing, 0, 3) &&
       typeof s.label === 'string' && [...s.label].length <= 60)
-    && new TextEncoder().encode(JSON.stringify(doc)).length <= 2 * 1024 * 1024
+    && new TextEncoder().encode(JSON.stringify(doc)).length <= MAX_BYTES
 }
 
 export function validDraft(d: unknown): d is Draft {

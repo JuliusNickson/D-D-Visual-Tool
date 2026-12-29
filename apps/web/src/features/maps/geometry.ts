@@ -122,7 +122,7 @@ export function geometryIssue(m: MapData): Issue | null {
     if (cells[1] && edges.has(pair(cells[0], cells[1]))) return issue('A table cannot cross a wall or door.', p.at)
   }
   for (const s of m.spawns) {
-    if (!s.label.trim() || [...s.label.trim()].length > 60 || /\p{Cc}/u.test(s.label))
+    if (!s.label.trim() || [...s.label.trim()].length > 60 || /[\p{Cc}\p{Cs}]/u.test(s.label))
       return issue('Give the start a label of 1–60 printable characters.', s.at)
     if (!support(s.at)) return issue('Place a start on an existing floor.', s.at)
     if (occupied.has(coord(s.at))) return issue('A start needs a square clear of props and other starts.', s.at)

@@ -1,3 +1,4 @@
+import { checkedDocument } from './portable'
 import { MAP_SCHEMA_VERSION, type MapTemplate, type SavedTemplate, type TemplatePage } from '../../../../../shared/protocol'
 
 export type Api = NonNullable<Awaited<ReturnType<typeof localLibrary>>>
@@ -49,13 +50,9 @@ function page(v: unknown): v is TemplatePage {
       && (item.width === null || typeof item.width === 'number') && (item.height === null || typeof item.height === 'number'))
 }
 
-// Only consume the Rust-validated response from the local API, never an imported file.
 function saved(v: unknown): v is SavedTemplate {
-  if (!record(v) || !metadata(v) || typeof v.createdAt !== 'string' || !record(v.document)
-    || v.document.schemaVersion !== MAP_SCHEMA_VERSION || typeof v.document.name !== 'string') return false
-  const m = v.document.mapData
-  return record(m) && dimension(m.width) && dimension(m.height)
-    && [m.surfaces, m.edges, m.props, m.connections, m.spawns].every(items => Array.isArray(items) && items.every(record))
+  if (!record(v) || !metadata(v) || typeof v.createdAt !== 'string' || !Number.isFinite(Date.parse(v.createdAt))) return false
+  try { checkedDocument(v.document); return true } catch { return false }
 }
 
 function library(key: string) {
