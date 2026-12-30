@@ -95,3 +95,13 @@ export function downloadProfile(profile: CharacterProfile) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+export function blank(): CharacterProfile {
+  return {
+    schemaVersion: PROFILE_VERSION, name: '', kind: 'player', emblem: 'stag',
+    sizeCells: 1, armorClass: 10, maxHp: 10,
+    modifiers: { str:0, dex:0, con:0, int:0, wis:0, cha:0 },
+    speeds: { walk:30, climb:0, swim:0, fly:0, burrow:0 },
+    abilities: [], resistances: [], notes: '', aurora: '', obsidian: '',
+  }
+}

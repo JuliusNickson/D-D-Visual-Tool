@@ -87,11 +87,18 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M3.1 — profiles and portable files
 
-The [profile guide](M3_PROFILES.md) covers the Rust contract, generated examples and offline viewer at `/profiles`. The original scout and hound use local emblems. Files exclude mutable HP, credentials and ownership. Rust and TypeScript reject unknown fields and unsafe references.
+**Merged at `f404bee` via [PR #13](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/13).** The [profile guide](M3_PROFILES.md) covers the Rust contract, generated examples and offline viewer at `/profiles`. The original scout and hound use local emblems. Files exclude mutable HP, credentials and ownership. Rust and TypeScript reject unknown fields and unsafe references.
 
 - Formatting, Clippy, 26 Rust tests and three opt-in PostgreSQL tests passed.
 - Web lint, type checking, 68 unit tests and the production build passed. The battlefield chunk warning remains. The browser test covers keyboard selection, failed imports, a round trip and 375-pixel width.
 
+## M3.2 — local profile library
+
+The [editor and library](M3_PROFILES.md#edit-and-save) support new profiles, editable copies, saves, reloads, duplication and confirmed deletion. Apply migration 0003 by starting the API with the [local database](../README.md#local-dm-library). Local edits remain in memory. Export a file before leaving if the API is unavailable.
+
+- Rust formatting, Clippy, 27 workspace tests and four opt-in PostgreSQL tests passed. Coverage includes unauthorized requests, malformed data, two concurrent updates, stale deletion and independent copies.
+- Web lint, type checking, 68 unit tests and production build passed with the existing battlefield size warning. Browser checks covered the three existing Maps library flows and two profile flows. A stale edit with 47 HP remained available for Save as copy after a competing save set the original to 50 HP.
+
 ## Next task
 
-M3.2 adds an editable profile library with revision checks through the existing local DM session. Keep the generated profile contract and independent offline viewer.
+M3.3 creates two Rust-owned combatant instances from one saved profile revision. Apply manual damage to just one and verify the other instance and source remain unchanged. Preserve the read-only terrain viewer.

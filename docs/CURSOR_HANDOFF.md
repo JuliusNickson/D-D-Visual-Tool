@@ -6,7 +6,7 @@ Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs bef
 
 Follow [the M3 sequence](DEVELOPMENT_PLAN.md#m3--character-templates-week-6). The goal is one reusable player or enemy definition that can be used more than once without sharing mutable HP.
 
-The [profile contract and viewer](M3_PROFILES.md) now support both example types and portable JSON. Use the checked parser, sheet and emblem components in `features/profiles`. Next add editing, explicit saves and conflict recovery against the local library. Keep per-encounter HP and conditions out of the profile. Verify two instances can diverge without mutating the saved source.
+The [profile contract and viewer](M3_PROFILES.md) now support both example types and portable JSON. Use the checked parser, sheet and emblem components in `features/profiles`. The editor now supports explicit saves and conflict recovery. Next display two server-created instances from the same saved revision. Check distinct instance IDs and refresh HP from server confirmations. Keep per-encounter HP and conditions out of the profile. Verify two instances can diverge without mutating the saved source.
 
 ## Maps regression checks
 

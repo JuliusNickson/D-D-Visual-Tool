@@ -1,0 +1,46 @@
+import { localEditor, record, uuid } from '../../services/localEditor'
+import type { CharacterProfile, ProfilePage, ProfileSummary, SavedProfile } from '../../../../../shared/protocol'
+import { checkedProfile, emblems, kinds } from './profile'
+
+const root = '/api/v1/profiles'
+const id = (v: unknown): v is string => typeof v === 'string' && uuid.test(v)
+const revision = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 1
+
+function summary(v: unknown): v is ProfileSummary {
+  return record(v) && id(v.id) && revision(v.revision) && typeof v.name === 'string'
+    && kinds.some(k => k === v.kind) && emblems.some(e => e === v.emblem)
+}
+
+function saved(v: unknown, expected?: string): SavedProfile {
+  if (!record(v) || !id(v.id) || (expected && v.id !== expected) || v.owner !== 'localDm' || !revision(v.revision))
+    throw new Error('Unexpected profile response. Refresh the library.')
+  return { id: v.id, owner: v.owner, revision: v.revision, document: checkedProfile(v.document) }
+}
+
+export async function profileLibrary() {
+  const send = await localEditor()
+  if (!send) return null
+  return {
+    async list(cursor: string | null): Promise<ProfilePage> {
+      const v = await send(root + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''))
+      if (!record(v) || !Array.isArray(v.items) || v.items.length > 50 || !v.items.every(summary)
+        || !(v.nextCursor === null || id(v.nextCursor))) throw new Error('Unexpected profile list.')
+      return { items: v.items, nextCursor: v.nextCursor }
+    },
+    async open(key: string) {
+      if (!id(key)) throw new Error('Invalid profile address.')
+      return saved(await send(root + '/' + key), key)
+    },
+    async save(doc: CharacterProfile, original?: SavedProfile) {
+      const body = checkedProfile(doc)
+      if (!original) return saved(await send(root, 'POST', body))
+      return saved(await send(root + '/' + original.id, 'PUT', body, original.revision), original.id)
+    },
+    async remove(original: SavedProfile) {
+      if (await send(root + '/' + original.id, 'DELETE', undefined, original.revision) !== null)
+        throw new Error('Delete was not confirmed.')
+    },
+  }
+}
+
+export type ProfileLibrary = NonNullable<Awaited<ReturnType<typeof profileLibrary>>>

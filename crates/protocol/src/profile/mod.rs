@@ -3,7 +3,9 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 mod examples;
+mod library;
 pub use examples::typescript_examples;
+pub use library::*;
 
 pub const PROFILE_VERSION: u32 = 1;
 pub const MAX_PROFILE_BYTES: usize = 32 * 1024;
@@ -225,6 +227,11 @@ pub(crate) fn declarations() -> String {
         Speeds::decl(),
         Modifiers::decl(),
         CharacterProfile::decl(),
+        ProfileId::decl(),
+        ProfileOwner::decl(),
+        SavedProfile::decl(),
+        ProfileSummary::decl(),
+        ProfilePage::decl(),
     ] {
         out.push_str(&format!("export {d}\n"));
     }

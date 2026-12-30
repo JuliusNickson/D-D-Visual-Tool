@@ -1,4 +1,5 @@
 //! Opt-in, single-DM development routes. Never mount these on the demo sockets.
+mod profiles;
 use axum::{
     body::to_bytes,
     extract::{Path, Query, Request, State},
@@ -155,6 +156,8 @@ async fn guard(State(editor): State<Editor>, req: Request, next: Next) -> Respon
 
 pub fn routes(db: Option<PgPool>, editor: Editor) -> Router {
     Router::new()
+        .route("/api/v1/profiles", any(profiles::collection))
+        .route("/api/v1/profiles/{id}", any(profiles::item))
         .route("/api/v1/map-templates", any(collection))
         .route("/api/v1/map-templates/{id}", any(item))
         .with_state(db.clone())
@@ -201,7 +204,7 @@ fn revision(headers: &HeaderMap) -> Result<i32, Error> {
     Ok(n)
 }
 
-async fn json_body(req: Request) -> Result<axum::body::Bytes, Error> {
+fn require_json(req: &Request) -> Result<(), Error> {
     let mut types = req.headers().get_all(header::CONTENT_TYPE).iter();
     let mime = types
         .next()
@@ -216,6 +219,11 @@ async fn json_body(req: Request) -> Result<axum::body::Bytes, Error> {
             "Expected application/json.",
         ));
     }
+    Ok(())
+}
+
+async fn json_body(req: Request) -> Result<axum::body::Bytes, Error> {
+    require_json(&req)?;
     to_bytes(req.into_body(), MAX_BYTES)
         .await
         .map_err(|_| Error::size())
