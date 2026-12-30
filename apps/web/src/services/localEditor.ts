@@ -17,9 +17,12 @@ export async function localEditor() {
 
 export class LibraryFailure extends Error {
   status: number
-  constructor(status: number, message: string) {
+  /** Where the server found the problem, when it says. */
+  path?: string
+  constructor(status: number, message: string, path?: string) {
     super(message)
     this.status = status
+    this.path = path
   }
 }
 
@@ -45,7 +48,8 @@ function requestWithKey(key: string) {
       const issue = record(data) && Array.isArray(data.issues) ? data.issues[0] : undefined
       const detail = record(issue) && typeof issue.path === 'string' && typeof issue.problem === 'string'
         ? ' ' + issue.path + ' — ' + issue.problem.replaceAll('_', ' ') : ''
-      throw new LibraryFailure(response.status, message + detail)
+      throw new LibraryFailure(response.status, message + detail,
+        record(issue) && typeof issue.path === 'string' ? issue.path : undefined)
     }
     if (!data || (record(data) && 'revision' in data && response.headers.get('ETag') !== '"' + data.revision + '"')) {
       throw new Error('Unexpected revision. Reload the library.')

@@ -5,30 +5,25 @@ import { BattlefieldView, type TileTool } from '../../engine/Battlefield'
 import type { SceneToken } from '../../engine/sceneData'
 import { templateScene } from '../../engine/templateScene'
 import { FloorPicker } from '../maps/FloorPicker'
-import { floorName, inside } from '../maps/floors'
+import { tileName } from '../maps/floors'
 import { cellKey, costTo } from './walks'
+import { levelsOf, useTileAim } from './useTileAim'
 import { useWalk } from './useWalk'
 import { WalkOverlay } from './WalkOverlay'
 import './walks.css'
 
 const map = lanternTavern.mapData
-const levels = [...new Set(map.surfaces.map(s => s.z))].sort((a, b) => a - b)
+const levels = levelsOf(map)
 const floors = new Set(map.surfaces.map(cellKey))
-const steps: Record<string, [number, number]> = {
-  ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
-}
-const place = ({ x, y, z }: MapCell) => floorName(z, true) + ' (' + x + ', ' + y + ')' + (z ? ' at ' + z * 5 + ' ft' : '')
+const place = (cell: MapCell) => tileName(cell, true)
 const same = (a: MapCell | null, b: MapCell | null) => !!a && !!b && cellKey(a) === cellKey(b)
 
 type Choice = { cell: MapCell; walk: string; revision: number }
 
 export default function WalkPractice() {
-  const [level, setLevel] = useState<number | null>(null)
-  const [hover, setHover] = useState<MapCell | null>(null)
-  const [cursor, setCursor] = useState<MapCell | null>(null)
-  const [byKey, setByKey] = useState(false)
+  const tile = useTileAim(map, levels)
+  const { level, aim } = tile
   const [choice, setChoice] = useState<Choice | null>(null)
-  const aim = byKey ? cursor : hover
   // A choice belongs to one revision. Any confirmed change drops it.
   const chosenIn = (view?: WalkView) =>
     choice && view && choice.walk === view.id && choice.revision === view.revision ? choice.cell : null
@@ -66,29 +61,9 @@ export default function WalkPractice() {
     walk.clearNote()
     setChoice(cell && !same(cell, view.position) ? { cell, walk: view.id, revision: view.revision } : null)
   }
-  function changeLevel(z: number | null) {
-    setLevel(z)
-    if (z !== null && cursor) setCursor({ ...cursor, z })
-  }
   function onKey(event: KeyboardEvent) {
     if (!view || event.ctrlKey || event.metaKey || event.altKey) return false
-    // The floor picker may change levels before the first keyboard input.
-    const origin = aim ?? cursor ?? view.position
-    const from = level === null ? origin : { ...origin, z: level }
-    const step = steps[event.key]
-    if (step) {
-      const next = { ...from, x: from.x + step[0], y: from.y + step[1] }
-      setByKey(true)
-      setCursor(inside(map, next) ? next : from)
-      return true
-    }
-    if (event.key === '[' || event.key === ']') {
-      const z = levels[levels.indexOf(from.z) + (event.key === ']' ? 1 : -1)] ?? from.z
-      setByKey(true)
-      setCursor({ ...from, z })
-      setLevel(z)
-      return true
-    }
+    if (tile.steer(event, view.position)) return true
     if (event.key === 'Escape') {
       choose(null)
       return true
@@ -106,12 +81,9 @@ export default function WalkPractice() {
     label: 'Walking practice. Arrows move the cursor along the grid, brackets change floor, Enter chooses a tile and Enter again confirms the move. Escape cancels.',
     hint: 'Arrows aim · [ ] floor · Enter chooses, then confirms · Esc cancels',
     overlay: <WalkOverlay level={level} reachable={view.reachable} path={walk.path} aim={aim} chosen={chosen} blocked={blocked} />,
-    onHover: (cell, moved) => {
-      setHover(cell)
-      if (moved && cell) setByKey(false)
-    },
+    onHover: tile.onHover,
     onPick: cell => {
-      setByKey(false)
+      tile.byPointer()
       choose(cell)
     },
     onKey,
@@ -135,7 +107,7 @@ export default function WalkPractice() {
         <div className="eyebrow">LANTERN TAVERN · LOCAL DM</div>
         <h1>Walk practice</h1>
       </div>
-      <FloorPicker levels={levels} level={level} tavern onChange={changeLevel} />
+      <FloorPicker levels={levels} level={level} tavern onChange={tile.changeLevel} />
     </header>
     <div className="walk-layout">
       <BattlefieldView scene={scene} tool={tool} />

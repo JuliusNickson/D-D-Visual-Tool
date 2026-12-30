@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RingGeometry } from 'three'
-import { cellCenter, cellOutline, cellPlacement, edgePlacement, sameCell } from './coordinates'
+import { cellCenter, cellOutline, cellPlacement, edgePlacement, sameCell, spaceCenter } from './coordinates'
 
 describe('grid coordinates', () => {
   it.each(['hover', 'selected'] as const)('aligns the %s outline to all four cell corners', tone => {
@@ -9,6 +9,16 @@ describe('grid coordinates', () => {
     const vertices = ring.getAttribute('position')
     const points = Array.from({ length: vertices.count }, (_, i) => [vertices.getX(i), vertices.getZ(i)])
     expect(points).toEqual(expect.arrayContaining([[5, 6], [6, 6], [5, 7], [6, 7]]))
+    ring.dispose()
+  })
+
+  it.each([1, 2, 4])('outlines a %i-wide space with its smallest corner at the cell', size => {
+    const ring = new RingGeometry(...cellOutline('selected', size)).rotateX(-Math.PI / 2)
+    ring.translate(...spaceCenter({ x: 5, y: 6, z: 1 }, size))
+    ring.computeBoundingBox()
+    const { min, max } = ring.boundingBox!
+    for (const [actual, expected] of [[min.x, 5], [min.z, 6], [max.x, 5 + size], [max.z, 6 + size]])
+      expect(actual).toBeCloseTo(expected)
     ring.dispose()
   })
 

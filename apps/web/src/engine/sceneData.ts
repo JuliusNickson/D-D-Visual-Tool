@@ -17,7 +17,10 @@ export type SceneToken = {
   name: string
   team: 'ally' | 'enemy'
   role: string
+  /** For a wide token this is the cell with the smallest x and y. */
   cell: GridCell
+  /** Width in cells. Omit for one. */
+  size?: number
   facingYaw: number
   assetId: StarterAssetId
   controllable: boolean

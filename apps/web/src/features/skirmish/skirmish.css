@@ -1,0 +1,25 @@
+.skirmish { overflow-wrap: anywhere; }
+.skirmish > .walk-actions { margin-bottom: 14px; }
+.skirmish > [role=alert] { color: #ffd0ad; background: #402922; border-left: 3px solid #df976a; padding: 10px; margin-bottom: 14px; }
+.skirmish > button { padding: 10px 12px; border: 1px solid #526253; border-radius: 5px; background: #303e37; margin-top: 14px; }
+.skirmish h2 { font: 21px Georgia, serif; color: #f1e5ca; }
+.skirmish h1:focus-visible, .skirmish h2:focus-visible { outline: 2px solid #d6b77a; outline-offset: 3px; }
+.skirmish h1:focus:not(:focus-visible), .skirmish h2:focus:not(:focus-visible) { outline: none; }
+.skirmish a { text-decoration: underline; }
+.skirmish input[type=search] { width: 100%; min-width: 0; padding: 9px; border: 1px solid #62776b; border-radius: 5px; background: #151b19; color: #f0eadc; }
+.skirmish input:focus-visible { outline: 2px solid #d6b77a; outline-offset: 3px; }
+.skirmish-side { display: grid; gap: 14px; min-width: 0; }
+.skirmish-list { display: grid; gap: 6px; max-height: 260px; overflow: auto; padding: 4px; }
+.skirmish-list:empty { display: none; }
+.skirmish-list li { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
+.skirmish-list button { padding: 9px 10px; border: 1px solid #3f5147; border-radius: 5px; background: #26332e; font-size: 13px; }
+.skirmish-list li > button:first-child { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; min-width: 0; }
+.skirmish-list button[aria-pressed=true] { border-color: #92d3b1; background: #24362e; box-shadow: inset 3px 0 #92d3b1; }
+.skirmish-list button:hover { filter: brightness(1.16); }
+.skirmish-list small { display: block; margin-top: 2px; }
+.skirmish-list .problem { color: #ffb8a6; font-weight: 700; }
+.skirmish-list .emblem { width: 34px; }
+@media (max-width: 730px) {
+  .skirmish .canvas-wrap { height: clamp(280px, 45vh, 430px); min-height: 280px; }
+  .skirmish-list { max-height: 220px; }
+}

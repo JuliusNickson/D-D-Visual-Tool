@@ -3,7 +3,7 @@ import { Line } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { Matrix4, type Group, type InstancedMesh } from 'three'
 import type { MapCell, WalkPoint } from '../../../../../shared/protocol'
-import { cellCenter } from '../../engine/coordinates'
+import { cellCenter, spaceCenter } from '../../engine/coordinates'
 import { SceneLabel } from '../../engine/SceneLabel'
 import { TileHighlight } from '../../engine/TileHighlight'
 import { cellKey } from './walks'
@@ -37,11 +37,12 @@ function Reachable({ cells }: { cells: MapCell[] }) {
 }
 
 /** A cross, so a blocked tile does not depend on color alone. */
-function Blocked({ cell }: { cell: MapCell }) {
-  return <group position={raised(cell)}>
-    {[1, -1].map(side => <mesh key={side} rotation-y={side * Math.PI / 4}>
+export function BlockedMark({ cell, size = 1, onTop = false }: { cell: MapCell; size?: number; onTop?: boolean }) {
+  const [x, y, z] = spaceCenter(cell, size)
+  return <group position={[x, y + lift, z]} scale={[size, 1, size]}>
+    {[1, -1].map(side => <mesh key={side} rotation-y={side * Math.PI / 4} renderOrder={onTop ? 3 : 0}>
       <boxGeometry args={[0.9, 0.02, 0.1]} />
-      <meshBasicMaterial color="#ff8f74" />
+      <meshBasicMaterial color="#ff8f74" depthTest={!onTop} transparent={onTop} />
     </mesh>)}
   </group>
 }
@@ -77,6 +78,6 @@ export function WalkOverlay({ level, reachable, path, aim, chosen, blocked }: {
     {last && shown(last.cell) && <Cost point={last} />}
     {aim && shown(aim) && (!chosen || cellKey(aim) !== cellKey(chosen)) && <TileHighlight cell={aim} tone="hover" />}
     {chosen && shown(chosen) && <TileHighlight cell={chosen} tone="selected" />}
-    {blocked && target && shown(target) && <Blocked cell={target} />}
+    {blocked && target && shown(target) && <BlockedMark cell={target} />}
   </group>
 }

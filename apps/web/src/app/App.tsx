@@ -7,6 +7,7 @@ const LiveBattlefield = lazy(() => import('../engine/Battlefield').then((module)
 
 const Profiles = lazy(() => import('../features/profiles/Profiles'))
 const WalkPractice = lazy(() => import('../features/walks/WalkPractice'))
+const Skirmish = lazy(() => import('../features/skirmish/Skirmish'))
 const Maps = lazy(() => import('../features/maps/Maps'))
 
 function Dashboard() {
@@ -34,6 +35,7 @@ export function App() {
         <NavLink end to="/battlefield">Battlefield</NavLink>
         <NavLink to="/battlefield/live">Live room</NavLink>
         <NavLink to="/battlefield/walk">Walk practice</NavLink>
+        <NavLink to="/battlefield/skirmish">Skirmish</NavLink>
         <NavLink to="/maps">Maps</NavLink>
         <NavLink to="/profiles">Profiles</NavLink>
       </nav>
@@ -52,6 +54,7 @@ export function App() {
         <Route path="/battlefield" element={<Suspense fallback={<p>Loading scene…</p>}><Battlefield /></Suspense>} />
         <Route path="/battlefield/live" element={<Suspense fallback={<p>Loading scene…</p>}><LiveBattlefield /></Suspense>} />
         <Route path="/battlefield/walk" element={<Suspense fallback={<p>Loading scene…</p>}><WalkPractice /></Suspense>} />
+        <Route path="/battlefield/skirmish" element={<Suspense fallback={<p>Loading scene…</p>}><Skirmish /></Suspense>} />
         <Route path="*" element={<><h1>Page not found</h1><Link to="/">Return to workshop</Link></>} />
       </Routes>
     </main>
