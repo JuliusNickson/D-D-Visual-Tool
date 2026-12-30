@@ -72,7 +72,7 @@ Profiles need stable identity, ownership, typed abilities, resistances, speeds, 
 
 ## M4 — movement & elevation (weeks 7–8)
 
-**M4.1 complete. M4.2 server and generated contract merged. The M4.2 web overlay is on `feature/m4-2-movement-overlay` and awaits Codex’s review.** See the [web acceptance check](CURSOR_HANDOFF.md#next-web-work--m4-movement). See [the walking exercise](M4_MOVEMENT.md#m42-walking-exercise). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
+**M4.1 and M4.2 complete. The M4.3 path animation is on `feature/m4-3-walk-animation`. The rest of M4.3 waits for its Rust contract.** See the [web acceptance check](CURSOR_HANDOFF.md#next-web-work--m4-movement). See [the walking exercise](M4_MOVEMENT.md#m42-walking-exercise). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
 
 | Step | Codex | Cursor | Evidence |
 | --- | --- | --- | --- |

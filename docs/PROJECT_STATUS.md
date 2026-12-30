@@ -119,7 +119,7 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M4.2 — walking routes and budget
 
-**Rust and generated contract merged at `b779f6d` via [PR #18](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/18). Web overlay on `feature/m4-2-movement-overlay`, not merged.** The [local DM exercise](M4_MOVEMENT.md#m42-walking-exercise) starts one 30 ft walker at the foot of the stairs. The server calculates weighted paths, reachable destinations and remaining movement. At (8, 3), the balcony costs 25 ft and the ground costs 30 ft. Stale, duplicate and invalid moves cannot spend movement. Replacing a walk leaves saved data and the shared room alone.
+**Rust and generated contract merged at `b779f6d` via [PR #18](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/18). Web overlay merged at `2917d9b` via [PR #19](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/19).** The [local DM exercise](M4_MOVEMENT.md#m42-walking-exercise) starts one 30 ft walker at the foot of the stairs. The server calculates weighted paths, reachable destinations and remaining movement. At (8, 3), the balcony costs 25 ft and the ground costs 30 ft. Stale, duplicate and invalid moves cannot spend movement. Replacing a walk leaves saved data and the shared room alone.
 
 - Formatting, Clippy, 44 Rust tests, five PostgreSQL integration tests, web lint, type checking, 69 unit tests and the production build passed. The existing battlefield bundle warning remains.
 - A [browser contract test](../apps/web/tests/walking-contract.spec.ts) used the real editor transport with the Rust API and no database. The fresh demo API run passed 22 checks and skipped the ten editor-only cases.
@@ -130,8 +130,20 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 - Scripted browser tests cover keyboard-only use, cancellation, blocked tiles, 422, 412, 404, late previews, repeated input, lost replies, a disabled editor and a 375-pixel screen.
 - Fixed map labels that could stay in the canvas corner on a still screen, because creating a label did not request a frame.
 - Web lint, type checking, 83 unit tests and production build passed with the existing battlefield size warning. Rust formatting and 44 workspace tests passed. Clippy was not rerun.
-- Default Playwright passed 31 and skipped 15. The fresh demo API run passed 33 and skipped 13, including shared movement. The editor API run passed 35 and skipped 11. The nine PostgreSQL browser workflows and five PostgreSQL integration tests were not run. They need a disposable database.
+- Default Playwright passed 31 and skipped 15. The fresh demo API run passed 33 and skipped 13, including shared movement. The editor API run passed 35 and skipped 11. Before the merge, the five PostgreSQL integration tests passed and the 30 database browser tests, including the nine workflows, passed on a disposable PostgreSQL 16. An earlier run of the same tests timed out once in draft recovery under load. That test then passed 15 repeats on this branch and on main.
+- The first CI run on main failed one phone test, which measured the cost label before it was drawn. The fix is on the M4.3 branch.
+
+## M4.3 — confirmed movement
+
+**Web animation on `feature/m4-3-walk-animation`, not merged. The Rust half has not started, so M4.3 is not complete.**
+
+- [Walk practice](../apps/web/src/features/walks) moves the walker through each waypoint of the path returned by an accepted move, including both stair flights. A second accepted move continues from the first, even when it is confirmed mid-walk. The route is stored with the position it confirmed, so a pending or rejected move cannot cut a walk short. A rejected move adds no animation. Stale and lost replies place the walker directly. Reduced motion does the same.
+- A walk stays visible until it reaches its floor, and changing floors does not replay it. While walking, the token ignores the pointer because its cell is already the destination.
+- This also fixes a label that could stay on the previous tile after a move without animation.
+- Checks after merging main: lint, typecheck, build, 87 unit tests, Rust formatting, Clippy and 44 Rust tests passed. The live demo configuration passed 40 browser tests and skipped 14. The database configuration passed 31 with none skipped. The walking tests passed 23 against the real API. The five animation tests passed 16 repeats each under heavy load.
+- The mid-walk test fails on the earlier code, where confirming a second move made the walker jump to the end of the first.
+- Not covered: occupancy, large footprints, movement types, saved terrain with combatants, and overrides. The walk contract has no fields for them.
 
 ## Next task
 
-**Codex reviews the [M4.2 overlay](CURSOR_HANDOFF.md#next-web-work--m4-movement)** against the two-floor example, and runs the PostgreSQL browser workflows. M4.3 then combines saved map and combatant snapshots. Keep the M1 demo separate and the M2 test viewer read-only.
+**Codex reviews the [M4.3 animation](#m43--confirmed-movement).** Codex then adds the M4.3 contract for saved map and combatant snapshots, occupancy, footprints, movement types and overrides. Keep the M1 demo separate and the M2 test viewer read-only.

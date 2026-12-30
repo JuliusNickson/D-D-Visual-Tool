@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import type { MapCell, WalkPoint, WalkView } from '../../../shared/protocol'
 import { TOP_POLAR } from '../src/engine/cameraPose'
-import { project } from './tavern-view'
+import { project, watchWalker } from './tavern-view'
 
 // A scripted API makes ordering and failures repeatable. Costs are copied from the Rust exercise.
 // Rules and real sessions are covered in walking-contract.spec.ts.
@@ -307,12 +307,16 @@ test('a phone can tap a tile and confirm without sideways scrolling', async ({ p
   await expect(confirm(page)).toHaveText('Confirm move · 25 ft')
   await expect(confirm(page)).toHaveAttribute('aria-disabled', 'false')
   // The cost label sits just above its tile, not in the corner where labels are created.
-  await expect(page.locator('.map-pin')).toBeVisible()
-  const pin = await page.locator('.map-pin').boundingBox()
-  const board = await canvas.boundingBox()
-  if (!pin || !board) throw new Error('Missing cost label')
-  expect(Math.abs(pin.x + pin.width / 2 - board.x - spot.x)).toBeLessThan(3)
-  expect(board.y + spot.y - pin.y - pin.height).toBeGreaterThan(0)
+  // Choosing a tile can rebuild the label, which stays hidden in the corner until its next frame.
+  await expect(async () => {
+    const label = page.locator('.map-pin')
+    const pin = await label.boundingBox()
+    const board = await canvas.boundingBox()
+    if (!pin || !board) throw new Error('Missing cost label')
+    expect(Math.abs(pin.x + pin.width / 2 - board.x - spot.x)).toBeLessThan(3)
+    expect(board.y + spot.y - pin.y - pin.height).toBeGreaterThan(0)
+    expect(await label.isVisible()).toBe(true)
+  }).toPass({ timeout: 5000 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: test.info().outputPath('walk-phone.png'), fullPage: true })
   await confirm(page).click()
@@ -329,4 +333,127 @@ test('keyboard aiming starts on the floor selected with the picker', async ({ pa
   await expect(ruler(page)).toContainText('Balcony (8, 3) at 10 ft costs 25 ft')
   await expect(confirm(page)).toHaveAttribute('aria-disabled', 'false')
   expect(s.moves).toBe(0)
+})
+
+test('a climb stays visible until it reaches the shown floor and never replays', async ({ page }) => {
+  await script(page)
+  await begin(page)
+  await page.getByRole('button', { name: 'Top-down view' }).click()
+  // Only the balcony is shown, so the walker starts hidden below it.
+  await chooseBalcony(page)
+  await expect(page.locator('.token-label', { hasText: 'Walker' })).toBeHidden()
+  const canvas = page.locator('canvas')
+  const top = { yaw: 0, polar: TOP_POLAR, level: 2 }
+  const rise = (await project(canvas, top, { x: 8, y: 8, z: 0 })).y - (await project(canvas, top, { x: 8, y: 3, z: 2 })).y
+  const spots = await watchWalker(page)
+  await press(page, 'Enter')
+  await expect(budget(page)).toHaveText('5 ft left')
+  await expect(page.locator('.token-label', { hasText: 'Walker' })).toBeVisible()
+  await expect.poll(async () => {
+    const seen = (await spots()).map(s => s.y)
+    return seen.length ? Math.abs(seen[0] - seen[seen.length - 1] - rise) : Infinity
+  }).toBeLessThan(12)
+
+  await page.getByRole('button', { name: 'Ground' }).click()
+  await expect(page.locator('.token-label', { hasText: 'Walker' })).toBeHidden()
+  const before = (await spots()).length
+  await page.getByRole('button', { name: 'Balcony · 10 ft' }).click()
+  await expect(page.locator('.token-label', { hasText: 'Walker' })).toBeVisible()
+  await page.waitForTimeout(300)
+  expect((await spots()).length - before).toBeLessThanOrEqual(1)
+})
+
+test('only an accepted move is animated', async ({ page }) => {
+  const s = await script(page)
+  await begin(page)
+  await chooseBalcony(page)
+  await page.getByRole('button', { name: 'All floors' }).click()
+  await map(page).focus()
+  const spots = await watchWalker(page)
+  await expect.poll(async () => (await spots()).length).toBe(1)
+  s.move = async route => { await refuse(route, 422, unreachable); return true }
+  await press(page, 'Enter')
+  await expect(page.getByRole('alert')).toContainText('Move rejected')
+  await page.waitForTimeout(300)
+  expect(await spots()).toHaveLength(1)
+
+  // The server applied this one but its reply was lost. Show the truth without inventing a walk.
+  s.move = async route => { s.view = second; await route.abort(); return true }
+  await press(page, 'Enter')
+  await expect(page.getByRole('alert')).toContainText('The reply was lost')
+  await expect.poll(async () => (await spots()).length).toBe(2)
+  await page.waitForTimeout(300)
+  expect(await spots()).toHaveLength(2)
+})
+
+test('a stale move places the walker at once', async ({ page }) => {
+  const s = await script(page)
+  await begin(page)
+  await chooseBalcony(page)
+  await page.getByRole('button', { name: 'All floors' }).click()
+  await map(page).focus()
+  const spots = await watchWalker(page)
+  await expect.poll(async () => (await spots()).length).toBe(1)
+  s.move = async route => {
+    s.view = second
+    await refuse(route, 412, 'The walker moved. Refresh the current position.')
+    return true
+  }
+  await press(page, 'Enter')
+  await expect(budget(page)).toHaveText('5 ft left')
+  await expect.poll(async () => (await spots()).length).toBe(2)
+  await page.waitForTimeout(300)
+  expect(await spots()).toHaveLength(2)
+})
+
+test('a second move confirmed mid-walk continues from the first without a jump', async ({ page }) => {
+  const s = await script(page)
+  const step = [at(8, 3, 2, 0), at(9, 3, 2, 5)]
+  const third: WalkView = { ...second, revision: 3, position: { x: 9, y: 3, z: 2 }, remainingFeet: 0, reachable: [] }
+  s.preview = async (route, to) => {
+    if (key(to) !== '9,3,2') return false
+    await reply(route, 200, { id, revision: 2, path: step }, 2)
+    return true
+  }
+  await begin(page)
+  await page.getByRole('button', { name: 'Top-down view' }).click()
+  await chooseBalcony(page)
+  await page.getByRole('button', { name: 'All floors' }).click()
+  await map(page).focus()
+  const spots = await watchWalker(page)
+  await expect.poll(async () => (await spots()).length).toBe(1)
+  await press(page, 'Enter')
+  await expect(budget(page)).toHaveText('5 ft left')
+  s.move = async route => { s.view = third; await reply(route, 200, { view: third, path: step }, 3); return true }
+  await press(page, 'ArrowRight', 'Enter')
+  await expect(confirm(page)).toHaveAttribute('aria-disabled', 'false')
+  await press(page, 'Enter')
+  await expect(budget(page)).toHaveText('0 ft left')
+
+  const canvas = page.locator('canvas')
+  const top = { yaw: 0, polar: TOP_POLAR, level: 2 }
+  const side = (await project(canvas, top, third.position)).x - (await project(canvas, top, second.position)).x
+  await expect.poll(async () => {
+    const seen = await spots()
+    return Math.abs(seen[seen.length - 1].x - seen[0].x - side)
+  }).toBeLessThanOrEqual(1)
+  const all = await spots()
+  const jumps = all.slice(1).map((p, i) => Math.hypot(p.x - all[i].x, p.y - all[i].y))
+  expect(Math.max(...jumps)).toBeLessThan(20)
+})
+
+test('reduced motion places the walker at once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await script(page)
+  await begin(page)
+  await chooseBalcony(page)
+  await page.getByRole('button', { name: 'All floors' }).click()
+  await map(page).focus()
+  const spots = await watchWalker(page)
+  await expect.poll(async () => (await spots()).length).toBe(1)
+  await press(page, 'Enter')
+  await expect(budget(page)).toHaveText('5 ft left')
+  await expect.poll(async () => (await spots()).length).toBe(2)
+  await page.waitForTimeout(300)
+  expect(await spots()).toHaveLength(2)
 })

@@ -69,4 +69,4 @@ Use `cargo test --locked -p server --test library walks::` to test real handlers
 
 ### Remaining scope
 
-The M4.2 overlay awaits Codex’s review against the two-floor example. M4.3 will integrate saved terrain and combatant snapshots, occupancy and other modes, explicit overrides and animation of confirmed movement. Keep future player projections separate from this local DM exercise.
+The M4.2 overlay is merged. Animation of accepted paths is on `feature/m4-3-walk-animation`. The rest of M4.3 will integrate saved terrain and combatant snapshots, occupancy and other modes, and explicit overrides. Keep future player projections separate from this local DM exercise.

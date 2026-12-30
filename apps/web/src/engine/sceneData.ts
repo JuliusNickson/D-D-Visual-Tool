@@ -21,6 +21,10 @@ export type SceneToken = {
   facingYaw: number
   assetId: StarterAssetId
   controllable: boolean
+  /** Server-confirmed cells ending at `cell`. A new list is walked once; an empty one snaps. Omit to glide directly. */
+  route?: readonly GridCell[]
+  /** On a floor that is not shown. A walk in progress stays visible until it arrives. */
+  hidden?: boolean
 }
 
 export type SceneData = {
