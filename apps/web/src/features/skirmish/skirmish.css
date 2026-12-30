@@ -35,3 +35,11 @@
 .skirmish-log { display: grid; gap: 10px; max-height: 240px; overflow: auto; font-size: 13px; line-height: 1.45; }
 .skirmish-log li { display: grid; gap: 2px; padding-top: 8px; border-top: 1px solid #39473f; }
 .skirmish-log q { color: #b8c1b6; }
+
+.travel-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.travel-modes button { padding: 10px; font-size: 13px; background: #18211e; border: 1px solid #43574e; border-radius: 5px; }
+.travel-modes button[aria-pressed=true] { color: #f8e4b9; border-color: #d6b77a; background: #393529; box-shadow: inset 0 -2px #d6b77a; }
+.travel-modes button:disabled { opacity: .5; }
+.effect-fields, .effect-fields label { display: grid; gap: 7px; font-size: 13px; }
+.effect-fields input, .effect-fields select { min-width: 0; width: 100%; padding: 9px; border: 1px solid #62776b; border-radius: 5px; color: #f0eadc; background: #151b19; }
+.effect-fields small { line-height: 1.45; }

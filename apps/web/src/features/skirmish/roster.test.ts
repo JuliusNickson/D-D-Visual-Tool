@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import type { MoveRange, OverrideEntry, OverrideIntent, SavedTemplate, SkirmishView, WalkPoint } from '../../../../../shared/protocol'
-import { canPass, cellsOf, checkedMove, checkedOverride, checkedRange, checkedRoute, checkedSkirmish, checkedStart, labels, openFloor, overlap, rejectedIndex, stopCost, type Placed } from './roster'
+import { canPass, cellsOf, checkedEffect, checkedDisplacement, checkedMove, checkedOverride, checkedRange, checkedRoute, checkedSkirmish, checkedStart, labels, openFloor, overlap, rejectedIndex, stopCost, type Placed } from './roster'
 
 const uuid = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const at = (x: number, y: number, z = 0) => ({ x, y, z })
@@ -172,5 +172,42 @@ describe('override responses', () => {
     expect(() => checkedOverride({ ...good, combatants: [hero, ogre] }, view, hero.id, intent)).toThrow('Unexpected')
     expect(() => checkedOverride({ ...good, entry: { ...good.entry, change: { ...dash.change, fromFeet: 0 } } }, view, hero.id, intent))
       .toThrow('Unexpected')
+  })
+})
+
+describe('special movement responses', () => {
+  const who = hero.id
+  const now = { ...view, combatants: [{ ...hero, position: at(1, 8) }] }
+  const intent = { kind: 'force', body: { dx: 1, dy: 0, distanceFeet: 15 } } as const
+  const result = { path: [at(1, 8), at(2, 8), at(3, 8)], distanceFeet: 10, stoppedEarly: true }
+  const accepted = { revision: 2, result, combatants: [{ ...hero, position: at(3, 8) }] }
+
+  it('checks each push step, actual distance and both untouched balances', () => {
+    expect(checkedDisplacement(accepted, now, who, intent, result)).toEqual(accepted)
+    for (const change of [{ stoppedEarly: false }, { distanceFeet: 15 }, { path: [at(1, 8), at(2, 9), at(3, 8)] }])
+      expect(() => checkedEffect({ ...result, ...change }, now, who, intent)).toThrow()
+    for (const change of [{ remainingFeet: 25 }, { remainingFlightFeet: 35 }])
+      expect(() => checkedDisplacement({ ...accepted, combatants: [{ ...accepted.combatants[0], ...change }] },
+        now, who, intent, result)).toThrow()
+  })
+  it('checks teleport range across levels and rejects intervening cells', () => {
+    const jump = { kind: 'teleport', body: { destination: at(8, 3), rangeFeet: 10 } } as const
+    const outcome = { path: [hero.position, at(8, 3)], distanceFeet: 10, stoppedEarly: false }
+    expect(checkedEffect(outcome, view, who, jump)).toEqual(outcome)
+    expect(() => checkedEffect({ ...outcome, path: [...outcome.path, at(8, 3)] }, view, who, jump)).toThrow()
+    expect(() => checkedEffect({ ...outcome, distanceFeet: 5 }, view, who, jump)).toThrow()
+  })
+  it('accepts air only as a bounded flight waypoint and spends flight alone', () => {
+    const path = [at(1, 8), at(1, 8, 1), at(2, 8, 1), at(2, 8)].map((cell, i) => ({ cell, costFeet: i * 5 }))
+    const range = { revision: 1, passing: path.slice(1, 3), reachable: path.slice(3) }
+    expect(checkedRange(range, now, who, 'flight')).toEqual(range)
+    expect(() => checkedRange(range, now, who)).toThrow()
+    expect(() => checkedRange({ ...range, passing: [], reachable: path.slice(1) }, now, who, 'flight')).toThrow()
+    expect(() => checkedRange({ ...range, passing: [{ cell: at(12, 8, 1), costFeet: 5 }] }, now, who, 'flight')).toThrow()
+    const moved = { revision: 2, path, combatants: [{ ...hero, position: at(2, 8), remainingFlightFeet: 25 }] }
+    expect(checkedMove(moved, now, range, who, at(2, 8), 'flight')).toEqual(moved)
+    expect(() => checkedMove({ ...moved, path: [path[0], path[3]] }, now, range, who, at(2, 8), 'flight')).toThrow()
+    expect(() => checkedMove({ ...moved, combatants: [{ ...moved.combatants[0], remainingFeet: 15 }] },
+      now, range, who, at(2, 8), 'flight')).toThrow()
   })
 })
