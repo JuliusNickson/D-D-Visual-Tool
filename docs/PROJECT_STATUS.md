@@ -131,19 +131,20 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 - Fixed map labels that could stay in the canvas corner on a still screen, because creating a label did not request a frame.
 - Web lint, type checking, 83 unit tests and production build passed with the existing battlefield size warning. Rust formatting and 44 workspace tests passed. Clippy was not rerun.
 - Default Playwright passed 31 and skipped 15. The fresh demo API run passed 33 and skipped 13, including shared movement. The editor API run passed 35 and skipped 11. Before the merge, the five PostgreSQL integration tests passed and the 30 database browser tests, including the nine workflows, passed on a disposable PostgreSQL 16. An earlier run of the same tests timed out once in draft recovery under load. That test then passed 15 repeats on this branch and on main.
-- The first CI run on main failed one phone test, which measured the cost label before it was drawn. The fix is on the M4.3 branch.
+- The first CI run on main failed one phone test, which measured the cost label before it was drawn. [PR #20](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/20) fixed it.
 
 ## M4.3 — confirmed movement
 
-**Web animation on `feature/m4-3-walk-animation`, not merged. The Rust half has not started, so M4.3 is not complete.**
+**Web animation merged at `14a45a0` via [PR #20](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/20). Occupancy rules are on `feature/m4-3-occupancy`, not merged. M4.3 is not complete.**
 
 - [Walk practice](../apps/web/src/features/walks) moves the walker through each waypoint of the path returned by an accepted move, including both stair flights. A second accepted move continues from the first, even when it is confirmed mid-walk. The route is stored with the position it confirmed, so a pending or rejected move cannot cut a walk short. A rejected move adds no animation. Stale and lost replies place the walker directly. Reduced motion does the same.
 - A walk stays visible until it reaches its floor, and changing floors does not replay it. While walking, the token ignores the pointer because its cell is already the destination.
 - This also fixes a label that could stay on the previous tile after a move without animation.
 - Checks after merging main: lint, typecheck, build, 87 unit tests, Rust formatting, Clippy and 44 Rust tests passed. The live demo configuration passed 40 browser tests and skipped 14. The database configuration passed 31 with none skipped. The walking tests passed 23 against the real API. The five animation tests passed 16 repeats each under heavy load.
 - The mid-walk test fails on the earlier code, where confirming a second move made the walker jump to the end of the first.
-- Not covered: occupancy, large footprints, movement types, saved terrain with combatants, and overrides. The walk contract has no fields for them.
+- [Occupancy](M4_MOVEMENT.md#other-creatures) is in the grid engine and walk turns. A creature can pass an ally but not stop on anyone, and enemies block. No contract, database or web change. Formatting, Clippy and 52 Rust tests passed, and the 5 real API walking browser tests still pass. The five PostgreSQL tests were not run because no database code changed.
+- Not covered: movement types, saved terrain with combatants, and overrides. The walk contract has no fields for them, or for occupancy.
 
 ## Next task
 
-**Codex reviews the [M4.3 animation](#m43--confirmed-movement).** Codex then adds the M4.3 contract for saved map and combatant snapshots, occupancy, footprints, movement types and overrides. Keep the M1 demo separate and the M2 test viewer read-only.
+**Agree the contract for combatants on a saved map**, using the [occupancy rules](M4_MOVEMENT.md#other-creatures) and profile sizes and speeds. Then add explicit DM overrides, followed by other movement types. Keep the M1 demo separate and the M2 test viewer read-only.

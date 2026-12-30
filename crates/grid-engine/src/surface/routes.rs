@@ -1,8 +1,8 @@
 //! Budget-limited Dijkstra search. Both previews and committed walks use this tree.
-use super::{offset, Cell, Footprint, SurfaceGraph};
+use super::{offset, Cell, Footprint, Occupants, SurfaceGraph};
 use std::{
     cmp::Reverse,
-    collections::{BTreeMap, BinaryHeap},
+    collections::{BTreeMap, BTreeSet, BinaryHeap},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,18 +15,34 @@ pub struct Waypoint {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Routes {
     labels: BTreeMap<Cell, (u32, Option<Cell>)>,
+    /// Labeled cells held by an ally. Routes may cross them but never end there.
+    passing: BTreeSet<Cell>,
 }
 
 impl Routes {
-    /// Legal destinations exclude the origin. Return them in logical coordinate order.
-    pub fn reachable(&self) -> impl Iterator<Item = Waypoint> + '_ {
+    fn beyond_origin(&self) -> impl Iterator<Item = Waypoint> + '_ {
         self.labels
             .iter()
             .filter_map(|(&cell, &(cost_feet, prev))| prev.map(|_| Waypoint { cell, cost_feet }))
     }
 
+    /// Legal destinations exclude the origin. Return them in logical coordinate order.
+    pub fn reachable(&self) -> impl Iterator<Item = Waypoint> + '_ {
+        self.beyond_origin()
+            .filter(|p| !self.passing.contains(&p.cell))
+    }
+
+    /// Cells a route may cross without stopping. They can appear inside a path.
+    pub fn passing(&self) -> impl Iterator<Item = Waypoint> + '_ {
+        self.beyond_origin()
+            .filter(|p| self.passing.contains(&p.cell))
+    }
+
     /// Include the zero-cost origin and every subsequent landing through the destination.
     pub fn path_to(&self, destination: Cell) -> Option<Vec<Waypoint>> {
+        if self.passing.contains(&destination) {
+            return None;
+        }
         let mut path = Vec::new();
         let mut next = Some(destination);
         while let Some(cell) = next {
@@ -74,7 +90,18 @@ impl SurfaceGraph {
     }
 
     pub fn routes(&self, start: Cell, size: Footprint, budget_feet: u32) -> Option<Routes> {
-        if !self.supports(start, size) {
+        self.routes_among(start, size, budget_feet, &Occupants::default())
+    }
+
+    /// Routes around and through other creatures. The start must be free of them.
+    pub fn routes_among(
+        &self,
+        start: Cell,
+        size: Footprint,
+        budget_feet: u32,
+        occupants: &Occupants,
+    ) -> Option<Routes> {
+        if !self.supports(start, size) || !occupants.allow_stopping(start, size) {
             return None;
         }
         let mut labels = BTreeMap::from([(start, (0u32, None))]);
@@ -84,7 +111,7 @@ impl SurfaceGraph {
             if spent != labels[&from].0 || spent == budget_feet {
                 continue;
             }
-            for (to, crossing) in self.neighbors(from, size) {
+            for (to, crossing) in self.neighbors_among(from, size, occupants) {
                 let multiplier = if self.difficult_entry(from, to, size) {
                     2
                 } else {
@@ -100,7 +127,12 @@ impl SurfaceGraph {
                 queue.push(Reverse((total, to)));
             }
         }
-        Some(Routes { labels })
+        let passing = labels
+            .keys()
+            .filter(|&&cell| !occupants.allow_stopping(cell, size))
+            .copied()
+            .collect();
+        Some(Routes { labels, passing })
     }
 }
 

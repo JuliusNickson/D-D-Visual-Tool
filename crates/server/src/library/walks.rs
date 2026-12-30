@@ -57,6 +57,11 @@ fn failure(e: WalkError) -> Error {
             Code::Conflict,
             "The walker moved. Refresh the current position.",
         ),
+        WalkError::Occupied => Error::new(
+            Status::UNPROCESSABLE_ENTITY,
+            Code::InvalidRequest,
+            "Another creature is in that space.",
+        ),
         WalkError::Unreachable => Error::new(
             Status::UNPROCESSABLE_ENTITY,
             Code::InvalidRequest,

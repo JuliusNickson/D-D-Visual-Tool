@@ -30,6 +30,12 @@ The [route finder](../crates/grid-engine/src/surface/routes.rs) uses Dijkstra se
 
 Difficult terrain doubles the cost of entering a newly covered difficult square. A large token pays once per step even if it enters multiple difficult squares. Keeping a square covered does not charge it again. The Rust graph supports this overlay. The current map format has no difficulty field and the bundled tavern uses normal terrain.
 
+### Other creatures
+
+[Occupants](../crates/grid-engine/src/surface/occupants.rs) are separate from the terrain graph because they change with every move. The mover may cross an ally’s square and may not stop there. An enemy’s square cannot be entered, and an enemy beside a corner blocks the diagonal past it, like a wall. Both checks cover the whole footprint. Passing an ally costs nothing extra.
+
+`Routes::reachable` lists legal destinations. `Routes::passing` lists the squares a route may cross without stopping, which can appear inside a path. Stopping on another creature returns `Occupied` and spends nothing. The walking exercise below still has one walker, so the API does not use this yet.
+
 ### Try the API
 
 Start a fresh local API from the repository root with `DATABASE_URL` unset. The exercise uses the existing [local DM session](../README.md#local-dm-library). Keep the API and Vite on loopback. PostgreSQL is optional. Open [Walk practice](http://127.0.0.1:5173/battlefield/walk) to use the [web overlay](../apps/web/src/features/walks).
@@ -69,4 +75,4 @@ Use `cargo test --locked -p server --test library walks::` to test real handlers
 
 ### Remaining scope
 
-The M4.2 overlay is merged. Animation of accepted paths is on `feature/m4-3-walk-animation`. The rest of M4.3 will integrate saved terrain and combatant snapshots, occupancy and other modes, and explicit overrides. Keep future player projections separate from this local DM exercise.
+The M4.2 overlay is merged. Animation of accepted paths is merged. The grid engine and walk turns support occupancy. The rest of M4.3 will expose it through saved terrain and combatant snapshots, then add other modes and explicit overrides. Keep future player projections separate from this local DM exercise.
