@@ -1,4 +1,5 @@
-//! Walking on a sparse set of supported cells. Missing levels and holes have no edges.
+//! Supported movement on sparse floors and flight through bounded airspace.
+mod air;
 mod occupants;
 mod routes;
 use crate::{GridPosition as Cell, FEET_PER_CELL};
@@ -51,6 +52,8 @@ pub struct InvalidFlight {
 pub struct SurfaceGraph {
     cells: BTreeSet<Cell>,
     difficult: BTreeSet<Cell>,
+    air_bounds: Option<crate::GridBounds>,
+    solids: BTreeSet<Cell>,
     barriers: BTreeSet<(Cell, Cell)>,
     slopes: BTreeMap<Cell, BTreeSet<Cell>>,
 }
@@ -107,11 +110,16 @@ impl SurfaceGraph {
                 graph.slopes.entry(a).or_default().insert(b);
             }
         }
+        graph.solids = runs;
         Ok(graph)
     }
 
     /// A token may neither overhang a hole nor straddle a blocking edge.
     pub fn supports(&self, anchor: Cell, size: Footprint) -> bool {
+        self.fits(anchor, size, |cell| self.cells.contains(&cell))
+    }
+
+    fn fits(&self, anchor: Cell, size: Footprint, clear: impl Fn(Cell) -> bool) -> bool {
         let width = i32::from(size.0);
         for x in 0..width {
             for y in 0..width {
@@ -126,7 +134,7 @@ impl SurfaceGraph {
                     y: cell.y - 1,
                     ..cell
                 };
-                if !self.cells.contains(&cell)
+                if !clear(cell)
                     || (x > 0 && self.blocked(cell, left()))
                     || (y > 0 && self.blocked(cell, above()))
                 {
@@ -153,11 +161,26 @@ impl SurfaceGraph {
         size: Footprint,
         occupants: &Occupants,
     ) -> BTreeMap<Cell, Crossing> {
-        let mut result = BTreeMap::new();
         if !self.supports(from, size) {
-            return result;
+            return BTreeMap::new();
         }
-        let enters = |to| self.supports(to, size) && occupants.allow_passing(to, size);
+        let mut result = self.horizontal(from, |to| {
+            self.supports(to, size) && occupants.allow_passing(to, size)
+        });
+        // M2 flights are one cell wide. No squeezing or automatic climbing.
+        if size == Footprint::SINGLE {
+            for &to in self.slopes.get(&from).into_iter().flatten() {
+                if occupants.allow_passing(to, size) {
+                    result.insert(to, Crossing::Slope);
+                }
+            }
+        }
+        result
+    }
+
+    /// Walking, pushing and flying check both paths around a horizontal corner.
+    fn horizontal(&self, from: Cell, enters: impl Fn(Cell) -> bool) -> BTreeMap<Cell, Crossing> {
+        let mut result = BTreeMap::new();
         for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
             let Some(to) = offset(from, dx, dy) else {
                 continue;
@@ -185,15 +208,41 @@ impl SurfaceGraph {
                 result.insert(to, Crossing::Diagonal);
             }
         }
-        // M2 flights are one cell wide. No squeezing or automatic climbing.
-        if size == Footprint::SINGLE {
-            for &to in self.slopes.get(&from).into_iter().flatten() {
-                if occupants.allow_passing(to, size) {
-                    result.insert(to, Crossing::Slope);
-                }
-            }
-        }
         result
+    }
+
+    /// Straight, level push. Unlike walking, even allies block the swept footprint.
+    pub fn push_path(
+        &self,
+        start: Cell,
+        size: Footprint,
+        others: &Occupants,
+        dx: i32,
+        dy: i32,
+        steps: u32,
+    ) -> Vec<Cell> {
+        let mut path = vec![start];
+        if !(-1..=1).contains(&dx)
+            || !(-1..=1).contains(&dy)
+            || (dx, dy) == (0, 0)
+            || !self.supports(start, size)
+            || !others.allow_stopping(start, size)
+        {
+            return path;
+        }
+        let mut from = start;
+        for _ in 0..steps {
+            let Some(to) = offset(from, dx, dy) else {
+                break;
+            };
+            let clear = |p| self.supports(p, size) && others.allow_stopping(p, size);
+            if !self.horizontal(from, clear).contains_key(&to) {
+                break;
+            }
+            path.push(to);
+            from = to;
+        }
+        path
     }
 }
 

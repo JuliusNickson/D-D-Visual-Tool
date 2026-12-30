@@ -65,7 +65,7 @@ fn length(crossing: Crossing) -> u64 {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Routes {
     labels: BTreeMap<Cell, Label>,
-    /// Labeled cells held by an ally. Routes may cross them but never end there.
+    /// Transit only, including allied squares and unsupported air.
     passing: BTreeSet<Cell>,
 }
 
@@ -86,13 +86,13 @@ impl Routes {
             .filter(|p| !self.passing.contains(&p.cell))
     }
 
-    /// Cells a route may cross without stopping. They can appear inside a path.
+    /// Transit cells that can appear only inside a path.
     pub fn passing(&self) -> impl Iterator<Item = Waypoint> + '_ {
         self.beyond_origin()
             .filter(|p| self.passing.contains(&p.cell))
     }
 
-    /// Include the zero-cost origin and every subsequent landing through the destination.
+    /// Include the zero-cost origin and every waypoint through the destination.
     pub fn path_to(&self, destination: Cell) -> Option<Vec<Waypoint>> {
         if self.passing.contains(&destination) {
             return None;
@@ -161,6 +161,29 @@ impl SurfaceGraph {
         budget_feet: u32,
         occupants: &Occupants,
     ) -> Option<Routes> {
+        self.search(start, size, budget_feet, occupants, false)
+    }
+
+    /// Only supported cells can end a flight. Air cells may appear inside its route.
+    pub fn flight_routes(
+        &self,
+        start: Cell,
+        size: Footprint,
+        budget_feet: u32,
+        occupants: &Occupants,
+    ) -> Option<Routes> {
+        self.air_bounds?;
+        self.search(start, size, budget_feet, occupants, true)
+    }
+
+    fn search(
+        &self,
+        start: Cell,
+        size: Footprint,
+        budget_feet: u32,
+        occupants: &Occupants,
+        flying: bool,
+    ) -> Option<Routes> {
         if !self.supports(start, size) || !occupants.allow_stopping(start, size) {
             return None;
         }
@@ -172,8 +195,13 @@ impl SurfaceGraph {
             if cost != labels[&from].cost || spent == budget_feet {
                 continue;
             }
-            for (to, crossing) in self.neighbors_among(from, size, occupants) {
-                let multiplier = if self.difficult_entry(from, to, size) {
+            let neighbors = if flying {
+                self.air_neighbors(from, size, occupants)
+            } else {
+                self.neighbors_among(from, size, occupants)
+            };
+            for (to, crossing) in neighbors {
+                let multiplier = if !flying && self.difficult_entry(from, to, size) {
                     2
                 } else {
                     1
@@ -200,7 +228,9 @@ impl SurfaceGraph {
         }
         let passing = labels
             .keys()
-            .filter(|&&cell| !occupants.allow_stopping(cell, size))
+            .filter(|&&cell| {
+                !occupants.allow_stopping(cell, size) || (flying && !self.supports(cell, size))
+            })
             .copied()
             .collect();
         Some(Routes { labels, passing })

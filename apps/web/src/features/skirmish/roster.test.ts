@@ -6,7 +6,7 @@ import { canPass, cellsOf, checkedMove, checkedOverride, checkedRange, checkedRo
 const uuid = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const at = (x: number, y: number, z = 0) => ({ x, y, z })
 const hero = { id: uuid(1), name: 'Hero', kind: 'player', emblem: 'hawk', sizeCells: 1, position: at(8, 3, 2),
-  speedFeet: 30, remainingFeet: 30 } as const
+  speedFeet: 30, remainingFeet: 30, flightSpeedFeet: 40, remainingFlightFeet: 40 } as const
 const ogre = { ...hero, id: uuid(2), name: 'Ogre', kind: 'enemy', sizeCells: 2, position: at(4, 8) } as const
 const view: SkirmishView = { id: uuid(3), revision: 1, templateId: uuid(4), sourceRevision: 5,
   document: lanternTavern, combatants: [hero, ogre], overrides: [] }
@@ -56,6 +56,8 @@ describe('skirmish responses', () => {
     ['a missing floor', { ...view, combatants: [{ ...hero, position: at(8, 3, 1) }] }],
     ['a wide creature over an edge', { ...view, combatants: [{ ...ogre, position: at(8, 3, 2), sizeCells: 4 }] }],
     ['more movement than anyone may have', { ...view, combatants: [{ ...hero, remainingFeet: 1001 }] }],
+    ['flight above the saved speed', { ...view, combatants: [{ ...hero, remainingFlightFeet: 41 }] }],
+    ['negative flight speed', { ...view, combatants: [{ ...hero, flightSpeedFeet: -1 }] }],
     ['no override log', { ...view, overrides: undefined }],
     ['an unknown side', { ...view, combatants: [{ ...hero, kind: 'neutral' }] }],
   ])('rejects %s', (_, value) => expect(() => checkedSkirmish(value, view.id)).toThrow())
@@ -63,7 +65,7 @@ describe('skirmish responses', () => {
   it('starts only with the creatures and map revision that were sent', () => {
     const map: SavedTemplate = { id: uuid(4), revision: 5, createdAt: '', updatedAt: '', document: lanternTavern }
     const placed = [hero, ogre].map((c): Placed => ({ key: c.id, profileId: uuid(6), profileRevision: 1, name: c.name,
-      kind: c.kind, emblem: c.emblem, sizeCells: c.sizeCells, speedFeet: c.speedFeet, at: c.position }))
+      kind: c.kind, emblem: c.emblem, sizeCells: c.sizeCells, speedFeet: c.speedFeet, flightSpeedFeet: c.flightSpeedFeet, at: c.position }))
     expect(checkedStart(view, map, placed)).toEqual(view)
     for (const bad of [{ ...view, revision: 2 }, { ...view, sourceRevision: 4 }, { ...view, templateId: uuid(7) },
       { ...view, combatants: [hero] }, { ...view, combatants: [ogre, hero] },
@@ -121,6 +123,7 @@ describe('movement responses', () => {
     for (const change of [{ revision: 1 }, { revision: 3 }, { combatants: [after, friend] }, { combatants: [friend, after, ogre] },
       { combatants: [{ ...after, remainingFeet: 10 }, friend, ogre] }, { combatants: [{ ...after, position: at(9, 3, 2) }, friend, ogre] },
       { combatants: [after, { ...friend, remainingFeet: 25 }, ogre] },
+      { combatants: [{ ...after, remainingFlightFeet: 15 }, friend, ogre] },
     ]) expect(() => checkedMove({ ...moved, ...change }, now, range, walker.id, balcony)).toThrow('Unexpected move response.')
   })
 })

@@ -125,6 +125,8 @@ The [M4.2 walking exercise](docs/M4_MOVEMENT.md#try-the-api) uses the local edit
 
 With the editor disabled, the page still shows the tavern without a walker.
 
+With a [local DM library](#local-dm-library), open [Skirmish](http://127.0.0.1:5173/battlefield/skirmish) to place saved creatures on a saved map. The [screen](docs/M4_MOVEMENT.md#skirmish-screen) supports walking and logged DM overrides. Teleport, forced movement and flight are available through the [skirmish API](docs/M4_MOVEMENT.md#special-movement). A server restart clears the active skirmish.
+
 ### Checks
 
 Run from the repository root. Stop any running Vite process in this checkout before reinstalling dependencies with `npm ci`.
@@ -190,7 +192,7 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 | docs/PROJECT_STATUS.md | Shipped work, checks and remaining gaps |
 | docs/CURSOR_HANDOFF.md | Current Cursor priorities and M1 acceptance record |
 | [docs/M3_PROFILES.md](docs/M3_PROFILES.md) | Character profiles, portable files, revision checks and independent HP |
-| [docs/M4_MOVEMENT.md](docs/M4_MOVEMENT.md) | Walking rules, footprint checks and the Lantern Tavern stair route |
+| [docs/M4_MOVEMENT.md](docs/M4_MOVEMENT.md) | Movement rules, skirmish API and the Lantern Tavern stair route |
 | [docs/M2_MAP_EDITOR.md](docs/M2_MAP_EDITOR.md) | Approved editor decisions, template schema and API, and acceptance scenario |
 | AGENTS.md | Shared agent operating instructions |
 | .cursor/rules/ | Focused editor rules |

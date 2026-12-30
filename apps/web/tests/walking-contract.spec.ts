@@ -123,6 +123,7 @@ test('a confirmed climb leaves 5 ft, a second step spends it, and another tab re
 })
 
 test('the walker follows the accepted detour and arrives before the next split move', async ({ page }) => {
+  test.setTimeout(45_000)
   await begin(page)
   await page.getByRole('button', { name: 'Top-down view' }).click()
   await page.getByRole('button', { name: 'Ground' }).click()
@@ -130,14 +131,23 @@ test('the walker follows the accepted detour and arrives before the next split m
   const top = { yaw: 0, polar: TOP_POLAR, level: 0 }
   // Stopping at (5, 6) takes the walk around the stairs. A straight glide would stay in column 8.
   const from = await project(canvas, top, { x: 8, y: 8, z: 0 })
-  const bend = await project(canvas, top, { x: 5, y: 6, z: 0 })
   const split = await project(canvas, top, { x: 5, y: 6, z: 0 })
   const end = await project(canvas, top, LOWER)
   const spots = await watchWalker(page)
+  // The label sits above the token by a fixed amount. Measure vertical travel from
+  // the first frame so the assertion is independent of that offset. Software WebGL
+  // can need more than five seconds for the frame-limited walk on a busy machine.
+  const expectArrival = (target: typeof from) =>
+    expect.poll(async () => {
+      const seen = await spots()
+      const last = seen.at(-1)
+      if (!last) return Infinity
+      return Math.max(Math.abs(last.x - target.x), Math.abs((last.y - seen[0].y) - (target.y - from.y)))
+    }, { timeout: 12_000, message: 'Walker should finish the accepted route on both axes' }).toBeLessThanOrEqual(1)
   await canvas.click({ position: split })
   await page.getByRole('button', { name: 'Confirm move · 15 ft' }).click()
   await expect(budget(page)).toHaveText('15 ft left')
-  await expect.poll(async () => Math.abs(((await spots()).at(-1)?.x ?? 0) - split.x)).toBeLessThanOrEqual(1)
+  await expectArrival(split)
   const first = await spots()
   expect(first.length).toBeGreaterThan(5)
   expect(Math.abs(first[0].x - from.x)).toBeLessThanOrEqual(1)
@@ -145,9 +155,9 @@ test('the walker follows the accepted detour and arrives before the next split m
   await canvas.click({ position: end })
   await page.getByRole('button', { name: 'Confirm move · 15 ft' }).click()
   await expect(budget(page)).toHaveText('0 ft left')
-  await expect.poll(async () => Math.abs(((await spots()).at(-1)?.x ?? 0) - end.x)).toBeLessThanOrEqual(1)
+  await expectArrival(end)
   const all = await spots()
-  expect(Math.abs(Math.min(...all.map(s => s.x)) - bend.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(Math.min(...all.map(s => s.x)) - split.x)).toBeLessThanOrEqual(1)
   const jumps = all.slice(1).map((s, i) => Math.hypot(s.x - all[i].x, s.y - all[i].y))
   expect(Math.max(...jumps)).toBeLessThan(20)
 })

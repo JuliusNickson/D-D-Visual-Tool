@@ -3,7 +3,7 @@
 use crate::EntityId;
 use grid_engine::{
     surface::{Footprint, Occupants, Routes, SurfaceGraph, Waypoint},
-    GridPosition,
+    GridPosition, FEET_PER_CELL,
 };
 
 pub const MAX_COMBATANTS: usize = 32;
@@ -27,6 +27,7 @@ pub struct Combatant {
     pub size: Footprint,
     pub position: GridPosition,
     pub remaining_feet: u32,
+    pub remaining_flight_feet: u32,
 }
 
 /// Indexes refer to the roster passed to [`Skirmish::start`].
@@ -46,10 +47,33 @@ pub enum SkirmishError {
     /// The creature does not fit on the floor there.
     Unsupported,
     TooManyFeet,
+    InvalidDisplacement,
+    OutOfRange,
+    BlockedPush,
     /// An override must change something, so every log entry means something.
     Unchanged,
     LogFull,
     RevisionExhausted,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Displacement {
+    Teleport {
+        destination: GridPosition,
+        range_feet: u32,
+    },
+    Force {
+        dx: i32,
+        dy: i32,
+        distance_feet: u32,
+    },
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Displaced {
+    pub path: Vec<GridPosition>,
+    pub distance_feet: u32,
+    pub stopped_early: bool,
 }
 
 /// Why the DM set the rules aside. Trimmed, 1–200 characters on one line.
@@ -224,6 +248,152 @@ impl Skirmish {
         Ok(path)
     }
 
+    pub fn flight_range(&self, id: EntityId) -> Result<Routes, SkirmishError> {
+        let mover = self.combatants[self.index(id)?];
+        self.terrain
+            .flight_routes(
+                mover.position,
+                mover.size,
+                mover.remaining_flight_feet,
+                &self.others(mover),
+            )
+            .ok_or(SkirmishError::Unreachable)
+    }
+
+    pub fn preview_flight(
+        &self,
+        expected: i32,
+        id: EntityId,
+        destination: GridPosition,
+    ) -> Result<Vec<Waypoint>, SkirmishError> {
+        let mover = self.combatants[self.index(id)?];
+        if self.revision != expected {
+            return Err(SkirmishError::Stale);
+        }
+        self.landing(mover, destination)?;
+        self.flight_range(id)?
+            .path_to(destination)
+            .ok_or(SkirmishError::Unreachable)
+    }
+
+    pub fn fly(
+        &mut self,
+        expected: i32,
+        id: EntityId,
+        destination: GridPosition,
+    ) -> Result<Vec<Waypoint>, SkirmishError> {
+        let path = self.preview_flight(expected, id, destination)?;
+        let cost = path.last().ok_or(SkirmishError::Unreachable)?.cost_feet;
+        let index = self.index(id)?;
+        let revision = self.next_revision()?;
+        let mover = &mut self.combatants[index];
+        mover.remaining_flight_feet = mover
+            .remaining_flight_feet
+            .checked_sub(cost)
+            .ok_or(SkirmishError::Unreachable)?;
+        mover.position = destination;
+        self.revision = revision;
+        Ok(path)
+    }
+
+    fn landing(&self, mover: Combatant, to: GridPosition) -> Result<(), SkirmishError> {
+        if !self.terrain.supports(to, mover.size) {
+            return Err(SkirmishError::Unsupported);
+        }
+        if !self.others(mover).allow_stopping(to, mover.size) {
+            return Err(SkirmishError::Occupied);
+        }
+        Ok(())
+    }
+
+    /// An effect's range or distance is adjudicated by the local DM. No client-supplied
+    /// path, movement expenditure or permission to ignore an occupied landing.
+    pub fn preview_displacement(
+        &self,
+        expected: i32,
+        id: EntityId,
+        effect: Displacement,
+    ) -> Result<Displaced, SkirmishError> {
+        let mover = self.combatants[self.index(id)?];
+        if self.revision != expected {
+            return Err(SkirmishError::Stale);
+        }
+        let from = mover.position;
+        match effect {
+            Displacement::Teleport {
+                destination: to,
+                range_feet,
+            } => {
+                if !(1..=MAX_FEET).contains(&range_feet) {
+                    return Err(SkirmishError::InvalidDisplacement);
+                }
+                if to == from {
+                    return Err(SkirmishError::Unchanged);
+                }
+                let squares = from
+                    .x
+                    .abs_diff(to.x)
+                    .max(from.y.abs_diff(to.y))
+                    .max(from.z.abs_diff(to.z));
+                if squares > range_feet / FEET_PER_CELL {
+                    return Err(SkirmishError::OutOfRange);
+                }
+                self.landing(mover, to)?;
+                Ok(Displaced {
+                    path: vec![from, to],
+                    distance_feet: squares * FEET_PER_CELL,
+                    stopped_early: false,
+                })
+            }
+            Displacement::Force {
+                dx,
+                dy,
+                distance_feet,
+            } => {
+                if !(FEET_PER_CELL..=MAX_FEET).contains(&distance_feet)
+                    || !distance_feet.is_multiple_of(FEET_PER_CELL)
+                    || !(-1..=1).contains(&dx)
+                    || !(-1..=1).contains(&dy)
+                    || (dx, dy) == (0, 0)
+                {
+                    return Err(SkirmishError::InvalidDisplacement);
+                }
+                let path = self.terrain.push_path(
+                    from,
+                    mover.size,
+                    &self.others(mover),
+                    dx,
+                    dy,
+                    distance_feet / FEET_PER_CELL,
+                );
+                if path.len() < 2 {
+                    return Err(SkirmishError::BlockedPush);
+                }
+                let actual = (path.len() as u32 - 1) * FEET_PER_CELL;
+                Ok(Displaced {
+                    path,
+                    distance_feet: actual,
+                    stopped_early: actual < distance_feet,
+                })
+            }
+        }
+    }
+
+    pub fn displace(
+        &mut self,
+        expected: i32,
+        id: EntityId,
+        effect: Displacement,
+    ) -> Result<Displaced, SkirmishError> {
+        let outcome = self.preview_displacement(expected, id, effect)?;
+        let to = *outcome.path.last().ok_or(SkirmishError::Unchanged)?;
+        let index = self.index(id)?;
+        let revision = self.next_revision()?;
+        self.combatants[index].position = to;
+        self.revision = revision;
+        Ok(outcome)
+    }
+
     /// Set the movement rules aside for one creature. Reach, walls and enemies on the way do not
     /// matter, and placing spends nothing. It must still fit on free floor, because every other
     /// rule relies on that. The change and its log entry always happen together.
@@ -242,12 +412,7 @@ impl Skirmish {
         let mut after = before;
         let change = match ruling {
             Ruling::Place(to) => {
-                if !self.terrain.supports(to, before.size) {
-                    return Err(SkirmishError::Unsupported);
-                }
-                if !self.others(before).allow_stopping(to, before.size) {
-                    return Err(SkirmishError::Occupied);
-                }
+                self.landing(before, to)?;
                 after.position = to;
                 Change::Place {
                     from: before.position,
@@ -287,6 +452,7 @@ impl Skirmish {
 
 #[cfg(test)]
 mod tests {
+    mod special_tests;
     use super::*;
     use uuid::Uuid;
     use Side::*;
@@ -304,6 +470,7 @@ mod tests {
             size: Footprint::SINGLE,
             position: at(x, 0),
             remaining_feet: 30,
+            remaining_flight_feet: 0,
         }
     }
     fn hall(width: i32, depth: i32) -> SurfaceGraph {

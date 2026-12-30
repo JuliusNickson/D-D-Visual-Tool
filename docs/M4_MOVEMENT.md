@@ -27,7 +27,7 @@ For the graph and real template adapter run `cargo test --locked -p grid-engine 
 
 ## M4.2 walking exercise
 
-The [route finder](../crates/grid-engine/src/surface/routes.rs) uses Dijkstra search bounded by the remaining allowance. It breaks equal costs by logical (x, y, z) order and keeps the first equal predecessor. Each [walk turn](../crates/combat-core/src/walking.rs) owns the terrain, position, footprint, remaining feet, revision and current route tree. A preview reads that tree. A move validates the revision and destination, computes the next range, then replaces all affected state together. Two clients submitting the same revision can spend movement only once.
+The [route finder](../crates/grid-engine/src/surface/routes.rs) uses Dijkstra search bounded by the remaining allowance. For equal costs it prefers a shorter geometric path, then fewer turns, then a deterministic coordinate order. Each [walk turn](../crates/combat-core/src/walking.rs) owns the terrain, position, footprint, remaining feet, revision and current route tree. A preview reads that tree. A move validates the revision and destination, computes the next range, then replaces all affected state together. Two clients submitting the same revision can spend movement only once.
 
 Difficult terrain doubles the cost of entering a newly covered difficult square. A large token pays once per step even if it enters multiple difficult squares. Keeping a square covered does not charge it again. The Rust graph supports this overlay. The current map format has no difficulty field and the bundled tavern uses normal terrain.
 
@@ -78,7 +78,7 @@ Use `cargo test --locked -p server --test library walks::` to test real handlers
 
 A skirmish puts 1–32 saved profiles on a saved map. The [rules](../crates/combat-core/src/skirmish.rs) are pure and the [routes](../crates/server/src/library/skirmishes.rs) are local DM only. It needs PostgreSQL to start, because it copies one map revision and the listed profile revisions. After that it lives in memory. Later edits do not reach it, a new skirmish replaces it and an API restart clears it.
 
-Players are allies of players and enemies are allies of enemies. Width comes from the profile’s `sizeCells` and the allowance from its walking speed. The DM may move anyone in any order. Allowances do not refill until M5 adds turns.
+Players are allies of players and enemies are allies of enemies. Width comes from the profile’s `sizeCells`. Each combatant gets independent walking and flight allowances from `speeds.walk` and `speeds.fly`. The roster returns `speedFeet`, `remainingFeet`, `flightSpeedFeet` and `remainingFlightFeet`. The DM may move anyone in any order. Allowances do not refill until M5 adds turns.
 
 | Request | JSON and preconditions | Response |
 | --- | --- | --- |
@@ -90,18 +90,41 @@ Players are allies of players and enemies are allies of enemies. Width comes fro
 | `POST /api/v1/skirmishes/{id}/combatants/{who}/override` | `OverrideIntent` with one change, a reason and the current revision | 200 · `OverrideAccepted` with the log entry and every combatant |
 
 - One revision covers the whole skirmish. Any accepted move makes every older range and preview stale.
-- `passing` lists allied squares that a path can cross. Check each waypoint against `reachable` and `passing` together. Only `reachable` squares are destinations.
+- For walking, `passing` lists allied squares that a path can cross. For flight it also includes unsupported air. Check each waypoint against `reachable` and `passing` together. Only `reachable` squares are destinations.
 - `position` is the minimum x and y of a wide creature. Draw and pick the full square.
 - A move does not return the map again. Keep the `document` from the start or read response.
 - Starting returns 409 when the map or a profile has changed, and 422 with a path such as `combatants[2].at` when a creature does not fit or shares a space. A failed start keeps the current skirmish. The body limit is 16 KiB.
 - Moves return 422 for an occupied or unreachable square, 412 for a stale revision and 404 for an unknown combatant or replaced skirmish.
+
+### Special movement
+
+These local DM commands use the same skirmish revision as walking. Append each path to `/api/v1/skirmishes/{id}/combatants/{who}`. Every POST takes a JSON body of at most 1 KiB and a quoted `If-Match` header, for example `If-Match: "3"`. See the [generated types](../shared/protocol.ts) and [browser example](../apps/web/tests/skirmish.spec.ts).
+
+| Request | Example body | Preview or result |
+| --- | --- | --- |
+| `POST /teleport/preview` and `POST /teleport` | `{"destination":{"x":8,"y":3,"z":2},"rangeFeet":30}` | `DisplacementPreview` or `DisplacementAccepted` |
+| `POST /force/preview` and `POST /force` | `{"dx":1,"dy":0,"distanceFeet":15}` | `DisplacementPreview` or `DisplacementAccepted` |
+| `GET /flight/range` | None | `MoveRange` |
+| `POST /flight/preview` and `POST /flight/move` | `{"destination":{"x":8,"y":3,"z":2}}` | `MovePreview` or `MoveAccepted` |
+
+Preview leaves the revision and both balances alone. Confirmation validates the intent again, advances the revision once and returns all combatants. None of these commands creates an override entry. A missing revision returns 428, a stale one 412 and an illegal move 422. After a lost response, fetch the skirmish before attempting another action.
+
+**Teleport.** The DM supplies the ability range (1–1000 whole feet) and decides whether the destination is known or visible. Measure 5 ft times the largest absolute change in x, y or z between anchors. Ignore intervening geometry. The destination must differ from the start and fit the entire creature on free, supported floor.
+
+**Forced movement.** Target the creature being pushed. Each direction component is −1, 0 or 1, with at least one nonzero. Request 5–1000 ft in multiples of 5. Move in a straight line on the current level for 5 ft per step, including diagonals. Stop at the last clear square before any creature, blocked edge, prop, reserved stair or ramp run, drop or map boundary. Apply the full footprint and corner checks on every step. A blocked first step returns 422. A push never turns or triggers a fall.
+
+Both effects leave walking and flight untouched. The response contains `revision` and `result`. The latter reports actual `distanceFeet`, `stoppedEarly` and a `path` of cells including the start. A teleport has only two cells. A 15 ft push with a blocker two squares ahead returns a 5 ft path with `stoppedEarly: true`.
+
+**Flight.** The [air graph](../crates/grid-engine/src/surface/air.rs) allows eight horizontal directions or one vertical tick per step, each costing 5 ft of flight alone. It ignores difficult floor costs. Stay inside the captured map at z = −4 through 8. Walls, props, reserved runs and enemies block their authored layers. A vertical step may never pass through a floor. Horizontal corners and allied transit follow walking rules. Gaps can be crossed, but the whole footprint must land on free floor. Hovering and creature height are outside this prototype.
+
+Read flight paths as cumulative costs beginning at zero. Use `reachable` for landings and the union of `reachable` and `passing` for waypoints. An intermediate air cell may have no map surface. See [ADR-028 and ADR-029](DECISIONS.md) for the table choices and prototype limits.
 
 ### DM overrides
 
 An override is a separate command, so a normal move can never skip a rule by accident. It changes one creature in one of two ways ([ADR-027](DECISIONS.md)):
 
 - `place` puts it on any square where it fits. Distance, walls and enemies on the way do not matter, and no movement is spent.
-- `movement` sets its remaining feet to 0–1000, which may exceed its speed.
+- `movement` sets its remaining walking feet to 0–1000, which may exceed its speed.
 
 A creature still needs supported floor under its whole space and may not share it. Range, routes and occupancy rely on both.
 
@@ -128,4 +151,4 @@ The browser checks floor, props and overlap while placing. Rust decides at the s
 
 ### Remaining scope
 
-The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API and screen cover occupancy, footprints, saved terrain, movement and logged DM overrides. The rest of M4.3 is other movement types. Keep future player projections separate from this local DM exercise.
+The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API and screen cover occupancy, footprints, saved terrain, movement and logged DM overrides. The server also supports [special movement](#special-movement). Its skirmish controls are the next web task. Climbing and swimming need additional terrain data. Keep future player projections separate from this local DM exercise.

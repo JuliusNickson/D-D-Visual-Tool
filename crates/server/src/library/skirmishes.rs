@@ -4,8 +4,8 @@ use super::*;
 use crate::terrain::walking_graph;
 use combat_core::{
     skirmish::{
-        Change, Combatant, Override, Reason, Ruling, Side, Skirmish, SkirmishError, StartError,
-        MAX_COMBATANTS,
+        Change, Combatant, Displacement, Override, Reason, Ruling, Side, Skirmish, SkirmishError,
+        StartError, MAX_COMBATANTS,
     },
     EntityId,
 };
@@ -13,9 +13,10 @@ use grid_engine::surface::Footprint;
 use protocol::{
     profile::{ProfileKind, SavedProfile},
     skirmish::{
-        CombatantId, CombatantView, LoggedChange, MoveAccepted, MovePreview, MoveRange,
-        OverrideAccepted, OverrideChange, OverrideEntry, OverrideIntent, SkirmishId, SkirmishView,
-        StartSkirmish,
+        CombatantId, CombatantView, DisplacementAccepted, DisplacementPreview, DisplacementResult,
+        ForceIntent, LoggedChange, MoveAccepted, MovePreview, MoveRange, OverrideAccepted,
+        OverrideChange, OverrideEntry, OverrideIntent, SkirmishId, SkirmishView, StartSkirmish,
+        TeleportIntent,
     },
     template::{Issue, MapTemplate},
 };
@@ -24,6 +25,7 @@ use std::collections::{hash_map::Entry, HashMap};
 const MAX_START_BYTES: usize = 16 * 1024;
 /// Room for 200 characters written as JSON escapes.
 const MAX_OVERRIDE_BYTES: usize = 4 * 1024;
+const MAX_DISPLACEMENT_BYTES: usize = 1024;
 
 pub(super) struct Session {
     id: SkirmishId,
@@ -41,6 +43,7 @@ struct Label {
     emblem: protocol::profile::TokenEmblem,
     size_cells: u8,
     speed_feet: u32,
+    flight_speed_feet: u32,
 }
 
 impl Session {
@@ -58,6 +61,8 @@ impl Session {
                 position: cell(c.position),
                 speed_feet: label.speed_feet,
                 remaining_feet: c.remaining_feet,
+                flight_speed_feet: label.flight_speed_feet,
+                remaining_flight_feet: c.remaining_flight_feet,
             })
             .collect()
     }
@@ -113,6 +118,9 @@ fn failure(e: SkirmishError) -> Error {
         SkirmishError::Unsupported => {
             unprocessable("The creature does not fit on the floor there.")
         }
+        SkirmishError::InvalidDisplacement => unprocessable("Choose a range of 1–1000 ft or a unit push direction and a 5–1000 ft distance in 5 ft steps."),
+        SkirmishError::OutOfRange => unprocessable("That square is beyond the teleport range."),
+        SkirmishError::BlockedPush => unprocessable("The first square of the push is blocked."),
         SkirmishError::TooManyFeet => unprocessable("Movement left must be 0–1000 ft."),
         SkirmishError::Unchanged => unprocessable("That would not change anything."),
         SkirmishError::LogFull => {
@@ -187,6 +195,7 @@ pub(super) async fn start(
         }
         let profile = &source.document;
         let speed_feet = u32::from(profile.speeds.walk);
+        let flight_speed_feet = u32::from(profile.speeds.fly);
         roster.push(Combatant {
             id: EntityId(Uuid::new_v4()),
             side: match profile.kind {
@@ -196,6 +205,7 @@ pub(super) async fn start(
             size: Footprint::square(profile.size_cells).ok_or_else(Error::bad)?,
             position: position(placement.at),
             remaining_feet: speed_feet,
+            remaining_flight_feet: flight_speed_feet,
         });
         labels.push(Label {
             name: profile.name.clone(),
@@ -203,6 +213,7 @@ pub(super) async fn start(
             emblem: profile.emblem,
             size_cells: profile.size_cells,
             speed_feet,
+            flight_speed_feet,
         });
     }
     // Storage returns the document alone. Validate it again to recover its walking geometry.
@@ -250,7 +261,114 @@ pub(super) async fn read(
     Ok(respond(Status::OK, view.revision, view))
 }
 
-pub(super) async fn range(
+#[derive(Clone, Copy)]
+enum Travel {
+    Walk,
+    Flight,
+}
+
+#[derive(Clone, Copy)]
+enum Effect {
+    Teleport,
+    Force,
+}
+
+#[derive(Clone, Copy)]
+enum Operation {
+    Preview,
+    Commit,
+}
+
+pub(super) fn combatant_routes() -> Router<Editor> {
+    // The URL selects the rule and whether it can mutate. Neither is read from the body.
+    let travel = |mode| {
+        Router::new()
+            .route("/range", any(range))
+            .route("/preview", any(preview))
+            .route("/move", any(commit))
+            .layer(axum::Extension(mode))
+    };
+    let effect = |kind, op| any(displace).layer(axum::Extension((kind, op)));
+    travel(Travel::Walk)
+        .nest("/flight", travel(Travel::Flight))
+        .route(
+            "/teleport/preview",
+            effect(Effect::Teleport, Operation::Preview),
+        )
+        .route("/teleport", effect(Effect::Teleport, Operation::Commit))
+        .route("/force/preview", effect(Effect::Force, Operation::Preview))
+        .route("/force", effect(Effect::Force, Operation::Commit))
+        .route("/override", any(overrule))
+}
+
+async fn displace(
+    State(editor): State<Editor>,
+    Path((raw, who)): Path<(String, String)>,
+    axum::Extension((kind, op)): axum::Extension<(Effect, Operation)>,
+    req: Request,
+) -> Result<Response, Error> {
+    if req.method() != Method::POST {
+        return Err(Error::method());
+    }
+    let who = combatant(&who)?;
+    let expected = revision(req.headers())?;
+    let effect = match kind {
+        Effect::Teleport => {
+            let TeleportIntent {
+                destination,
+                range_feet,
+            } = input(req, MAX_DISPLACEMENT_BYTES).await?;
+            Displacement::Teleport {
+                destination: position(destination),
+                range_feet,
+            }
+        }
+        Effect::Force => {
+            let ForceIntent {
+                dx,
+                dy,
+                distance_feet,
+            } = input(req, MAX_DISPLACEMENT_BYTES).await?;
+            Displacement::Force {
+                dx,
+                dy,
+                distance_feet,
+            }
+        }
+    };
+    let mut slot = editor.skirmish.lock().await;
+    let session = current(&mut slot, &raw)?;
+    let outcome = match op {
+        Operation::Preview => session.state.preview_displacement(expected, who, effect),
+        Operation::Commit => session.state.displace(expected, who, effect),
+    }
+    .map_err(failure)?;
+    let result = DisplacementResult {
+        path: outcome.path.into_iter().map(cell).collect(),
+        distance_feet: outcome.distance_feet,
+        stopped_early: outcome.stopped_early,
+    };
+    let revision = session.state.revision();
+    Ok(match op {
+        Operation::Preview => respond(
+            Status::OK,
+            revision,
+            DisplacementPreview { revision, result },
+        ),
+        Operation::Commit => respond(
+            Status::OK,
+            revision,
+            DisplacementAccepted {
+                revision,
+                result,
+                combatants: session.combatants(),
+            },
+        ),
+    })
+}
+
+async fn range(
+    axum::Extension(mode): axum::Extension<Travel>,
     State(editor): State<Editor>,
     Path((raw, who)): Path<(String, String)>,
     req: Request,
@@ -261,7 +379,11 @@ pub(super) async fn range(
     let who = combatant(&who)?;
     let mut slot = editor.skirmish.lock().await;
     let state = &current(&mut slot, &raw)?.state;
-    let routes = state.range(who).map_err(failure)?;
+    let routes = match mode {
+        Travel::Walk => state.range(who),
+        Travel::Flight => state.flight_range(who),
+    }
+    .map_err(failure)?;
     let view = MoveRange {
         revision: state.revision(),
         reachable: routes.reachable().map(point).collect(),
@@ -270,7 +392,8 @@ pub(super) async fn range(
     Ok(respond(Status::OK, view.revision, view))
 }
 
-pub(super) async fn preview(
+async fn preview(
+    axum::Extension(mode): axum::Extension<Travel>,
     State(editor): State<Editor>,
     Path((raw, who)): Path<(String, String)>,
     req: Request,
@@ -278,10 +401,12 @@ pub(super) async fn preview(
     let who = combatant(&who)?;
     let (revision, to) = intent(req).await?;
     let mut slot = editor.skirmish.lock().await;
-    let path = current(&mut slot, &raw)?
-        .state
-        .preview(revision, who, to)
-        .map_err(failure)?;
+    let state = &current(&mut slot, &raw)?.state;
+    let path = match mode {
+        Travel::Walk => state.preview(revision, who, to),
+        Travel::Flight => state.preview_flight(revision, who, to),
+    }
+    .map_err(failure)?;
     let path = path.into_iter().map(point).collect();
     Ok(respond(
         Status::OK,
@@ -290,7 +415,8 @@ pub(super) async fn preview(
     ))
 }
 
-pub(super) async fn commit(
+async fn commit(
+    axum::Extension(mode): axum::Extension<Travel>,
     State(editor): State<Editor>,
     Path((raw, who)): Path<(String, String)>,
     req: Request,
@@ -299,7 +425,11 @@ pub(super) async fn commit(
     let (expected, to) = intent(req).await?;
     let mut slot = editor.skirmish.lock().await;
     let session = current(&mut slot, &raw)?;
-    let path = session.state.walk(expected, who, to).map_err(failure)?;
+    let path = match mode {
+        Travel::Walk => session.state.walk(expected, who, to),
+        Travel::Flight => session.state.fly(expected, who, to),
+    }
+    .map_err(failure)?;
     let accepted = MoveAccepted {
         revision: session.state.revision(),
         path: path.into_iter().map(point).collect(),

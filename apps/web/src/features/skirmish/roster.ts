@@ -24,6 +24,7 @@ export type Placed = Space & {
   kind: ProfileKind
   emblem: TokenEmblem
   speedFeet: number
+  flightSpeedFeet: number
 }
 
 export function cellsOf({ at, sizeCells }: Space): MapCell[] {
@@ -55,7 +56,7 @@ export function openFloor({ mapData }: MapTemplate) {
 
 export function placeProfile({ id, revision, document }: SavedProfile, at: MapCell, key: string): Placed {
   const { name, kind, emblem, sizeCells, speeds } = document
-  return { key, at, profileId: id, profileRevision: revision, name, kind, emblem, sizeCells, speedFeet: speeds.walk }
+  return { key, at, profileId: id, profileRevision: revision, name, kind, emblem, sizeCells, speedFeet: speeds.walk, flightSpeedFeet: speeds.fly }
 }
 
 const whole = (v: unknown, min: number, max = Number.MAX_SAFE_INTEGER): v is number =>
@@ -67,6 +68,7 @@ function checkedCombatant(v: unknown, floors: Set<string>): CombatantView {
   const emblem = record(v) && emblems.find(e => e === v.emblem)
   if (!record(v) || !kind || !emblem || !id(v.id) || typeof v.name !== 'string' || !v.name.trim() || [...v.name].length > 80
     || !whole(v.sizeCells, 1, 4) || !whole(v.speedFeet, 0, MAX_FEET) || !whole(v.remainingFeet, 0, MAX_FEET)
+    || !whole(v.flightSpeedFeet, 0, MAX_FEET) || !whole(v.remainingFlightFeet, 0, v.flightSpeedFeet)
     || !record(v.position)) throw new Error('Unexpected creature.')
   const { x, y, z } = v.position
   if (!whole(x, 0, 39) || !whole(y, 0, 39) || !whole(z, -4, 8)) throw new Error('Unexpected creature position.')
@@ -74,7 +76,8 @@ function checkedCombatant(v: unknown, floors: Set<string>): CombatantView {
   if (!cellsOf({ at: position, sizeCells: v.sizeCells }).every(c => floors.has(coord(c))))
     throw new Error('Unexpected creature position.')
   return { id: v.id, name: v.name, kind, emblem, sizeCells: v.sizeCells, position,
-    speedFeet: v.speedFeet, remainingFeet: v.remainingFeet }
+    speedFeet: v.speedFeet, remainingFeet: v.remainingFeet,
+    flightSpeedFeet: v.flightSpeedFeet, remainingFlightFeet: v.remainingFlightFeet }
 }
 
 function checkedRoster(v: unknown, { mapData }: MapTemplate): CombatantView[] {
@@ -127,7 +130,8 @@ export function checkedStart(v: unknown, map: SavedTemplate, placed: readonly Pl
   const view = checkedSkirmish(v)
   if (view.revision !== 1 || view.overrides.length || view.templateId !== map.id || view.sourceRevision !== map.revision
     || view.combatants.length !== placed.length || view.combatants.some((c, i) => c.kind !== placed[i].kind
-      || c.sizeCells !== placed[i].sizeCells || coord(c.position) !== coord(placed[i].at) || c.remainingFeet !== c.speedFeet))
+      || c.sizeCells !== placed[i].sizeCells || coord(c.position) !== coord(placed[i].at) || c.remainingFeet !== c.speedFeet
+      || c.flightSpeedFeet !== placed[i].flightSpeedFeet || c.remainingFlightFeet !== c.flightSpeedFeet))
     throw new Error('Unexpected skirmish response.')
   return view
 }
@@ -195,7 +199,8 @@ export function checkedRoute(v: unknown, view: SkirmishView, range: MoveRange, w
 function checkedChange(v: unknown, view: SkirmishView, who: string, change: Partial<CombatantView>) {
   const combatants = checkedRoster(v, view.document)
   const expected = view.combatants.map(c => c.id === who ? { ...c, ...change } : c)
-  const print = (c: CombatantView) => [c.id, c.name, c.kind, c.emblem, c.sizeCells, coord(c.position), c.speedFeet, c.remainingFeet].join()
+  const print = (c: CombatantView) => [c.id, c.name, c.kind, c.emblem, c.sizeCells, coord(c.position), c.speedFeet, c.remainingFeet,
+    c.flightSpeedFeet, c.remainingFlightFeet].join()
   if (combatants.length !== expected.length || combatants.some((c, i) => print(c) !== print(expected[i])))
     throw new Error('Unexpected move response.')
   return combatants

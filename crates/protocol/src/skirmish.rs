@@ -42,6 +42,8 @@ pub struct CombatantView {
     pub position: MapCell,
     pub speed_feet: u32,
     pub remaining_feet: u32,
+    pub flight_speed_feet: u32,
+    pub remaining_flight_feet: u32,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
@@ -76,6 +78,42 @@ pub struct MovePreview {
 pub struct MoveAccepted {
     pub revision: i32,
     pub path: Vec<WalkPoint>,
+    pub combatants: Vec<CombatantView>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TeleportIntent {
+    pub destination: MapCell,
+    pub range_feet: u32,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ForceIntent {
+    pub dx: i32,
+    pub dy: i32,
+    pub distance_feet: u32,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplacementResult {
+    pub path: Vec<MapCell>,
+    pub distance_feet: u32,
+    pub stopped_early: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+pub struct DisplacementPreview {
+    pub revision: i32,
+    pub result: DisplacementResult,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+pub struct DisplacementAccepted {
+    pub revision: i32,
+    pub result: DisplacementResult,
     pub combatants: Vec<CombatantView>,
 }
 
@@ -138,6 +176,11 @@ pub(crate) fn declarations() -> String {
         MoveRange::decl(),
         MovePreview::decl(),
         MoveAccepted::decl(),
+        TeleportIntent::decl(),
+        ForceIntent::decl(),
+        DisplacementResult::decl(),
+        DisplacementPreview::decl(),
+        DisplacementAccepted::decl(),
         OverrideChange::decl(),
         OverrideIntent::decl(),
         LoggedChange::decl(),
