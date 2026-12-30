@@ -41,7 +41,7 @@ export function SceneLabel({ text, group, token }: {
     const top = Math.round((1 - point.y) * size.height / 2 - camera.zoom * 0.5 - 3)
     const transform = `translate(${left}px, ${top}px) translate(-50%, -100%)`
     if (element.style.transform !== transform) element.style.transform = transform
-    element.style.visibility = ''
+    element.style.visibility = node.visible ? '' : 'hidden'
   })
   return null
 }

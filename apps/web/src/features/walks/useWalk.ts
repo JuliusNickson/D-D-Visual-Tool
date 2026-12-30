@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { MapCell, WalkView } from '../../../../../shared/protocol'
+import type { MapCell, WalkPoint, WalkView } from '../../../../../shared/protocol'
 import { LibraryFailure, uuid } from '../../services/localEditor'
 import { cellKey, costTo, localWalks } from './walks'
 
@@ -17,6 +17,7 @@ function remembered() {
 }
 
 export type Note = { tone: 'status' | 'alert'; text: string }
+type Outcome = { view: WalkView; note: Note; path?: WalkPoint[] }
 
 /** Server state for one walk. `target` is the tile to measure, `asked` when the DM chose it. */
 export function useWalk(aim: (view: WalkView) => { target: MapCell | null; asked: boolean }, place: (cell: MapCell) => string) {
@@ -69,11 +70,11 @@ export function useWalk(aim: (view: WalkView) => { target: MapCell | null; asked
 
   const move = useMutation({
     ...{ retry: false, networkMode: 'always' } as const,
-    mutationFn: async ({ view, to }: { view: WalkView; to: MapCell }): Promise<{ view: WalkView; note: Note }> => {
+    mutationFn: async ({ view, to }: { view: WalkView; to: MapCell }): Promise<Outcome> => {
       if (!api) throw new Error('Reconnect to the local API.')
       try {
-        const { view: next } = await api.move(view, to)
-        return { view: next, note: { tone: 'status', text: 'Moved ' + (view.remainingFeet - next.remainingFeet) + ' ft to '
+        const { view: next, path } = await api.move(view, to)
+        return { view: next, path, note: { tone: 'status', text: 'Moved ' + (view.remainingFeet - next.remainingFeet) + ' ft to '
           + place(to) + '. ' + next.remainingFeet + ' ft left.' } }
       } catch (e) {
         if (status(e) === 422 || status(e) === 404) throw e
@@ -107,9 +108,12 @@ export function useWalk(aim: (view: WalkView) => { target: MapCell | null; asked
   const unsure = current.isError || (move.isError && status(move.error) !== 422)
   const busy = start.isPending || move.isPending || current.isFetching
   const path = preview.data?.path
+  // Only an accepted reply carries a route to walk. Every recovered position snaps instead.
+  const accepted = move.data?.view.id === view?.id && move.data?.view.revision === view?.revision ? move.data?.path : undefined
+  const travelled = useMemo(() => accepted?.map(p => p.cell) ?? [], [accepted])
 
   return {
-    session, view, busy, expired, unsure, note, path,
+    session, view, busy, expired, unsure, note, path, travelled,
     opening: !!id && current.isPending && !session.isError && api !== null,
     readError: current.error,
     moving: move.isPending,

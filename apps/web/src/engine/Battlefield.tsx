@@ -233,7 +233,7 @@ function BattlefieldScene({
         <BlockedCells cells={scene.blocked} />
         {scene.template && <TemplateObjects details={scene.template} />}
         {scene.tokens.map((token) => (
-          <TokenView key={token.id} token={token} selected={selectedTokenId === token.id} reducedMotion={reducedMotion || !!tool} />
+          <TokenView key={token.id} token={token} selected={selectedTokenId === token.id} reducedMotion={reducedMotion} />
         ))}
       </Suspense>
       {hoverCell && (!selectedCell || !sameCell(hoverCell, selectedCell)) ? <TileHighlight cell={hoverCell} tone="hover" /> : null}

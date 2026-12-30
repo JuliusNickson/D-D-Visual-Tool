@@ -132,6 +132,16 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 - Web lint, type checking, 83 unit tests and production build passed with the existing battlefield size warning. Rust formatting and 44 workspace tests passed. Clippy was not rerun.
 - Default Playwright passed 31 and skipped 15. The fresh demo API run passed 33 and skipped 13, including shared movement. The editor API run passed 35 and skipped 11. The nine PostgreSQL browser workflows and five PostgreSQL integration tests were not run. They need a disposable database.
 
+## M4.3 — confirmed movement
+
+**Web animation on `feature/m4-3-walk-animation`, stacked on the unmerged M4.2 overlay. The Rust half has not started, so M4.3 is not complete.**
+
+- [Walk practice](../apps/web/src/features/walks) moves the walker through each waypoint of the path returned by an accepted move, including both stair flights. A second accepted move continues from the first. Rejected, stale, lost and refreshed results place the walker without animation. Reduced motion does the same.
+- A walk stays visible until it reaches its floor, and changing floors does not replay it. While walking, the token ignores the pointer because its cell is already the destination.
+- This also fixes a label that could stay on the previous tile after a move without animation.
+- Checks: 85 unit tests, lint, typecheck and build passed. Against isolated APIs without a database, the walking configuration passed 39 browser tests and skipped 11. The live demo configuration passed 36 and skipped 14. The five movement tests most sensitive to timing passed 12 repeats each. Rust checks were not repeated because no Rust changed. The PostgreSQL browser workflows were not run.
+- Not covered: occupancy, large footprints, movement types, saved terrain with combatants, and overrides. The walk contract has no fields for them.
+
 ## Next task
 
-**Codex reviews the [M4.2 overlay](CURSOR_HANDOFF.md#next-web-work--m4-movement)** against the two-floor example, and runs the PostgreSQL browser workflows. M4.3 then combines saved map and combatant snapshots. Keep the M1 demo separate and the M2 test viewer read-only.
+**Codex reviews the [M4.2 overlay](CURSOR_HANDOFF.md#next-web-work--m4-movement)** against the two-floor example, and runs the PostgreSQL browser workflows. Review the [M4.3 animation](#m43--confirmed-movement) with it. Codex then adds the M4.3 contract for saved map and combatant snapshots, occupancy, footprints, movement types and overrides. Keep the M1 demo separate and the M2 test viewer read-only.

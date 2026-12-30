@@ -52,13 +52,14 @@ export default function WalkPractice() {
     return { ...scene, template: scene.template && { ...scene.template, spawns: [] }, notice: 'Practice only' }
   }, [level])
   const position = view?.position
+  const route = walk.travelled
   const scene = useMemo(() => {
-    const walker: SceneToken[] = position && (level === null || level === position.z) ? [{
+    const walker: SceneToken[] = position ? [{
       id: 'walker', name: 'Walker', team: 'ally', role: 'walker', cell: position, facingYaw: 0,
-      assetId: 'token_base_generic', controllable: false,
+      assetId: 'token_base_generic', controllable: false, route, hidden: level !== null && level !== position.z,
     }] : []
     return { ...base, tokens: walker }
-  }, [base, level, position])
+  }, [base, level, position, route])
 
   function choose(cell: MapCell | null) {
     if (!view || walk.busy) return

@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { lanternTavern } from '../../../shared/lantern-tavern'
 import { cameraOffset } from '../src/engine/cameraPose'
 import { cellCenter, type GridCell } from '../src/engine/coordinates'
@@ -22,4 +22,21 @@ export async function project(canvas: Locator, view: View, cell: GridCell, dx = 
   const up = cameraOffset(view.polar - Math.PI / 2, view.yaw, 1)
   const dot = (axis: number[]) => axis.reduce((sum, value, i) => sum + value * offset[i], 0)
   return { x: rect.width / 2 + dot(right) * zoom, y: rect.height / 2 - dot(up) * zoom }
+}
+
+/** Records where the walker's label is drawn on every frame. The label follows the animated token. */
+export async function watchWalker(page: Page) {
+  await page.evaluate(() => {
+    const spots: { x: number; y: number }[] = []
+    Object.assign(window, { walkerSpots: spots })
+    const look = () => {
+      const label = document.querySelector<HTMLElement>('.token-label[data-token-id=walker]')
+      const at = label && label.style.visibility !== 'hidden' && /translate\((-?\d+)px, (-?\d+)px\)/.exec(label.style.transform)
+      const last = spots.at(-1)
+      if (at && (last?.x !== Number(at[1]) || last.y !== Number(at[2]))) spots.push({ x: Number(at[1]), y: Number(at[2]) })
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  return () => page.evaluate((): Spot[] => 'walkerSpots' in window ? window.walkerSpots as Spot[] : [])
 }
