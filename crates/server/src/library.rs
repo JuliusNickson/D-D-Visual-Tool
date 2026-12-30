@@ -1,6 +1,7 @@
 //! Opt-in, single-DM development routes. Never mount these on the demo sockets.
 mod practice;
 mod profiles;
+mod walks;
 use axum::{
     body::to_bytes,
     extract::{Path, Query, Request, State},
@@ -24,6 +25,7 @@ use uuid::Uuid;
 pub struct Editor {
     port: u16,
     key: Uuid,
+    walk: Arc<Mutex<Option<walks::Session>>>,
     practice: Arc<Mutex<Option<practice::Session>>>,
     encounter: Arc<Mutex<Option<Arc<TestEncounter>>>>,
 }
@@ -35,6 +37,7 @@ impl Editor {
             key: Uuid::new_v4(),
             encounter: Arc::default(),
             practice: Arc::default(),
+            walk: Arc::default(),
         })
     }
 
@@ -175,6 +178,10 @@ pub fn routes(db: Option<PgPool>, editor: Editor) -> Router {
         )
         .merge(
             Router::new()
+                .route("/api/v1/walks", any(walks::start))
+                .route("/api/v1/walks/{id}", any(walks::read))
+                .route("/api/v1/walks/{id}/preview", any(walks::preview))
+                .route("/api/v1/walks/{id}/move", any(walks::commit))
                 .route("/api/v1/practice/{id}", any(practice::read))
                 .route("/api/v1/practice/{id}/damage", any(practice::damage))
                 .route("/api/v1/test-encounters/{id}", any(read_encounter))
