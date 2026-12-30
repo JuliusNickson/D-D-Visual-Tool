@@ -148,7 +148,8 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 - The [skirmish screen](M4_MOVEMENT.md#skirmish-screen) chooses a saved map, places saved profiles and shows the running skirmish. Wide creatures are drawn and picked at full size. Walk practice now shares its tile aiming and behaves as before.
 - Checks for the screen: web lint, typecheck, 108 unit tests and build passed. The database browser run passed 37. The live demo run passed 41 and skipped 19. No Rust or contract change, so Rust tests were not repeated.
 - Creatures now move on the [skirmish screen](M4_MOVEMENT.md#skirmish-screen) with a range, ruler, confirmation and animation. Real API tests cover passing an ally on the stairs, an enemy blocking them, a 2×2 creature stepping onto its own space, split movement, a second tab, a lost reply and a replaced skirmish. Clicking a wide creature now reports the tile under the pointer.
-- Checks for movement on the screen: web lint, typecheck, 121 unit tests and build passed. The database browser run passed 42. The live demo run passed 41 and skipped 24. No Rust or contract change, so Rust tests were not repeated.
+- Routes no longer zigzag. Among equally cheap routes the [search](../crates/grid-engine/src/surface/routes.rs) now takes the shortest, then the straightest. Costs, reachable squares and the contract are unchanged. Walk practice uses the same search.
+- Checks for movement and routes: formatting, Clippy and all 68 Rust tests passed, including 6 against disposable PostgreSQL 16. Web lint, typecheck, 121 unit tests and build passed. The database browser run passed 42. The live demo run passed 41 and skipped 24.
 - Not covered: movement types and overrides.
 
 ## Next task

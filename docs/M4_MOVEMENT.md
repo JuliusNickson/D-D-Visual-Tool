@@ -7,6 +7,7 @@ The [map validator](../crates/protocol/src/template/validation.rs) records suppo
 - Coordinates are logical cells. One tick of z is 5 ft. A different z always means a different surface, even at the same x and y.
 - Anchor a square token at its minimum x and y. Every square of its 1×1 through 4×4 footprint needs support at the same z. Intact walls and closed doors block in either direction. Tokens cannot straddle them. Broken walls and open doors allow movement. Crates and the entire rotated table block placement. Spawn markers leave floor space available.
 - A cardinal or diagonal step costs **5 ft**. For a diagonal, both orthogonal routes around the corner must be valid for the whole token, including all four edges and both intermediate placements.
+- Many routes tie because diagonals cost the same. Among the cheapest, the server takes the shortest on the map, then the one with the fewest turns, then a fixed coordinate order. A straight line through an ally therefore beats an equally cheap detour.
 - Stairs and ramps cost **5 ft per horizontal square traveled**. Each M2 flight spans two squares and costs **10 ft** in either direction. A flight links its two landings. The run between them is reserved, so a walker cannot stop halfway. Each flight is one square wide.
 - M1 keeps its flat, cardinal-only Scout demo. Maps still edits terrain and the M2 test encounter remains read-only. This graph handles static floor support. Creature height, headroom, occupancy, special movement and overrides need separate checks.
 
