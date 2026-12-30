@@ -130,7 +130,7 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 - Scripted browser tests cover keyboard-only use, cancellation, blocked tiles, 422, 412, 404, late previews, repeated input, lost replies, a disabled editor and a 375-pixel screen.
 - Fixed map labels that could stay in the canvas corner on a still screen, because creating a label did not request a frame.
 - Web lint, type checking, 83 unit tests and production build passed with the existing battlefield size warning. Rust formatting and 44 workspace tests passed. Clippy was not rerun.
-- Default Playwright passed 31 and skipped 15. The fresh demo API run passed 33 and skipped 13, including shared movement. The editor API run passed 35 and skipped 11. The nine PostgreSQL browser workflows and five PostgreSQL integration tests were not run because no database was available.
+- Default Playwright passed 31 and skipped 15. The fresh demo API run passed 33 and skipped 13, including shared movement. The editor API run passed 35 and skipped 11. The nine PostgreSQL browser workflows and five PostgreSQL integration tests were not run. They need a disposable database.
 
 ## Next task
 
