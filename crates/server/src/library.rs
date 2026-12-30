@@ -186,21 +186,9 @@ pub fn routes(db: Option<PgPool>, editor: Editor) -> Router {
         .merge(
             Router::new()
                 .route("/api/v1/skirmishes/{id}", any(skirmishes::read))
-                .route(
-                    "/api/v1/skirmishes/{id}/combatants/{who}/range",
-                    any(skirmishes::range),
-                )
-                .route(
-                    "/api/v1/skirmishes/{id}/combatants/{who}/preview",
-                    any(skirmishes::preview),
-                )
-                .route(
-                    "/api/v1/skirmishes/{id}/combatants/{who}/move",
-                    any(skirmishes::commit),
-                )
-                .route(
-                    "/api/v1/skirmishes/{id}/combatants/{who}/override",
-                    any(skirmishes::overrule),
+                .nest(
+                    "/api/v1/skirmishes/{id}/combatants/{who}",
+                    skirmishes::combatant_routes(),
                 )
                 .route("/api/v1/walks", any(walks::start))
                 .route("/api/v1/walks/{id}", any(walks::read))

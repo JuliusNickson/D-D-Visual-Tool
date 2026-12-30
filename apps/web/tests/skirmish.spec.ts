@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { TOP_POLAR, defaultPose } from '../src/engine/cameraPose'
 import { lanternTavern } from '../../../shared/lantern-tavern'
-import type { CharacterProfile, MapCell, MapTemplate, MoveAccepted, MoveRange, SavedProfile, SavedTemplate,
+import type { CharacterProfile, DisplacementPreview, DisplacementAccepted, ForceIntent, TeleportIntent, MapCell, MapTemplate, MoveAccepted, MovePreview, MoveRange, SavedProfile, SavedTemplate,
   SkirmishView, StartSkirmish } from '../../../shared/protocol'
 import { project, watchWalker } from './tavern-view'
 
@@ -235,6 +235,44 @@ test.describe('with saved maps and profiles', () => {
   }
   const foot = { x: 8, y: 8, z: 0 }
   const landing = { x: 8, y: 6, z: 1 }
+
+  test('the DM can preview and apply a push, teleport and flight with separate allowances', async ({ page }) => {
+    const s = await seed(page)
+    const flyer = await api<SavedProfile>(page, { url: '/api/v1/profiles', method: 'POST',
+      body: profile('Swift ' + s.tag, { speeds: { walk: 30, fly: 40, swim: 0, climb: 0, burrow: 0 } }) })
+    const at = (x: number, y: number, z = 0) => ({ x, y, z })
+    const view = await begin(page, s, [[flyer, at(1, 8)], [s.hero, at(4, 8)]])
+    const root = '/api/v1/skirmishes/' + view.id
+    const base = root + '/combatants/' + view.combatants[0].id
+    const post = <T>(suffix: string, body: object, revision: number) =>
+      api<T>(page, { url: base + suffix, method: 'POST', body, revision })
+    const push: ForceIntent = { dx: 1, dy: 0, distanceFeet: 20 }
+    const measured = await post<DisplacementPreview>('/force/preview', push, 1)
+    expect(measured.result).toEqual({ path: [at(1, 8), at(2, 8), at(3, 8)], distanceFeet: 10, stoppedEarly: true })
+    const pushed = await post<DisplacementAccepted>('/force', push, 1)
+    expect(pushed.result).toEqual(measured.result)
+    const jump: TeleportIntent = { destination: at(8, 3, 2), rangeFeet: 25 }
+    const target = await post<DisplacementPreview>('/teleport/preview', jump, 2)
+    const jumped = await post<DisplacementAccepted>('/teleport', jump, 2)
+    expect(jumped.result).toEqual(target.result)
+    expect(jumped.combatants[0]).toMatchObject({ position: jump.destination, remainingFeet: 30, remainingFlightFeet: 40 })
+    const range = await api<MoveRange>(page, { url: base + '/flight/range', method: 'GET' })
+    const destination = at(8, 3)
+    const preview = await post<MovePreview>('/flight/preview', { destination }, 3)
+    const last = preview.path[preview.path.length - 1]
+    expect(range.reachable).toContainEqual(last)
+    expect(preview.path.some(p => range.passing.some(c => c.cell.z === p.cell.z &&
+      c.cell.x === p.cell.x && c.cell.y === p.cell.y))).toBe(true)
+    const landed = await post<MoveAccepted>('/flight/move', { destination }, 3)
+    expect(landed.path).toEqual(preview.path)
+    expect(landed.combatants[0]).toMatchObject({ position: destination, remainingFeet: 30,
+      remainingFlightFeet: 40 - last.costFeet })
+    expect(landed.combatants[1]).toEqual(view.combatants[1])
+    const current = await api<SkirmishView>(page, { url: root, method: 'GET' })
+    expect(current).toMatchObject({ revision: 4, combatants: landed.combatants, overrides: [] })
+    await resume(page, current)
+    await expect(page.locator('.token-label', { hasText: flyer.document.name })).toHaveAttribute('data-cell', '8,3,0')
+  })
 
   test('a creature walks past an ally on the stairs, and a second tab catches up', async ({ page, context }) => {
     const s = await seed(page)

@@ -2,7 +2,17 @@
 
 Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as a regression test.
 
-## Next web work — M4 movement
+## Special movement controls
+
+**Next task for Cursor on `/battlefield/skirmish`.** The [server contract](M4_MOVEMENT.md#special-movement) and [generated types](../shared/protocol.ts) are ready. The [browser contract test](../apps/web/tests/skirmish.spec.ts) calls the editor directly. Add visible controls and test them through the UI. Keep the existing walking, DM override and recovery flows usable.
+
+1. In [Overview](../apps/web/src/features/skirmish/Overview.tsx) show walking and flight remaining separately, including a clear state for creatures without flight. Keep **DM override** separate. Its movement adjustment changes walking alone.
+2. Extend [useMoves](../apps/web/src/features/skirmish/useMoves.ts) with explicit modes. For **Teleport**, ask for a range in feet and a destination. For **Push**, select the affected creature, a grid direction and a distance in 5 ft steps. Preview with `localEditor` using the current revision. Show the actual destination and distance, including `stoppedEarly`. Require confirmation before sending the same intent. Neither command spends movement.
+3. For **Fly**, use `/flight/range`, `/flight/preview` and `/flight/move`. Extend the [roster validators](../apps/web/src/features/skirmish/roster.ts) for each response. The walking checks assume support. Flight may use `passing` air waypoints without floor. Validate their footprint within the board and z = −4 through 8. Only `reachable` cells are legal landings. Match cumulative costs to the server range and check that only the mover’s flight balance decreases.
+4. Discard previews on a new selection, mode, intent or revision. Place a confirmed teleport directly. Animate a push only up to its actual stop and a flight along its accepted path. Respect reduced motion. A 422 keeps the previous state. Reload after 412 or a lost reply without replaying or resending a command.
+5. Add keyboard, narrow-screen and real API tests. Cover a partial push, a blocked first step, teleport range, an unsupported landing, an air waypoint, switching modes after spending, stale responses and cancellation. Verify an unchanged override log. Run the [browser checks](../README.md#live-browser-checks) and update [project status](PROJECT_STATUS.md#next-task).
+
+## Movement regression checks
 
 Follow the [M4 sequence](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). The [walking graph and confirmed costs](M4_MOVEMENT.md) are in Rust. Keep the web preview aligned with the generated contract.
 
@@ -12,7 +22,7 @@ Follow the [M4 sequence](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). 
 
 ### Web acceptance checks
 
-- **M4.3 animation is merged in [PR #20](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/20).** A scene token’s `route` holds confirmed cells to walk once. [TokenView](../apps/web/src/engine/TokenView.tsx) glides directly when it is omitted, which the live room relies on. Other movement types need generated types before web work starts.
+- **M4.3 animation is merged in [PR #20](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/20).** A scene token’s `route` holds confirmed cells to walk once. [TokenView](../apps/web/src/engine/TokenView.tsx) glides directly when it is omitted, which the live room relies on. Use direct placement for teleports and recovered positions.
 - **The [skirmish screen](M4_MOVEMENT.md#skirmish-screen) moves creatures.** [useMoves](../apps/web/src/features/skirmish/useMoves.ts) holds the range, route, confirmation and DM override. [OverridePanel](../apps/web/src/features/skirmish/OverridePanel.tsx) is the override form. [roster.ts](../apps/web/src/features/skirmish/roster.ts) checks every reply: a stop comes from `reachable`, a waypoint from `reachable` or `passing`, and a move may change only its creature. [Real API tests](../apps/web/tests/skirmish.spec.ts) cover it. [TokenView](../apps/web/src/engine/TokenView.tsx) already centers wide creatures along it. [useTileAim](../apps/web/src/features/walks/useTileAim.ts) and [RouteOverlay](../apps/web/src/features/walks/WalkOverlay.tsx) are shared with Walk practice.
 - Read the [endpoint table](M4_MOVEMENT.md#contract) and [working browser example](../apps/web/tests/walking-contract.spec.ts). Import the generated walk types. Use `localEditor()` and runtime validation. A disabled editor leaves offline preview usable.
 - Start only when the DM asks. Opening the screen or replaying a React effect must never replace an active walk. Draw the walker at `view.position` and highlights from `view.reachable`. Key each cell by all three coordinates. Exclude overlays from picking.

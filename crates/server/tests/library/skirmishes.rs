@@ -166,7 +166,7 @@ async fn saved_profiles_share_the_tavern_stairs_with_allies_but_not_enemies() {
     assert_eq!(
         team[2],
         json!({"id":team[2]["id"],"name":"Ogre","kind":"enemy","emblem":"wolf","sizeCells":2,
-            "position":at(1, 7, 0),"speedFeet":40,"remainingFeet":40})
+            "position":at(1, 7, 0),"speedFeet":40,"remainingFeet":40,"flightSpeedFeet":60,"remainingFlightFeet":60})
     );
     let url = format!("/api/v1/skirmishes/{}", view["id"].as_str().unwrap());
     let who = |i: usize| format!("{url}/combatants/{}", team[i]["id"].as_str().unwrap());
@@ -367,6 +367,164 @@ async fn saved_profiles_share_the_tavern_stairs_with_allies_but_not_enemies() {
             .1,
         range
     );
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn special_moves_require_local_access_and_strict_versioned_intents() {
+    let c = Client::new(None).await;
+    let root = format!(
+        "/api/v1/skirmishes/{}/combatants/{}",
+        Uuid::new_v4(),
+        Uuid::new_v4()
+    );
+    for suffix in [
+        "teleport",
+        "teleport/preview",
+        "force",
+        "force/preview",
+        "flight/preview",
+        "flight/move",
+        "flight/range",
+    ] {
+        let path = format!("{root}/{suffix}");
+        let get = suffix == "flight/range";
+        let mut req = c
+            .request(if get { "GET" } else { "POST" }, &path)
+            .body(Body::empty())
+            .unwrap();
+        req.headers_mut().remove("authorization");
+        let denied = c.router.clone().oneshot(req).await.unwrap();
+        assert_eq!(denied.status(), 404);
+        assert_eq!(denied.headers()["cache-control"], "no-store");
+        assert_eq!(c.call("DELETE", &path, None, "").await.0, 405);
+        if get {
+            continue;
+        }
+        assert_eq!(c.call("POST", &path, None, "{}").await.0, 428);
+        assert_eq!(c.call("POST", &path, ONE, &" ".repeat(1025)).await.0, 413);
+        let body = if suffix.starts_with("teleport") {
+            json!({"rangeFeet":30,"destination":at(1,2,0)})
+        } else if suffix.starts_with("force") {
+            json!({"dx":1,"dy":0,"distanceFeet":10})
+        } else {
+            json!({"destination":at(1,2,0)})
+        };
+        assert_eq!(c.call("POST", &path, ONE, &body.to_string()).await.0, 404);
+        for key in [
+            "remainingFeet",
+            "remainingFlightFeet",
+            "path",
+            "preview",
+            "override",
+        ] {
+            let mut bad = body.clone();
+            bad[key] = json!(1);
+            assert_eq!(c.call("POST", &path, ONE, &bad.to_string()).await.0, 400);
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires isolated development PostgreSQL and DATABASE_URL"]
+async fn special_moves_use_captured_speeds_and_one_atomic_revision() {
+    let admin = PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    let schema = format!("travel_{}", Uuid::new_v4().simple());
+    let pool = isolated(&admin, &schema).await;
+    persistence::migrate(&pool).await.unwrap();
+    let c = Client::new(Some(pool.clone())).await;
+    let tavern = protocol::template::lantern_tavern().unwrap().document;
+    let map = c
+        .call("POST", ROOT, None, &serde_json::to_string(&tavern).unwrap())
+        .await
+        .1;
+    let save = profile("Hawk", "player", 1, 30);
+    let hero = c.call("POST", PROFILES, None, &save).await.1;
+    let create = format!("{ROOT}/{}/skirmishes", map["id"].as_str().unwrap());
+    let roster = body(json!([
+        place(&hero, at(1, 8, 0)),
+        place(&hero, at(4, 8, 0))
+    ]));
+    let (code, view) = c.call("POST", &create, None, &roster).await;
+    assert_eq!(code, 201);
+    let url = format!("/api/v1/skirmishes/{}", view["id"].as_str().unwrap());
+    let who = format!(
+        "{url}/combatants/{}",
+        view["combatants"][0]["id"].as_str().unwrap()
+    );
+    let push = format!("{who}/force");
+    let teleport = format!("{who}/teleport");
+    let flight = format!("{who}/flight");
+    let force = r#"{"dx":1,"dy":0,"distanceFeet":30}"#;
+    assert_eq!(
+        c.call(
+            "DELETE",
+            &format!("{PROFILES}/{}", hero["id"].as_str().unwrap()),
+            ONE,
+            ""
+        )
+        .await
+        .0,
+        204
+    );
+    pool.close().await;
+    let (code, p) = c.call("POST", &format!("{push}/preview"), ONE, force).await;
+    assert_eq!(code, 200);
+    assert_eq!(
+        p,
+        json!({"revision":1,"result":{"path":[at(1,8,0),at(2,8,0),at(3,8,0)],"distanceFeet":10,"stoppedEarly":true}})
+    );
+    assert_eq!(c.call("GET", &url, None, "").await.1, view);
+    let (code, m) = c.call("POST", &push, ONE, force).await;
+    assert_eq!(code, 200);
+    assert_eq!(m["revision"], 2);
+    assert_eq!(m["result"], p["result"]);
+    assert_eq!(c.call("POST", &push, TWO, force).await.0, 422);
+    let jump = json!({"destination":at(8,3,2),"rangeFeet":25}).to_string();
+    let preview = format!("{teleport}/preview");
+    assert_eq!(c.call("POST", &preview, ONE, &jump).await.0, 412);
+    let short = json!({"destination":at(8,3,2),"rangeFeet":20}).to_string();
+    assert_eq!(c.call("POST", &teleport, TWO, &short).await.0, 422);
+    let (code, p) = c.call("POST", &preview, TWO, &jump).await;
+    assert_eq!(code, 200);
+    assert_eq!(p["result"]["path"], json!([at(3, 8, 0), at(8, 3, 2)]));
+    let (code, m) = c.call("POST", &teleport, TWO, &jump).await;
+    assert_eq!(code, 200);
+    assert_eq!(m["result"], p["result"]);
+    assert_eq!(m["combatants"][0]["remainingFeet"], 30);
+    assert_eq!(m["combatants"][0]["remainingFlightFeet"], 60);
+    let three = Some(r#""3""#);
+    let dest = to(8, 3, 0);
+    let (status, r) = c.call("GET", &format!("{flight}/range"), None, "").await;
+    assert_eq!(status, 200);
+    assert!(cells(&r["reachable"]).contains(&&at(8, 3, 0)));
+    assert!(!cells(&r["reachable"]).contains(&&at(8, 3, 1)));
+    let (code, p) = c
+        .call("POST", &format!("{flight}/preview"), three, &dest)
+        .await;
+    assert_eq!(code, 200);
+    let path = p["path"].as_array().unwrap();
+    assert!(path.len() > 3); // must leave the balcony before descending
+    let spent = path.last().unwrap()["costFeet"].as_u64().unwrap();
+    let fly = format!("{flight}/move");
+    let (a, b) = tokio::join!(
+        c.call("POST", &fly, three, &dest),
+        c.call("POST", &fly, three, &dest)
+    );
+    let (accepted, stale) = if a.0 == 200 { (a, b) } else { (b, a) };
+    assert_eq!((accepted.0, stale.0), (200, 412));
+    assert_eq!(accepted.1["path"], p["path"]);
+    let after = c.call("GET", &url, None, "").await.1;
+    assert_eq!(after["revision"], 4);
+    assert_eq!(after["overrides"], json!([]));
+    assert_eq!(after["combatants"][0]["remainingFlightFeet"], 60 - spent);
+    assert_eq!(after["combatants"][0]["remainingFeet"], 30);
+    assert_eq!(after["combatants"][1], view["combatants"][1]);
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)
         .await

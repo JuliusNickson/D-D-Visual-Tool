@@ -72,13 +72,13 @@ Profiles need stable identity, ownership, typed abilities, resistances, speeds, 
 
 ## M4 — movement & elevation (weeks 7–8)
 
-**M4.1 and M4.2 complete. The M4.3 path animation is merged. The skirmish API combines saved maps, saved profiles, footprints and occupancy. A screen places creatures, moves them and logs DM overrides. Other movement types remain.** See the [web acceptance check](CURSOR_HANDOFF.md#next-web-work--m4-movement). See [the walking exercise](M4_MOVEMENT.md#m42-walking-exercise). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
+**M4.1 and M4.2 complete. The M4.3 path animation is merged. The skirmish API combines saved maps, saved profiles, footprints and occupancy. A screen places creatures, moves them and logs DM overrides. The server previews and commits teleport, forced movement and flight. Cursor owns the remaining [skirmish controls](CURSOR_HANDOFF.md#special-movement-controls).** Keep the [walking exercise](M4_MOVEMENT.md#m42-walking-exercise) covered by the [web regression checks](CURSOR_HANDOFF.md#movement-regression-checks). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
 
 | Step | Codex | Cursor | Evidence |
 | --- | --- | --- | --- |
 | M4.1 | Build deterministic surface adjacency and footprint tests in grid-engine. Convert validated terrain outside the pure grid crate. | Review the floor selector and camera picking. Prepare overlay tests using approved fixtures. | Cardinal movement costs 5 feet. A wall or closed door blocks its edge. A void or stacked floor creates no implicit route. Stairs link their authored endpoints. |
 | M4.2 | Add weighted path costs, reachable cells and authoritative budget checks. Apply ADR-011 and ADR-025 to the generated contract. | Render confirmed costs, reachable highlights and a ruler with keyboard feedback. | The server and overlay agree across rotated and stacked views. Invalid moves leave the remaining budget unchanged. |
-| M4.3 | Combine terrain and combatant snapshots with occupancy, movement types and explicit overrides. | Animate only accepted paths, show remaining movement and recover after a rejected command. | Test split movement, blocked large footprints, the balcony route and a stale client. |
+| M4.3 | Combine terrain and combatant snapshots with occupancy, movement types and explicit overrides. | Show both balances, preview push, teleport and flight, animate accepted routes and recover after rejection. | Test split movement, a blocked push, a legal landing, wide footprints, the balcony route and a stale client. |
 
 A: weighted graph/Dijkstra reachable area, A* or Dijkstra destination routing with admissible heuristic if used; edge blockers, difficult terrain, occupied footprints, stairs, configurable diagonal rules; validated action budget, teleport, forced movement, flight layer model.
 B: reachable overlay, path ruler, target highlighting, elevation marker, path animation, floor selector and accessible action feedback.

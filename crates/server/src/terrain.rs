@@ -1,7 +1,7 @@
 //! Adapt validated authoring geometry without exposing map DTOs to the grid engine.
 use grid_engine::{
     surface::{InvalidFlight, SurfaceGraph},
-    GridPosition,
+    GridBounds, GridPosition,
 };
 use protocol::template::{MapCell, ValidatedTemplate};
 
@@ -11,11 +11,24 @@ fn cell(MapCell { x, y, z }: MapCell) -> GridPosition {
 
 pub fn walking_graph(template: &ValidatedTemplate) -> Result<SurfaceGraph, InvalidFlight> {
     let pair = |(a, b)| (cell(a), cell(b));
-    SurfaceGraph::new(
+    let terrain = SurfaceGraph::new(
         template.walkable_cells().map(cell),
         template.blocking_edges().map(pair),
         template.slopes().map(pair),
-    )
+    )?;
+    let map = &template.document.map_data;
+    let bounds = GridBounds {
+        width: map.width,
+        height: map.height,
+        min_elevation: -4,
+        max_elevation: 8,
+    };
+    let floors = map.surfaces.iter().map(|s| GridPosition {
+        x: s.x,
+        y: s.y,
+        z: s.z,
+    });
+    Ok(terrain.with_airspace(bounds, floors))
 }
 
 #[cfg(test)]
