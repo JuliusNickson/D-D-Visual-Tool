@@ -1,5 +1,5 @@
 import { useGLTF } from '@react-three/drei'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import * as THREE from 'three'
 import { CAMERA_DISTANCE, cameraOffset, commandFromKey, defaultPose, type CameraCommand } from './cameraPose'
@@ -55,33 +55,53 @@ function BattlefieldPointer({
   onHover: (hit: GameplayHit | null) => void
   onPick: (hit: GameplayHit | null) => void
 }) {
-  const { camera, gl, scene } = useThree()
+  const { camera, gl, invalidate, scene } = useThree()
   const hoverRef = useRef(onHover)
   const pickRef = useRef(onPick)
   hoverRef.current = onHover
   pickRef.current = onPick
+  const raycaster = useMemo(() => new THREE.Raycaster(), [])
+  // Last pointer position over the canvas. Null while outside it or while a button is held.
+  const resting = useRef<{ clientX: number; clientY: number } | null>(null)
+  const sampledView = useRef(new THREE.Matrix4())
+  const currentView = useRef(new THREE.Matrix4())
+  const sample = useCallback(({ clientX, clientY }: { clientX: number; clientY: number }): GameplayHit | null => {
+    const rect = gl.domElement.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) return null
+    raycaster.setFromCamera(new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    ), camera)
+    return firstResolvedHit(
+      raycaster.intersectObjects(scene.children, true).map((intersection) => ({
+        node: intersection.object as GameplayNode,
+        instanceId: intersection.instanceId,
+        point: { x: intersection.point.x, y: intersection.point.y, z: intersection.point.z },
+      })),
+    )
+  }, [camera, gl, raycaster, scene])
+
+  // Camera commands and wheel zoom move the board under a still pointer without a pointermove.
+  useFrame(() => {
+    if (!resting.current) return
+    camera.updateMatrixWorld()
+    currentView.current.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    if (currentView.current.equals(sampledView.current)) return
+    sampledView.current.copy(currentView.current)
+    scene.updateMatrixWorld()
+    hoverRef.current(sample(resting.current))
+  })
+
   useEffect(() => {
     const element = gl.domElement
-    const raycaster = new THREE.Raycaster()
-    const pointer = new THREE.Vector2()
     let startX = 0
     let startY = 0
     let pointerId: number | null = null
-    const sample = (event: PointerEvent): GameplayHit | null => {
-      const rect = element.getBoundingClientRect()
-      if (rect.width === 0 || rect.height === 0) return null
-      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
-      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
-      raycaster.setFromCamera(pointer, camera)
-      return firstResolvedHit(
-        raycaster.intersectObjects(scene.children, true).map((intersection) => ({
-          node: intersection.object as GameplayNode,
-          instanceId: intersection.instanceId,
-          point: { x: intersection.point.x, y: intersection.point.y, z: intersection.point.z },
-        })),
-      )
+    const rest = (event: PointerEvent) => {
+      resting.current = event.buttons === 0 ? { clientX: event.clientX, clientY: event.clientY } : null
     }
     const onMove = (event: PointerEvent) => {
+      rest(event)
       if (event.buttons !== 0) {
         if (pointerId === event.pointerId && Math.hypot(event.clientX - startX, event.clientY - startY) > 4) {
           pointerId = null
@@ -91,6 +111,7 @@ function BattlefieldPointer({
       hoverRef.current(sample(event))
     }
     const onDown = (event: PointerEvent) => {
+      rest(event)
       if (!event.isPrimary || event.button !== 0) {
         pointerId = null
         return
@@ -100,6 +121,8 @@ function BattlefieldPointer({
       pointerId = event.pointerId
     }
     const onUp = (event: PointerEvent) => {
+      rest(event)
+      invalidate()
       if (event.button !== 0 || event.pointerId !== pointerId) return
       pointerId = null
       const dx = event.clientX - startX
@@ -108,6 +131,7 @@ function BattlefieldPointer({
       pickRef.current(sample(event))
     }
     const onLeave = () => {
+      resting.current = null
       pointerId = null
       hoverRef.current(null)
     }
@@ -123,7 +147,7 @@ function BattlefieldPointer({
       element.removeEventListener('pointerleave', onLeave)
       element.removeEventListener('pointercancel', onLeave)
     }
-  }, [camera, gl, scene])
+  }, [gl, invalidate, sample])
   return null
 }
 

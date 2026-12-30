@@ -108,6 +108,16 @@ The [practice walkthrough](M3_PROFILES.md#practice) completes the M3 acceptance 
 - Web lint, type checking, 69 unit tests and production build passed with the existing battlefield size warning. Browser checks included a 375-pixel view and damage beyond remaining HP.
 - The fresh API browser run passed 17 tests including shared movement and rejoin. It skipped nine PostgreSQL scenarios. The separate database run passed 21 Maps and Profiles tests including those nine. See the [reproduction steps](../README.md#live-browser-checks).
 
+## M4.1 — picking and overlay review (web part only)
+
+**On `feature/m4-1-picking-overlays`, not merged.** M4.1 stays open until the Rust movement graph and footprint checks exist. No Rust, protocol or dependency changes.
+
+- The floor selector and camera picking resolve (8,3) at 0 and 10 feet in isometric and top-down views through all four quarter turns. The selection outline lands on the picked tile each time. With All floors shown, the balcony covers that ground cell, so choose Ground to pick it.
+- Fixed a stale hover in the [battlefield](../apps/web/src/engine/Battlefield.tsx). Rotating or zooming under a still pointer left the old tile highlighted while a click selected a different one. The hover now follows the camera. Both regression tests fail without the fix.
+- Web lint, type checking, 69 unit tests and the production build passed with the existing battlefield size warning.
+- Default Playwright passed 20 tests and skipped 11. A fresh in-memory API on separate loopback ports passed 22, including the handshake and shared movement, and skipped the nine PostgreSQL scenarios. Those nine and the Rust checks were not run.
+- Known limit: map name labels are drawn above the canvas and can cover part of a neighboring tile’s outline, such as Lookout over (8,3) after one top-down turn.
+
 ## Next task
 
-Start [M4.1 — movement and elevation](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). Codex owns the logical graph and footprint checks in grid-engine. Cursor owns [picking and overlay tests](CURSOR_HANDOFF.md#next-web-work--m4-movement). Start with the Lantern Tavern stairs and balcony. Keep proposed diagonal and slope costs explicit until agreed.
+Continue [M4.1 — movement and elevation](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). Codex owns the logical graph and footprint checks in grid-engine. Start with the Lantern Tavern stairs and balcony. Keep proposed diagonal and slope costs explicit until agreed. Cursor’s [route and reachable-cell overlays](CURSOR_HANDOFF.md#next-web-work--m4-movement) wait for the generated path contract.
