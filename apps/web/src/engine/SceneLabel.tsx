@@ -9,6 +9,7 @@ export function SceneLabel({ text, group, token }: {
   token?: SceneToken
 }) {
   const canvas = useThree((state) => state.gl.domElement)
+  const invalidate = useThree((state) => state.invalidate)
   const label = useRef<HTMLSpanElement | null>(null)
   const point = useMemo(() => new Vector3(), [])
   useLayoutEffect(() => {
@@ -20,13 +21,16 @@ export function SceneLabel({ text, group, token }: {
       element.dataset.cell = `${token.cell.x},${token.cell.y},${token.cell.z}`
     }
     element.textContent = text
+    // Frames run on demand. Request one to place the label, and hide it in the corner until then.
+    element.style.visibility = 'hidden'
     canvas.parentElement?.appendChild(element)
     label.current = element
+    invalidate()
     return () => {
       element.remove()
       label.current = null
     }
-  }, [canvas, text, token])
+  }, [canvas, invalidate, text, token])
   useFrame(({ camera, size }) => {
     const element = label.current
     const node = group.current
@@ -37,6 +41,7 @@ export function SceneLabel({ text, group, token }: {
     const top = Math.round((1 - point.y) * size.height / 2 - camera.zoom * 0.5 - 3)
     const transform = `translate(${left}px, ${top}px) translate(-50%, -100%)`
     if (element.style.transform !== transform) element.style.transform = transform
+    element.style.visibility = ''
   })
   return null
 }

@@ -117,7 +117,13 @@ The encounter survives source deletion. A new test replaces it, and an API resta
 
 ### Test movement and elevation
 
-The [M4.2 walking exercise](docs/M4_MOVEMENT.md#try-the-api) uses the local editor API and the bundled Lantern Tavern. You can run the browser contract test without PostgreSQL. It checks the two stair flights, the 25 ft route to the balcony and rejection of a stale move. The visible path ruler is still in development.
+The [M4.2 walking exercise](docs/M4_MOVEMENT.md#try-the-api) uses the local editor API and the bundled Lantern Tavern. PostgreSQL is optional.
+
+1. Start the API with `VTT_LOCAL_EDITOR=1` and open [Walk practice](http://127.0.0.1:5173/battlefield/walk). Choose **Start walk**. Starting replaces a walk open in another tab. Reloading the page reopens it.
+2. Blue tiles are reachable. Point at one to measure the route, click to choose it, then **Confirm move**. Only a confirmed move spends movement.
+3. With the map focused, arrows aim along the grid, `[` and `]` change floor, Enter chooses and Enter again confirms. Escape cancels. The camera keys still work.
+
+With the editor disabled, the page still shows the tavern without a walker.
 
 ### Checks
 

@@ -1,0 +1,23 @@
+.walk-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 14px; align-items: start; }
+.walk-panel { display: grid; gap: 12px; padding: 16px; background: #202926; border: 1px solid #39473f; border-radius: 10px; min-width: 0; overflow-wrap: anywhere; }
+.walk-panel p { margin: 0; line-height: 1.5; }
+.walk-panel small { color: #b8c1b6; font-size: 12px; }
+.walk-panel [role=alert] { color: #ffd0ad; background: #402922; border-left: 3px solid #df976a; padding: 10px; }
+.walk-budget { color: #b8c1b6; }
+.walk-budget strong { font: 30px Georgia, serif; color: #f1e5ca; font-variant-numeric: tabular-nums; }
+.walk-ruler { min-height: 4.5em; color: #dce4d8; }
+.walk-path { max-height: 190px; overflow: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
+.walk-path li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid #39473f; }
+.walk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.walk-actions button, .walk-panel > button { padding: 10px 12px; border: 1px solid #526253; border-radius: 5px; background: #303e37; font-size: 13px; }
+.walk-actions button.gold { background: #dbbd82; color: #17221d; font-weight: 700; }
+.walk-actions button:disabled, .walk-actions button[aria-disabled=true] { opacity: .54; cursor: default; }
+.walk-practice .toolbar-actions { min-width: 0; }
+@media (max-width: 1150px) {
+  .walk-layout { grid-template-columns: minmax(0, 1fr); }
+  .walk-ruler { min-height: 1.5em; }
+}
+@media (max-width: 730px) {
+  .walk-practice .canvas-wrap { height: clamp(280px, 45vh, 430px); min-height: 280px; }
+  .walk-ruler { min-height: 3em; }
+}

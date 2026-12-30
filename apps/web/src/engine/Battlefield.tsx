@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
 import * as THREE from 'three'
 import { CAMERA_DISTANCE, cameraOffset, commandFromKey, defaultPose, type CameraCommand } from './cameraPose'
 import { InstancedAsset } from './InstancedAsset'
@@ -17,11 +17,24 @@ import { liveScene, previewScene, type SceneData, type SceneToken } from './scen
 import { starterAssetUrl } from './starterAssets'
 import { TacticalCamera, type CameraApi } from './TacticalCamera'
 import { TileHighlight } from './TileHighlight'
-import { sameCell } from './coordinates'
+import { sameCell, type GridCell } from './coordinates'
 import { TokenView } from './TokenView'
 import { TemplateObjects } from './TemplateObjects'
 import { useRoomSocket } from '../services/useRoomSocket'
 import { useRoomStore } from '../stores/roomStore'
+
+/** Lets a feature own tile input. The battlefield keeps the camera, scene and picking. */
+export type TileTool = {
+  label: string
+  hint: string
+  /** Drawn inside the scene. Every object must opt out of picking. */
+  overlay: ReactNode
+  /** `moved` is false when the camera moved the board under a still pointer. */
+  onHover: (cell: GridCell | null, moved: boolean) => void
+  onPick: (cell: GridCell | null) => void
+  /** Return true when the key was used. Other keys still control the camera. */
+  onKey: (event: ReactKeyboardEvent) => boolean
+}
 
 class SceneErrorBoundary extends Component<{ children: ReactNode }, { message: string | null }> {
   state = { message: null as string | null }
@@ -52,7 +65,7 @@ function BattlefieldPointer({
   onHover,
   onPick,
 }: {
-  onHover: (hit: GameplayHit | null) => void
+  onHover: (hit: GameplayHit | null, moved: boolean) => void
   onPick: (hit: GameplayHit | null) => void
 }) {
   const { camera, gl, invalidate, scene } = useThree()
@@ -89,7 +102,7 @@ function BattlefieldPointer({
     if (currentView.current.equals(sampledView.current)) return
     sampledView.current.copy(currentView.current)
     scene.updateMatrixWorld()
-    hoverRef.current(sample(resting.current))
+    hoverRef.current(sample(resting.current), false)
   })
 
   useEffect(() => {
@@ -97,6 +110,8 @@ function BattlefieldPointer({
     let startX = 0
     let startY = 0
     let pointerId: number | null = null
+    let lastX = NaN
+    let lastY = NaN
     const rest = (event: PointerEvent) => {
       resting.current = event.buttons === 0 ? { clientX: event.clientX, clientY: event.clientY } : null
     }
@@ -108,7 +123,11 @@ function BattlefieldPointer({
         }
         return
       }
-      hoverRef.current(sample(event))
+      // Browsers can repeat the last position after a layout change.
+      const moved = event.clientX !== lastX || event.clientY !== lastY
+      lastX = event.clientX
+      lastY = event.clientY
+      hoverRef.current(sample(event), moved)
     }
     const onDown = (event: PointerEvent) => {
       rest(event)
@@ -133,7 +152,8 @@ function BattlefieldPointer({
     const onLeave = () => {
       resting.current = null
       pointerId = null
-      hoverRef.current(null)
+      lastX = lastY = NaN
+      hoverRef.current(null, true)
     }
     element.addEventListener('pointermove', onMove)
     element.addEventListener('pointerdown', onDown)
@@ -171,6 +191,7 @@ function BlockedCells({ cells }: { cells: SceneData['blocked'] }) {
 
 function BattlefieldScene({
   editor,
+  tool,
   scene,
   apiRef,
   reducedMotion,
@@ -182,13 +203,14 @@ function BattlefieldScene({
   onViewChange,
 }: {
   editor?: ReactNode
+  tool?: TileTool
   scene: SceneData
   apiRef: RefObject<CameraApi | null>
   reducedMotion: boolean
   hoverCell: { x: number; y: number; z: number } | null
   selectedCell: { x: number; y: number; z: number } | null
   selectedTokenId: string | null
-  onHover: (hit: GameplayHit | null) => void
+  onHover: (hit: GameplayHit | null, moved: boolean) => void
   onPick: (hit: GameplayHit | null) => void
   onViewChange: (view: 'top-down' | 'isometric') => void
 }) {
@@ -211,11 +233,12 @@ function BattlefieldScene({
         <BlockedCells cells={scene.blocked} />
         {scene.template && <TemplateObjects details={scene.template} />}
         {scene.tokens.map((token) => (
-          <TokenView key={token.id} token={token} selected={selectedTokenId === token.id} reducedMotion={reducedMotion} />
+          <TokenView key={token.id} token={token} selected={selectedTokenId === token.id} reducedMotion={reducedMotion || !!tool} />
         ))}
       </Suspense>
       {hoverCell && (!selectedCell || !sameCell(hoverCell, selectedCell)) ? <TileHighlight cell={hoverCell} tone="hover" /> : null}
       {selectedCell ? <TileHighlight cell={selectedCell} tone="selected" /> : null}
+      {tool?.overlay}
       {editor ?? <BattlefieldPointer onHover={onHover} onPick={onPick} />}
     </>
   )
@@ -234,11 +257,13 @@ function rosterLabel(token: SceneToken) {
 
 export function BattlefieldView({
   editor,
+  tool,
   scene,
   roomMessage,
   onDestination,
 }: {
   editor?: ReactNode
+  tool?: TileTool
   scene: SceneData
   roomMessage?: string
   onDestination?: (token: SceneToken, cell: SceneToken['cell']) => void
@@ -257,6 +282,10 @@ export function BattlefieldView({
   }, [scene])
   const selectedToken = scene.tokens.find((token) => token.id === selectedTokenId) ?? null
   const onPick = useCallback((hit: GameplayHit | null) => {
+    if (tool) {
+      tool.onPick(hit?.cell ?? null)
+      return
+    }
     if (hit?.tokenId) {
       const next = selectionFromPick(scene.tokens, hit)
       setSelectedCell(next.cell)
@@ -270,8 +299,11 @@ export function BattlefieldView({
     const next = selectionFromPick(scene.tokens, hit)
     setSelectedCell(next.cell)
     setSelectedTokenId(next.tokenId)
-  }, [onDestination, scene.tokens, selectedToken])
-  const onHover = useCallback((hit: GameplayHit | null) => setHover(hit), [])
+  }, [onDestination, scene.tokens, selectedToken, tool])
+  const onHover = useCallback((hit: GameplayHit | null, moved: boolean) => {
+    if (tool) tool.onHover(hit?.cell ?? null, moved)
+    else setHover(hit)
+  }, [tool])
   useEffect(() => {
     if (!selectedToken) return
     setSelectedCell(selectedToken.cell)
@@ -297,9 +329,13 @@ export function BattlefieldView({
           className="canvas-wrap"
           tabIndex={0}
           role="application"
-          aria-label={(editor ? 'Floor editor. Arrows move, Enter applies, brackets change level, F rotates and Escape cancels.' : 'Tactical map. Arrow keys pan.') + ' Plus and minus zoom, Q and E rotate by 90 degrees, T toggles top-down, R resets the camera.' + (onDestination ? ' Shift and an arrow key moves the selected controllable token.' : '')}
+          aria-label={(tool?.label ?? (editor ? 'Floor editor. Arrows move, Enter applies, brackets change level, F rotates and Escape cancels.' : 'Tactical map. Arrow keys pan.')) + ' Plus and minus zoom, Q and E rotate by 90 degrees, T toggles top-down, R resets the camera.' + (onDestination ? ' Shift and an arrow key moves the selected controllable token.' : '')}
           onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
           onKeyDown={(event) => {
+            if (tool?.onKey(event)) {
+              event.preventDefault()
+              return
+            }
             if (editor && event.key.startsWith('Arrow')) return
             if (event.shiftKey && selectedToken && onDestination) {
               const step = event.key === 'ArrowRight' ? { x: 1, y: 0 }
@@ -334,11 +370,12 @@ export function BattlefieldView({
           >
             <BattlefieldScene
               editor={editor}
+              tool={tool}
               scene={scene}
               apiRef={cameraApi}
               reducedMotion={reducedMotion}
-              hoverCell={hover?.cell ?? null}
-              selectedCell={selectedCell}
+              hoverCell={tool ? null : hover?.cell ?? null}
+              selectedCell={tool ? null : selectedCell}
               selectedTokenId={selectedTokenId}
               onHover={onHover}
               onPick={onPick}
@@ -349,13 +386,13 @@ export function BattlefieldView({
       </SceneErrorBoundary>
       <p className="scene-readout">
         <span>{topDown ? 'View: top-down' : 'View: isometric'}</span>
-        {!editor && <span>{hoverStatus(hover?.cell ?? null)}</span>}
-        {!editor && <span role="status" aria-label="Selection">{selectionStatus({ cell: selectedCell, tokenId: selectedTokenId }, statusTokens)}</span>}
-        <span className="mock-note">{editor ? 'Arrows move · Enter applies · Esc cancels' : scene.notice}</span>
+        {!editor && !tool && <span>{hoverStatus(hover?.cell ?? null)}</span>}
+        {!editor && !tool && <span role="status" aria-label="Selection">{selectionStatus({ cell: selectedCell, tokenId: selectedTokenId }, statusTokens)}</span>}
+        <span className="mock-note">{tool?.hint ?? (editor ? 'Arrows move · Enter applies · Esc cancels' : scene.notice)}</span>
         {scene.mode === 'live' ? <span>{scene.blocked.length} blocked cells</span> : null}
         {roomMessage ? <span role="status" aria-label="Room status">{roomMessage}</span> : null}
       </p>
-      {scene.tokens.length > 0 && <ul className="token-roster" aria-label={scene.mode === 'live' ? 'Room tokens' : 'Mock tokens'}>
+      {!tool && scene.tokens.length > 0 && <ul className="token-roster" aria-label={scene.mode === 'live' ? 'Room tokens' : 'Mock tokens'}>
         {scene.tokens.map((token) => (
           <li key={token.id}>
             <button
@@ -372,7 +409,7 @@ export function BattlefieldView({
           </li>
         ))}
       </ul>}
-      <p className="scene-caption">{editor ? 'Space + drag pans' : 'Left-drag pans'} · Right-drag orbits · Scroll zooms{!editor && ' · Click a tile'}{scene.tokens.length > 0 && ' or token'}{onDestination && ' · Shift+arrows move the selected controllable token'} · 1 square = 5 feet</p>
+      <p className="scene-caption">{editor ? 'Space + drag pans' : 'Left-drag pans'} · Right-drag orbits · Scroll zooms{!editor && ' · Click a tile'}{!tool && scene.tokens.length > 0 && ' or token'}{onDestination && ' · Shift+arrows move the selected controllable token'} · 1 square = 5 feet</p>
     </section>
   )
 }

@@ -3,6 +3,7 @@ import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import type { MapTemplate } from '../../../../../shared/protocol'
 import { BattlefieldView } from '../../engine/Battlefield'
 import { templateScene } from '../../engine/templateScene'
+import { FloorPicker } from './FloorPicker'
 
 export default function MapPreview({ document }: { document: MapTemplate }) {
   const [level, setLevel] = useState<number | null>(null)
@@ -10,24 +11,13 @@ export default function MapPreview({ document }: { document: MapTemplate }) {
   const tavern = useMemo(() => document.mapData === lanternTavern.mapData
     || JSON.stringify(document.mapData) === JSON.stringify(lanternTavern.mapData), [document])
   const scene = useMemo(() => templateScene(document, level, tavern), [document, level, tavern])
-  const label = (z: number) => {
-    if (z === 0) return 'Ground'
-    const title = tavern ? (z === 1 ? 'Landing' : 'Balcony') : 'Level ' + z
-    return title + ' · ' + z * 5 + ' ft'
-  }
   return <div className="map-preview">
     <header>
       <div>
         <div className="eyebrow">MAP PREVIEW · READ-ONLY</div>
         <h1>{document.name}</h1>
       </div>
-      {levels.length > 1 && <div className="map-levels" role="group" aria-label="Visible floors">
-        {[null, ...levels].map(z => (
-          <button key={z ?? 'all'} aria-pressed={level === z} onClick={() => setLevel(z)}>
-            {z === null ? 'All floors' : label(z)}
-          </button>
-        ))}
-      </div>}
+      {levels.length > 1 && <FloorPicker levels={levels} level={level} tavern={tavern} onChange={setLevel} />}
     </header>
     <BattlefieldView scene={scene} />
     {!!scene.template?.spawns.length && <section aria-label="Spawn markers" className="map-legend">

@@ -119,11 +119,19 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M4.2 — walking routes and budget
 
-**Rust and generated contract implemented. Web overlay pending.** The [local DM exercise](M4_MOVEMENT.md#m42-walking-exercise) starts one 30 ft walker at the foot of the stairs. The server calculates weighted paths, reachable destinations and remaining movement. At (8, 3), the balcony costs 25 ft and the ground costs 30 ft. Stale, duplicate and invalid moves cannot spend movement. Replacing a walk leaves saved data and the shared room alone.
+**Rust and generated contract merged at `b779f6d` via [PR #18](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/18). Web overlay on `feature/m4-2-movement-overlay`, not merged.** The [local DM exercise](M4_MOVEMENT.md#m42-walking-exercise) starts one 30 ft walker at the foot of the stairs. The server calculates weighted paths, reachable destinations and remaining movement. At (8, 3), the balcony costs 25 ft and the ground costs 30 ft. Stale, duplicate and invalid moves cannot spend movement. Replacing a walk leaves saved data and the shared room alone.
 
 - Formatting, Clippy, 44 Rust tests, five PostgreSQL integration tests, web lint, type checking, 69 unit tests and the production build passed. The existing battlefield bundle warning remains.
-- A [browser contract test](../apps/web/tests/walking-contract.spec.ts) used the real editor transport with the Rust API and no database. The fresh demo API run passed 22 checks and skipped the ten editor-only cases. The exercise has no visible UI yet.
+- A [browser contract test](../apps/web/tests/walking-contract.spec.ts) used the real editor transport with the Rust API and no database. The fresh demo API run passed 22 checks and skipped the ten editor-only cases.
+
+**Web overlay.** [Walk practice](../apps/web/src/features/walks) at `/battlefield/walk` shows reachable tiles, the measured route with cumulative feet, remaining movement and rejections. It works by mouse, touch or keyboard and needs an explicit confirmation. The client displays only costs returned by Rust and rejects responses that disagree with the confirmed view. No Rust, contract or dependency changes.
+
+- With the real API, the ruler gave 30 ft on Ground and 25 ft on Balcony at (8, 3) in both camera modes through four quarter turns without spending movement. A confirmed climb left 5 ft and a step to (9, 3, 2) left zero. A second tab recovered from its stale position.
+- Scripted browser tests cover keyboard-only use, cancellation, blocked tiles, 422, 412, 404, late previews, repeated input, lost replies, a disabled editor and a 375-pixel screen.
+- Fixed map labels that could stay in the canvas corner on a still screen, because creating a label did not request a frame.
+- Web lint, type checking, 83 unit tests and production build passed with the existing battlefield size warning. Rust formatting and 44 workspace tests passed. Clippy was not rerun.
+- Default Playwright passed 31 and skipped 15. The fresh demo API run passed 33 and skipped 13, including shared movement. The editor API run passed 35 and skipped 11. The nine PostgreSQL browser workflows and five PostgreSQL integration tests were not run because no database was available.
 
 ## Next task
 
-**Cursor owns the [M4.2 ruler and reachable highlights](CURSOR_HANDOFF.md#next-web-work--m4-movement).** Use the [walk API](M4_MOVEMENT.md#contract) and [generated types](../shared/protocol.ts). Keep the M1 demo separate and the M2 test viewer read-only. Codex reviews the overlay against the two-floor example before M4.3 combines saved map and combatant snapshots.
+**Codex reviews the [M4.2 overlay](CURSOR_HANDOFF.md#next-web-work--m4-movement)** against the two-floor example, and runs the PostgreSQL browser workflows. M4.3 then combines saved map and combatant snapshots. Keep the M1 demo separate and the M2 test viewer read-only.
