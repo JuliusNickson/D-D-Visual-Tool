@@ -1,0 +1,82 @@
+import { useLayoutEffect, useRef } from 'react'
+import { Line } from '@react-three/drei'
+import { useThree } from '@react-three/fiber'
+import { Matrix4, type Group, type InstancedMesh } from 'three'
+import type { MapCell, WalkPoint } from '../../../../../shared/protocol'
+import { cellCenter } from '../../engine/coordinates'
+import { SceneLabel } from '../../engine/SceneLabel'
+import { TileHighlight } from '../../engine/TileHighlight'
+import { cellKey } from './walks'
+
+const lift = 0.09
+const raised = (cell: MapCell): [number, number, number] => {
+  const [x, y, z] = cellCenter(cell)
+  return [x, y + lift, z]
+}
+
+function Reachable({ cells }: { cells: MapCell[] }) {
+  const ref = useRef<InstancedMesh>(null)
+  const invalidate = useThree(state => state.invalidate)
+  useLayoutEffect(() => {
+    const mesh = ref.current
+    if (!mesh) return
+    const matrix = new Matrix4()
+    cells.forEach((cell, i) => {
+      const [x, y, z] = cellCenter(cell)
+      mesh.setMatrixAt(i, matrix.makeTranslation(x, y + 0.012, z))
+    })
+    mesh.instanceMatrix.needsUpdate = true
+    mesh.computeBoundingSphere()
+    invalidate()
+  }, [cells, invalidate])
+  if (!cells.length) return null
+  return <instancedMesh ref={ref} args={[undefined, undefined, cells.length]}>
+    <boxGeometry args={[0.8, 0.008, 0.8]} />
+    <meshBasicMaterial color="#58b8d8" transparent opacity={0.42} depthWrite={false} />
+  </instancedMesh>
+}
+
+/** A cross, so a blocked tile does not depend on color alone. */
+function Blocked({ cell }: { cell: MapCell }) {
+  return <group position={raised(cell)}>
+    {[1, -1].map(side => <mesh key={side} rotation-y={side * Math.PI / 4}>
+      <boxGeometry args={[0.9, 0.02, 0.1]} />
+      <meshBasicMaterial color="#ff8f74" />
+    </mesh>)}
+  </group>
+}
+
+function Cost({ point }: { point: WalkPoint }) {
+  const ref = useRef<Group>(null)
+  return <group ref={ref} position={cellCenter(point.cell)}><SceneLabel text={point.costFeet + ' ft'} group={ref} /></group>
+}
+
+/** Presentation only. Tiles, costs and the route come from Rust; hidden floors are just not drawn. */
+export function WalkOverlay({ level, reachable, path, aim, chosen, blocked }: {
+  level: number | null
+  reachable: WalkPoint[]
+  path?: WalkPoint[]
+  aim: MapCell | null
+  chosen: MapCell | null
+  blocked: boolean
+}) {
+  const shown = (cell: MapCell) => level === null || cell.z === level
+  const target = chosen ?? aim
+  const route = path ?? []
+  // Keep a flight that leaves the visible floor, but drop segments entirely on another floor.
+  const segments = route.slice(1).flatMap(({ cell }, i) =>
+    shown(cell) || shown(route[i].cell) ? [raised(route[i].cell), raised(cell)] : [])
+  const last = route.at(-1)
+  return <group userData={{ gameplay: 'ignore' }}>
+    <Reachable cells={reachable.map(p => p.cell).filter(shown)} />
+    {!!segments.length && <Line key={segments.join()} segments points={segments} color="#ffd98c" lineWidth={4} depthTest={false} renderOrder={2} />}
+    {route.filter(p => shown(p.cell)).map(p => <mesh key={cellKey(p.cell)} position={raised(p.cell)} renderOrder={3}>
+      <sphereGeometry args={[0.09, 12, 8]} />
+      <meshBasicMaterial color="#fff1cf" depthTest={false} transparent />
+    </mesh>)}
+    {last && shown(last.cell) && <Cost point={last} />}
+    {aim && shown(aim) && (!chosen || cellKey(aim) !== cellKey(chosen)) && <TileHighlight cell={aim} tone="hover" />}
+    {chosen && shown(chosen) && <TileHighlight cell={chosen} tone="selected" />}
+    {blocked && target && shown(target) && <Blocked cell={target} />}
+  </group>
+}

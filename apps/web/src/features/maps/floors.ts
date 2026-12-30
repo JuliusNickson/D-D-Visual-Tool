@@ -23,6 +23,12 @@ export function redo(h: History): History {
   return current ? { past: [...h.past, h.current], current, future } : h
 }
 
+export function floorName(z: number, tavern: boolean) {
+  if (z === 0) return 'Ground'
+  if (tavern && (z === 1 || z === 2)) return z === 1 ? 'Landing' : 'Balcony'
+  return 'Level ' + z
+}
+
 export function inside(m: MapData, p: Point) {
   return Number.isInteger(p.x) && Number.isInteger(p.y) && p.x >= 0 && p.x < m.width && p.y >= 0 && p.y < m.height
 }

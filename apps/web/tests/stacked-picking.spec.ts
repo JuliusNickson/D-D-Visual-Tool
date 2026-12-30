@@ -1,32 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { lanternTavern } from '../../../shared/lantern-tavern'
-import { ISO_POLAR, TOP_POLAR, cameraOffset, defaultPose, rotateYaw } from '../src/engine/cameraPose'
-import { cellCenter, type GridCell } from '../src/engine/coordinates'
+import { ISO_POLAR, TOP_POLAR, defaultPose, rotateYaw } from '../src/engine/cameraPose'
+import type { GridCell } from '../src/engine/coordinates'
+import { project, width, type View } from './tavern-view'
 
 // Selection only names a surface. These checks make no claim about reachability.
-const { width, height } = lanternTavern.mapData
 const UPPER = { x: 8, y: 3, z: 2 }
 const LOWER = { x: 8, y: 3, z: 0 }
-
-type View = { yaw: number; polar: number; level: number }
-type Spot = { x: number; y: number }
-
-/** Independent orthographic projection from a logical cell to canvas pixels. */
-async function project(canvas: Locator, view: View, cell: GridCell, dx = 0, dy = 0): Promise<Spot> {
-  const rect = await canvas.boundingBox()
-  if (!rect) throw new Error('Missing map')
-  const zoom = Math.min(
-    rect.width / ((width + height) / Math.SQRT2 + 1),
-    rect.height / (Math.max(width, height) + 2),
-  )
-  const [cx, cy, cz] = cellCenter(cell)
-  const offset = [cx + dx - width / 2, cy - view.level, cz + dy - height / 2]
-  const right = [Math.cos(view.yaw), 0, -Math.sin(view.yaw)]
-  // Tilting the view direction back by a right angle gives screen up.
-  const up = cameraOffset(view.polar - Math.PI / 2, view.yaw, 1)
-  const dot = (axis: number[]) => axis.reduce((sum, value, i) => sum + value * offset[i], 0)
-  return { x: rect.width / 2 + dot(right) * zoom, y: rect.height / 2 - dot(up) * zoom }
-}
 
 async function openTavern(page: Page) {
   await page.goto('/maps')

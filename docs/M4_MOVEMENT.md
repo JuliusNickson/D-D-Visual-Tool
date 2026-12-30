@@ -32,13 +32,13 @@ Difficult terrain doubles the cost of entering a newly covered difficult square.
 
 ### Try the API
 
-Start a fresh local API from the repository root with `DATABASE_URL` unset. The exercise uses the existing [local DM session](../README.md#local-dm-library). Keep the API and Vite on loopback. PostgreSQL is optional. The web overlay is the next task.
+Start a fresh local API from the repository root with `DATABASE_URL` unset. The exercise uses the existing [local DM session](../README.md#local-dm-library). Keep the API and Vite on loopback. PostgreSQL is optional. Open [Walk practice](http://127.0.0.1:5173/battlefield/walk) to use the [web overlay](../apps/web/src/features/walks).
 
 ```sh
 VTT_LOCAL_EDITOR=1 cargo run --locked -p server
 ```
 
-In another terminal, after installing web dependencies and Playwright Chromium, run the [browser contract test](../apps/web/tests/walking-contract.spec.ts). It starts Vite if needed. Starting a walk replaces the previous exercise in this API process.
+In another terminal, after installing web dependencies and Playwright Chromium, run the [browser contract test](../apps/web/tests/walking-contract.spec.ts). It covers the API and the visible overlay, and starts Vite if needed. Starting a walk replaces the previous exercise in this API process, so add `--workers=1` when using `--repeat-each`. The [scripted tests](../apps/web/tests/walking.spec.ts) cover failures and late replies without an API.
 
 ```sh
 VTT_EXPECT_WALKS=1 npm --prefix apps/web run test:e2e -- walking-contract.spec.ts
@@ -69,4 +69,4 @@ Use `cargo test --locked -p server --test library walks::` to test real handlers
 
 ### Remaining scope
 
-M4.2 still needs the visible ruler, reachable highlights, keyboard interaction and browser checks across rotated and stacked views. M4.3 will integrate saved terrain and combatant snapshots, occupancy and other modes, explicit overrides and animation of confirmed movement. Keep future player projections separate from this local DM exercise.
+The M4.2 overlay awaits Codex’s review against the two-floor example. M4.3 will integrate saved terrain and combatant snapshots, occupancy and other modes, explicit overrides and animation of confirmed movement. Keep future player projections separate from this local DM exercise.

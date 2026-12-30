@@ -8,7 +8,7 @@ Follow the [M4 sequence](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). 
 
 1. **Merged in [PR #16](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/16).** Reviewed [the current renderer](../apps/web/src/engine/Battlefield.tsx), [camera](../apps/web/src/engine/TacticalCamera.tsx) and active-level picking. The hover now follows camera turns and zoom under a still pointer. Preserve the current editor controls.
 2. **Covered by PR #16.** [Stacked picking tests](../apps/web/tests/stacked-picking.spec.ts) select and outline (8,3) on Lantern Tavern at 0 and 10 feet in both views through four quarter turns. Selecting a floor cannot imply that it is reachable.
-3. **Next for Cursor — M4.2.** Add the interactive ruler and reachable overlay to a separate Lantern Tavern practice view. Reuse the bundled map and battlefield. Keep editor clicks, saved-map comparison, M3 practice and the live Scout independent.
+3. **Implemented on `feature/m4-2-movement-overlay`, awaiting review.** [Walk practice](../apps/web/src/features/walks) adds the ruler and reachable overlay in a separate Lantern Tavern view. It handles tile input through the `TileTool` interface in [Battlefield](../apps/web/src/engine/Battlefield.tsx). Animated travel waits for M4.3. Keep editor clicks, saved-map comparison, M3 practice and the live Scout independent.
 
 ### Web acceptance checks
 
@@ -16,7 +16,7 @@ Follow the [M4 sequence](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). 
 - Start only when the DM asks. Opening the screen or replaying a React effect must never replace an active walk. Draw the walker at `view.position` and highlights from `view.reachable`. Key each cell by all three coordinates. Exclude overlays from picking.
 - Preview the hovered or keyboard-focused destination. Discard stale results when the destination, session or revision changes. Show cumulative feet, destination elevation, and available movement in text. Give an accessible explanation for blocked choices. A floor change or camera turn never spends movement.
 - Require explicit confirmation before sending a move. Lock repeat input while pending. Apply the returned view on success. A 422 preserves confirmed state, a 412 needs refresh and a 404 can offer a restart. Leave animated travel for M4.3.
-- Test both camera modes and four orientations at (8, 3, 2) versus the same x/y on Ground. At (8, 3), verify 30 ft on Ground and 25 ft on Balcony. Confirm the balcony move, check 5 ft remains, then move to (9, 3, 2) to reach zero. Include keyboard-only use, a narrow screen, rejection, cancellation and out-of-order previews. Keep the existing API test alongside visible UI tests.
+- Test both camera modes and four orientations at (8, 3, 2) versus the same x/y on Ground. At (8, 3), verify 30 ft on Ground and 25 ft on Balcony. Confirm the balcony move, check 5 ft remains, then move to (9, 3, 2) to reach zero. Include keyboard-only use, a narrow screen, rejection, cancellation and out-of-order previews. [Real API tests](../apps/web/tests/walking-contract.spec.ts) and [scripted failure tests](../apps/web/tests/walking.spec.ts) cover this list.
 - Run the [walk exercise](M4_MOVEMENT.md#try-the-api) and [regression suites](../README.md#live-browser-checks). Update project status with results and remaining work.
 
 ## Profiles regression checks
