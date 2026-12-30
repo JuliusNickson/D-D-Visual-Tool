@@ -1,7 +1,7 @@
-import { cellCenter, cellOutline, type GridCell } from './coordinates'
+import { cellOutline, spaceCenter, type GridCell } from './coordinates'
 
-export function TileHighlight({ cell, tone }: { cell: GridCell; tone: 'hover' | 'selected' }) {
-  const [x, y, z] = cellCenter(cell)
+export function TileHighlight({ cell, tone, size = 1 }: { cell: GridCell; tone: 'hover' | 'selected'; size?: number }) {
+  const [x, y, z] = spaceCenter(cell, size)
   const hover = tone === 'hover'
   return (
     <mesh
@@ -9,7 +9,7 @@ export function TileHighlight({ cell, tone }: { cell: GridCell; tone: 'hover' | 
       rotation={[-Math.PI / 2, 0, 0]}
       userData={{ gameplay: 'ignore' }}
     >
-      <ringGeometry args={cellOutline(tone)} />
+      <ringGeometry args={cellOutline(tone, size)} />
       <meshBasicMaterial color={hover ? '#d6b77a' : '#5dbb91'} transparent opacity={0.95} depthWrite={false} />
     </mesh>
   )

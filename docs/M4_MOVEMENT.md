@@ -75,7 +75,7 @@ Use `cargo test --locked -p server --test library walks::` to test real handlers
 
 ## M4.3 skirmish
 
-A skirmish puts 1–32 saved profiles on a saved map. The [rules](../crates/combat-core/src/skirmish.rs) are pure and the [routes](../crates/server/src/library/skirmishes.rs) are local DM only. It needs PostgreSQL to start, because it copies one map revision and the listed profile revisions. After that it lives in memory. Later edits do not reach it, a new skirmish replaces it and an API restart clears it. No screen uses it yet.
+A skirmish puts 1–32 saved profiles on a saved map. The [rules](../crates/combat-core/src/skirmish.rs) are pure and the [routes](../crates/server/src/library/skirmishes.rs) are local DM only. It needs PostgreSQL to start, because it copies one map revision and the listed profile revisions. After that it lives in memory. Later edits do not reach it, a new skirmish replaces it and an API restart clears it.
 
 Players are allies of players and enemies are allies of enemies. Width comes from the profile’s `sizeCells` and the allowance from its walking speed. The DM may move anyone in any order. Allowances do not refill until M5 adds turns.
 
@@ -94,8 +94,18 @@ Players are allies of players and enemies are allies of enemies. Width comes fro
 - Starting returns 409 when the map or a profile has changed, and 422 with a path such as `combatants[2].at` when a creature does not fit or shares a space. A failed start keeps the current skirmish. The body limit is 16 KiB.
 - Moves return 422 for an occupied or unreachable square, 412 for a stale revision and 404 for an unknown combatant or replaced skirmish.
 
-Run `cargo test --locked -p server --test library skirmish -- --include-ignored` with a disposable `DATABASE_URL`. The [browser contract test](../apps/web/tests/skirmish-contract.spec.ts) is part of the [database browser run](../README.md#live-browser-checks).
+Run `cargo test --locked -p server --test library skirmish -- --include-ignored` with a disposable `DATABASE_URL`. The [browser contract test](../apps/web/tests/skirmish.spec.ts) is part of the [database browser run](../README.md#live-browser-checks).
+
+### Skirmish screen
+
+Open **Skirmish** at `/battlefield/skirmish`. The [screen](../apps/web/src/features/skirmish) sets up a skirmish and shows its confirmed state. It cannot move creatures yet.
+
+1. Choose a saved map. Its id stays in the address.
+2. Choose a saved creature, then click a tile for each copy. The keyboard works too: arrows aim, `[` and `]` change floor, Enter places and Delete removes. A wide creature grows toward larger x and y from that tile.
+3. Start. Creatures appear at full size with side, position and movement left. Reloading the tab reopens the skirmish and never starts one.
+
+The browser checks floor, props and overlap while placing. Rust decides at the start, for example when a wall runs through a wide space, and the refused creature is marked. If the map or a profile changed, **Reload and keep placements** loads the latest versions and marks creatures that no longer fit. Placements are not saved until the skirmish starts, so leaving the page loses them.
 
 ### Remaining scope
 
-The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API covers occupancy, footprints and saved terrain. The rest of M4.3 needs a skirmish screen, explicit DM overrides with a logged reason, and other movement types. Keep future player projections separate from this local DM exercise.
+The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API covers occupancy, footprints and saved terrain. The rest of M4.3 needs movement on the skirmish screen, explicit DM overrides with a logged reason, and other movement types. Keep future player projections separate from this local DM exercise.

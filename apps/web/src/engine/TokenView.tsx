@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3, type Group } from 'three'
 import type { SceneToken } from './sceneData'
-import { cellCenter } from './coordinates'
+import { spaceCenter } from './coordinates'
 import { starterAssetUrl } from './starterAssets'
 import { SceneLabel } from './SceneLabel'
 import { TRAVEL_SPEED, advance } from './travel'
@@ -26,8 +26,8 @@ export function TokenView({
   const model = useMemo(() => gltf.scene.clone(true), [gltf.scene])
   const group = useRef<Group>(null)
   const invalidate = useThree((state) => state.invalidate)
-  const [x, y, z] = cellCenter(token.cell)
-  const { route, hidden = false } = token
+  const { route, hidden = false, size = 1 } = token
+  const [x, y, z] = spaceCenter(token.cell, size)
   // A route already present at mount has been walked. Showing a floor again must not replay it.
   const walked = useRef(route)
   const waiting = useRef<Vector3[]>([])
@@ -42,9 +42,9 @@ export function TokenView({
     if (route === walked.current) return
     walked.current = route
     // A second confirmed walk continues after the first.
-    if (route?.length) waiting.current.push(...route.map(cell => new Vector3(...cellCenter(cell))))
+    if (route?.length) waiting.current.push(...route.map(cell => new Vector3(...spaceCenter(cell, size))))
     else waiting.current = []
-  }, [route])
+  }, [route, size])
   // `cell` is the destination, so a walking token must not answer for it. Pointers reach the floor below instead.
   const tag = () => {
     if (!group.current) return
@@ -55,7 +55,7 @@ export function TokenView({
   useLayoutEffect(tag)
   useEffect(() => {
     invalidate()
-  }, [invalidate, hidden, route, token.cell.x, token.cell.y, token.cell.z])
+  }, [invalidate, hidden, route, size, token.cell.x, token.cell.y, token.cell.z])
   useFrame((_, elapsed) => {
     const node = group.current
     if (!node) return
@@ -93,11 +93,13 @@ export function TokenView({
       ref={setGroup}
       rotation={[0, token.facingYaw, 0]}
     >
-      <primitive object={model} />
-      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.34, 0.4, 28]} />
-        <meshBasicMaterial color={TEAM_COLOR[token.team]} />
-      </mesh>
+      <group scale={size}>
+        <primitive object={model} />
+        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.34, 0.4, 28]} />
+          <meshBasicMaterial color={TEAM_COLOR[token.team]} />
+        </mesh>
+      </group>
       {selected ? (
         <mesh position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ gameplay: 'ignore' }}>
           <ringGeometry args={[0.42, 0.48, 4]} />

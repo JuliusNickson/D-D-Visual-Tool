@@ -11,6 +11,7 @@ export function SceneLabel({ text, group, token }: {
   const canvas = useThree((state) => state.gl.domElement)
   const invalidate = useThree((state) => state.invalidate)
   const label = useRef<HTMLSpanElement | null>(null)
+  const wide = token?.size ?? 1
   const point = useMemo(() => new Vector3(), [])
   useLayoutEffect(() => {
     const element = document.createElement('span')
@@ -38,7 +39,7 @@ export function SceneLabel({ text, group, token }: {
     camera.updateMatrixWorld()
     node.getWorldPosition(point).project(camera)
     const left = Math.round((point.x + 1) * size.width / 2)
-    const top = Math.round((1 - point.y) * size.height / 2 - camera.zoom * 0.5 - 3)
+    const top = Math.round((1 - point.y) * size.height / 2 - camera.zoom * 0.5 * wide - 3)
     const transform = `translate(${left}px, ${top}px) translate(-50%, -100%)`
     if (element.style.transform !== transform) element.style.transform = transform
     element.style.visibility = node.visible ? '' : 'hidden'

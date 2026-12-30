@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react'
-import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import type { MapTemplate } from '../../../../../shared/protocol'
 import { BattlefieldView } from '../../engine/Battlefield'
 import { templateScene } from '../../engine/templateScene'
 import { FloorPicker } from './FloorPicker'
+import { isTavern } from './tavern'
 
 export default function MapPreview({ document }: { document: MapTemplate }) {
   const [level, setLevel] = useState<number | null>(null)
   const levels = [...new Set(document.mapData.surfaces.map(s => s.z))].sort((a, b) => a - b)
-  const tavern = useMemo(() => document.mapData === lanternTavern.mapData
-    || JSON.stringify(document.mapData) === JSON.stringify(lanternTavern.mapData), [document])
+  const tavern = useMemo(() => isTavern(document), [document])
   const scene = useMemo(() => templateScene(document, level, tavern), [document, level, tavern])
   return <div className="map-preview">
     <header>

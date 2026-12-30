@@ -135,7 +135,7 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M4.3 — confirmed movement
 
-**Web animation merged at `14a45a0` via [PR #20](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/20). The skirmish API and occupancy rules are on `feature/m4-3-occupancy`, not merged. M4.3 is not complete.**
+**Web animation merged at `14a45a0` via [PR #20](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/20). The skirmish API and occupancy rules merged at `eb32c70` via [PR #21](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/21). The skirmish setup screen is on `feature/m4-3-skirmish-screen`, not merged. M4.3 is not complete.**
 
 - [Walk practice](../apps/web/src/features/walks) moves the walker through each waypoint of the path returned by an accepted move, including both stair flights. A second accepted move continues from the first, even when it is confirmed mid-walk. The route is stored with the position it confirmed, so a pending or rejected move cannot cut a walk short. A rejected move adds no animation. Stale and lost replies place the walker directly. Reduced motion does the same.
 - A walk stays visible until it reaches its floor, and changing floors does not replay it. While walking, the token ignores the pointer because its cell is already the destination.
@@ -145,8 +145,10 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 - [Occupancy](M4_MOVEMENT.md#other-creatures) is in the grid engine and walk turns. A creature can pass an ally but not stop on anyone, and enemies block. No contract, database or web change. Formatting, Clippy and 52 Rust tests passed, and the 5 real API walking browser tests still pass. The five PostgreSQL tests were not run because no database code changed.
 - The [skirmish API](M4_MOVEMENT.md#m43-skirmish) places 1–32 saved profiles on a saved map revision and moves them one at a time. Tests cover split movement, an ally and an enemy on the tavern stairs, a 2×2 creature, simultaneous and stale moves, bad placements and later edits to the sources. No migration or new dependency.
 - Checks for the skirmish: formatting, Clippy and all 65 Rust tests passed, including 6 against disposable PostgreSQL 16. Web lint, typecheck, 87 unit tests and build passed. The database browser run passed 32. The live demo run passed 40 and skipped 15.
-- Not covered: a skirmish screen, movement types and overrides.
+- The [skirmish screen](M4_MOVEMENT.md#skirmish-screen) chooses a saved map, places saved profiles and shows the running skirmish. Wide creatures are drawn and picked at full size. Walk practice now shares its tile aiming and behaves as before.
+- Checks for the screen: web lint, typecheck, 108 unit tests and build passed. The database browser run passed 37. The live demo run passed 41 and skipped 19. No Rust or contract change, so Rust tests were not repeated.
+- Not covered: moving creatures on the skirmish screen, movement types and overrides.
 
 ## Next task
 
-**Build the [skirmish screen](CURSOR_HANDOFF.md#web-acceptance-checks)** on the [new endpoints](M4_MOVEMENT.md#m43-skirmish). Then add explicit DM overrides with a logged reason, followed by other movement types. Keep the M1 demo separate and the M2 test viewer read-only.
+**Move creatures on the [skirmish screen](CURSOR_HANDOFF.md#web-acceptance-checks)** with the [range, preview and move endpoints](M4_MOVEMENT.md#m43-skirmish). Then add explicit DM overrides with a logged reason, followed by other movement types. Keep the M1 demo separate and the M2 test viewer read-only.

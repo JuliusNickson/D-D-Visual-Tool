@@ -29,6 +29,10 @@ export function floorName(z: number, tavern: boolean) {
   return 'Level ' + z
 }
 
+/** A tile in words, such as `Balcony (8, 3) at 10 ft`. */
+export const tileName = ({ x, y, z }: MapCell, tavern: boolean) =>
+  floorName(z, tavern) + ' (' + x + ', ' + y + ')' + (z ? ' at ' + z * 5 + ' ft' : '')
+
 export function inside(m: MapData, p: Point) {
   return Number.isInteger(p.x) && Number.isInteger(p.y) && p.x >= 0 && p.x < m.width && p.y >= 0 && p.y < m.height
 }
