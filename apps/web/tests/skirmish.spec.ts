@@ -555,7 +555,7 @@ test.describe('with saved maps and profiles', () => {
     await choose(page, 1)
     await button(page, 'DM override').click()
     await page.getByLabel('Movement left').check()
-    await expect(ruler(page)).toHaveText('Set how far ' + hero + ' can still move.')
+    await expect(ruler(page)).toHaveText('Set how far ' + hero + ' can still walk.')
     const feet = page.getByLabel(/^Feet left/)
     for (const value of ['', '30', '1001', '-5', '7.5']) {
       await feet.fill(value)
