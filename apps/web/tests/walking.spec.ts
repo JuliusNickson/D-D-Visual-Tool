@@ -10,7 +10,8 @@ const at = (x: number, y: number, z: number, costFeet: number): WalkPoint => ({ 
 const key = ({ x, y, z }: MapCell) => [x, y, z].join()
 const first: WalkView = {
   id, revision: 1, scenario: 'lantern_tavern', position: { x: 8, y: 8, z: 0 }, remainingFeet: 30,
-  reachable: [at(8, 3, 0, 30), at(8, 3, 2, 25), at(7, 8, 0, 5), at(9, 8, 0, 5)],
+  reachable: [at(8, 3, 0, 30), at(8, 3, 2, 25), at(7, 8, 0, 5), at(9, 8, 0, 5),
+    at(8, 6, 1, 10), at(8, 4, 2, 20)],
 }
 const second: WalkView = {
   ...first, revision: 2, position: { x: 8, y: 3, z: 2 }, remainingFeet: 5, reachable: [at(9, 3, 2, 5)],
@@ -72,9 +73,12 @@ async function begin(page: Page) {
 async function press(page: Page, ...keys: string[]) {
   for (const k of keys) await page.keyboard.press(k)
 }
-async function chooseBalcony(page: Page) {
+async function pressBalconyKeys(page: Page) {
   await map(page).focus()
   await press(page, ']', ']', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'Enter')
+}
+async function chooseBalcony(page: Page) {
+  await pressBalconyKeys(page)
   await expect(confirm(page)).toHaveText('Confirm move · 25 ft')
   await expect(page.getByRole('list', { name: 'Route' }).getByRole('listitem')).toHaveCount(4)
 }
@@ -158,6 +162,24 @@ test('blocked tiles explain themselves and a rejection keeps position and moveme
   await expect(page.getByRole('alert')).toHaveText('Move rejected. ' + unreachable)
   await expect(budget(page)).toHaveText('30 ft left')
   await expect(page.locator('.token-label', { hasText: 'Walker' })).toHaveAttribute('data-cell', '8,8,0')
+})
+
+test('a wrong landing cost keeps the route hidden and confirmation disabled', async ({ page }) => {
+  const s = await script(page)
+  s.preview = async (route, to) => {
+    if (key(to) !== '8,3,2') return false
+    const path = routes['8,3,2'].map(p => p.cell.z === 1 ? { ...p, costFeet: 5 } : p)
+    await reply(route, 200, { id, revision: 1, path }, 1)
+    return true
+  }
+  await begin(page)
+  await pressBalconyKeys(page)
+  await expect(page.getByRole('alert')).toHaveText('Unexpected route.')
+  await expect(page.getByRole('list', { name: 'Route' })).toHaveCount(0)
+  await expect(confirm(page)).toHaveAttribute('aria-disabled', 'true')
+  await press(page, 'Enter')
+  await expect(budget(page)).toHaveText('30 ft left')
+  expect(s.moves).toBe(0)
 })
 
 test('a late preview never replaces the ruler for a newer destination', async ({ page }) => {
@@ -296,6 +318,17 @@ test('a phone can tap a tile and confirm without sideways scrolling', async ({ p
   await confirm(page).click()
   await expect(budget(page)).toHaveText('5 ft left')
   expect(s.moves).toBe(1)
+})
+
+test('keyboard aiming starts on the floor selected with the picker', async ({ page }) => {
+  const s = await script(page)
+  await begin(page)
+  await page.getByRole('button', { name: 'Balcony · 10 ft' }).click()
+  await map(page).focus()
+  await press(page, 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'Enter')
+  await expect(ruler(page)).toContainText('Balcony (8, 3) at 10 ft costs 25 ft')
+  await expect(confirm(page)).toHaveAttribute('aria-disabled', 'false')
+  expect(s.moves).toBe(0)
 })
 
 test('a climb stays visible until it reaches the shown floor and never replays', async ({ page }) => {

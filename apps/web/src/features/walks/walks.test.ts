@@ -9,7 +9,7 @@ const ground = { x: 8, y: 3, z: 0 }
 const balcony = { x: 8, y: 3, z: 2 }
 const view: WalkView = {
   id, revision: 1, scenario: 'lantern_tavern', position: { x: 8, y: 8, z: 0 }, remainingFeet: 30,
-  reachable: [at(8, 3, 0, 30), at(8, 3, 2, 25)],
+  reachable: [at(8, 3, 0, 30), at(8, 6, 1, 10), at(8, 4, 2, 20), at(8, 3, 2, 25)],
 }
 const path = [at(8, 8, 0, 0), at(8, 6, 1, 10), at(8, 4, 2, 20), at(8, 3, 2, 25)]
 const moved = { ...view, revision: 2, position: balcony, remainingFeet: 5, reachable: [at(9, 3, 2, 5)] }
@@ -49,6 +49,15 @@ describe('walk responses', () => {
       { id, revision: 1, path: [path[0], path[2], path[1], path[3]] },
     ]) expect(() => checkedPreview(bad, view, balcony)).toThrow()
     expect(() => checkedPreview({ id, revision: 1, path }, view, ground)).toThrow()
+  })
+
+  it.each([
+    ['an incorrect stair cost', at(8, 6, 1, 5)],
+    ['an unlisted intermediate tile', at(7, 8, 0, 10)],
+  ] as const)('rejects %s even when the destination and total are correct', (_, point) => {
+    const bad = [path[0], point, path[2], path[3]]
+    expect(() => checkedPreview({ id, revision: 1, path: bad }, view, balcony)).toThrow('Unexpected route.')
+    expect(() => checkedMove({ path: bad, view: moved }, view, balcony)).toThrow('Unexpected route.')
   })
 
   it('accepts a move only when position, revision and allowance agree with its route', () => {

@@ -72,7 +72,9 @@ export default function WalkPractice() {
   }
   function onKey(event: KeyboardEvent) {
     if (!view || event.ctrlKey || event.metaKey || event.altKey) return false
-    const from = aim ?? cursor ?? view.position
+    // The floor picker may change levels before the first keyboard input.
+    const origin = aim ?? cursor ?? view.position
+    const from = level === null ? origin : { ...origin, z: level }
     const step = steps[event.key]
     if (step) {
       const next = { ...from, x: from.x + step[0], y: from.y + step[1] }
