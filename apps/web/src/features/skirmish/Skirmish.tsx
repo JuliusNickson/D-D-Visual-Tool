@@ -4,6 +4,7 @@ import { LibraryFailure, uuid } from '../../services/localEditor'
 import { Overview } from './Overview'
 import { Setup } from './Setup'
 import { localSkirmishes } from './roster'
+import type { Confirmed } from './useMoves'
 import '../profiles/profiles.css'
 import '../walks/walks.css'
 import './skirmish.css'
@@ -25,15 +26,17 @@ export default function Skirmish() {
   const [id, setId] = useState(remembered)
   const [preparing, setPreparing] = useState(false)
   const [started, setStarted] = useState(false)
+  const [endedId, setEnded] = useState<string | null>(null)
   const session = useQuery({ ...options, queryKey: ['skirmish-session'], queryFn: localSkirmishes })
   const api = session.data
   const current = useQuery({
     ...options, queryKey: ['skirmish', id], enabled: !!api && !!id,
-    queryFn: () => {
+    queryFn: async (): Promise<Confirmed> => {
       if (!api || !id) throw new Error('Start a skirmish first.')
-      return api.read(id)
+      return { view: await api.read(id), routes: {} }
     },
   })
+  const confirm = (next: Confirmed) => client.setQueryData<Confirmed>(['skirmish', next.view.id], next)
   const refresh = useMutation({
     retry: false, networkMode: 'always',
     mutationFn: async (key: string) => {
@@ -44,12 +47,12 @@ export default function Skirmish() {
     },
     onSuccess: ({ next, view }) => {
       client.setQueryData(['skirmish-session'], next)
-      client.setQueryData(['skirmish', view.id], view)
+      confirm({ view, routes: {} })
     },
   })
-  const over = !!id && (ended(refresh.error) || (!current.data && ended(current.error)))
-  const view = over ? undefined : current.data
-  const failure = refresh.error ?? (view ? null : current.error)
+  const over = !!id && (endedId === id || ended(refresh.error) || (!current.data && ended(current.error)))
+  const confirmed = over ? undefined : current.data
+  const failure = refresh.error ?? (confirmed ? null : current.error)
 
   if (session.isPending) return <p role="status">Connecting…</p>
   if (!api) return <div className="skirmish">
@@ -59,8 +62,9 @@ export default function Skirmish() {
     <button disabled={session.isFetching} onClick={() => session.refetch()}>Reconnect</button>
   </div>
 
-  if (view && !preparing) return <Overview key={view.id} view={view} started={started} busy={refresh.isPending}
-    error={refresh.error?.message} refresh={() => refresh.mutate(view.id)} prepare={() => setPreparing(true)} />
+  if (confirmed && !preparing) return <Overview key={confirmed.view.id} api={api} confirmed={confirmed} started={started}
+    busy={refresh.isPending} error={refresh.error?.message} refresh={refresh.mutate} prepare={() => setPreparing(true)}
+    onConfirm={confirm} onEnd={setEnded} />
 
   if (id && !over && !preparing) return <div className="skirmish">
     <h1>Skirmish</h1>
@@ -78,7 +82,7 @@ export default function Skirmish() {
     back={id && !over ? () => setPreparing(false) : undefined}
     onStart={(next, view) => {
       client.setQueryData(['skirmish-session'], next)
-      client.setQueryData(['skirmish', view.id], view)
+      confirm({ view, routes: {} })
       refresh.reset()
       setId(view.id)
       setStarted(true)

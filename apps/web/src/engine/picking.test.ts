@@ -35,6 +35,16 @@ describe('grid picking', () => {
     expect(resolveGameplayHit(surface, 0, { x: 0.1, y: 0, z: 0.1 })).toEqual({ cell: floors[0] })
   })
 
+  it('reports the cell of a wide token under the pointer, and never one outside it', () => {
+    const token = node({ gameplay: 'token', tokenId: 'ogre', cell: { x: 3, y: 5, z: 1 }, size: 2 })
+    const hit = (x: number, z: number) => resolveGameplayHit(token, undefined, { x, y: 1, z })?.cell
+    expect(hit(3.2, 5.9)).toEqual({ x: 3, y: 5, z: 1 })
+    expect(hit(4.7, 6.1)).toEqual({ x: 4, y: 6, z: 1 })
+    expect(hit(5.01, 4.99)).toEqual({ x: 4, y: 5, z: 1 })
+    const single = node({ gameplay: 'token', tokenId: 'hero', cell: { x: 3, y: 5, z: 1 } })
+    expect(resolveGameplayHit(single, undefined, { x: 4.2, y: 1.4, z: 6.3 })?.cell).toEqual({ x: 3, y: 5, z: 1 })
+  })
+
   it('never shifts instance IDs or picks a parent through an ignored object', () => {
     const surface = node({ gameplay: 'surface', surfaces: [null, floors[0]] })
     const point = { x: 14.5, y: 1, z: 14.5 }

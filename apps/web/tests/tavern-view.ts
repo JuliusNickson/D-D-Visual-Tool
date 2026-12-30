@@ -26,18 +26,18 @@ export async function project(canvas: Locator, view: View, cell: GridCell, dx = 
 
 /** Records every place the walker's label is drawn. The label follows the animated token.
  * Watching changes instead of polling keeps a busy machine from merging two steps into one. */
-export async function watchWalker(page: Page) {
-  await page.evaluate(() => {
+export async function watchWalker(page: Page, id = 'walker') {
+  await page.evaluate(id => {
     const spots: { x: number; y: number }[] = []
     Object.assign(window, { walkerSpots: spots })
     const look = () => {
-      const label = document.querySelector<HTMLElement>('.token-label[data-token-id=walker]')
+      const label = document.querySelector<HTMLElement>('.token-label[data-token-id="' + id + '"]')
       const at = label && label.style.visibility !== 'hidden' && /translate\((-?\d+)px, (-?\d+)px\)/.exec(label.style.transform)
       const last = spots.at(-1)
       if (at && (last?.x !== Number(at[1]) || last.y !== Number(at[2]))) spots.push({ x: Number(at[1]), y: Number(at[2]) })
     }
     new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] })
     look()
-  })
+  }, id)
   return () => page.evaluate((): Spot[] => 'walkerSpots' in window ? window.walkerSpots as Spot[] : [])
 }

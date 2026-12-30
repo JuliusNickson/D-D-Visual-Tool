@@ -7,6 +7,7 @@ The [map validator](../crates/protocol/src/template/validation.rs) records suppo
 - Coordinates are logical cells. One tick of z is 5 ft. A different z always means a different surface, even at the same x and y.
 - Anchor a square token at its minimum x and y. Every square of its 1×1 through 4×4 footprint needs support at the same z. Intact walls and closed doors block in either direction. Tokens cannot straddle them. Broken walls and open doors allow movement. Crates and the entire rotated table block placement. Spawn markers leave floor space available.
 - A cardinal or diagonal step costs **5 ft**. For a diagonal, both orthogonal routes around the corner must be valid for the whole token, including all four edges and both intermediate placements.
+- Many routes tie because diagonals cost the same. Among the cheapest, the server takes the shortest on the map, then the one with the fewest turns, then a fixed coordinate order. A straight line through an ally therefore beats an equally cheap detour.
 - Stairs and ramps cost **5 ft per horizontal square traveled**. Each M2 flight spans two squares and costs **10 ft** in either direction. A flight links its two landings. The run between them is reserved, so a walker cannot stop halfway. Each flight is one square wide.
 - M1 keeps its flat, cardinal-only Scout demo. Maps still edits terrain and the M2 test encounter remains read-only. This graph handles static floor support. Creature height, headroom, occupancy, special movement and overrides need separate checks.
 
@@ -98,14 +99,18 @@ Run `cargo test --locked -p server --test library skirmish -- --include-ignored`
 
 ### Skirmish screen
 
-Open **Skirmish** at `/battlefield/skirmish`. The [screen](../apps/web/src/features/skirmish) sets up a skirmish and shows its confirmed state. It cannot move creatures yet.
+Open **Skirmish** at `/battlefield/skirmish`. The [screen](../apps/web/src/features/skirmish) sets up a skirmish, shows its confirmed state and moves its creatures.
 
 1. Choose a saved map. Its id stays in the address.
 2. Choose a saved creature, then click a tile for each copy. The keyboard works too: arrows aim, `[` and `]` change floor, Enter places and Delete removes. A wide creature grows toward larger x and y from that tile.
 3. Start. Creatures appear at full size with side, position and movement left. Reloading the tab reopens the skirmish and never starts one.
+4. Pick a creature on the map or in the list. Filled tiles are places it can stop. Outlined tiles hold an ally it can pass but not stop on.
+5. Point at a tile to see the route and cost, choose it, then confirm. With the keyboard, Enter chooses and Enter again confirms. Escape cancels.
+
+A wide creature moves by its tile with the lowest x and y, and the outline shows its whole space. The ruler explains a refused tile. Only a confirmed route is animated. When another tab moved first, or a reply is lost, the screen reads the latest positions, places everyone directly and never resends a move by itself.
 
 The browser checks floor, props and overlap while placing. Rust decides at the start, for example when a wall runs through a wide space, and the refused creature is marked. If the map or a profile changed, **Reload and keep placements** loads the latest versions and marks creatures that no longer fit. Placements are not saved until the skirmish starts, so leaving the page loses them.
 
 ### Remaining scope
 
-The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API covers occupancy, footprints and saved terrain. The rest of M4.3 needs movement on the skirmish screen, explicit DM overrides with a logged reason, and other movement types. Keep future player projections separate from this local DM exercise.
+The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API and screen cover occupancy, footprints, saved terrain and movement. The rest of M4.3 needs explicit DM overrides with a logged reason, and other movement types. Keep future player projections separate from this local DM exercise.

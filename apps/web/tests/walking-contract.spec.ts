@@ -128,7 +128,7 @@ test('the walker follows the accepted detour and arrives before the next split m
   await page.getByRole('button', { name: 'Ground' }).click()
   const canvas = page.locator('canvas')
   const top = { yaw: 0, polar: TOP_POLAR, level: 0 }
-  // Rust routes Ground (8, 3) around the stairs through (5, 6). A straight glide would stay in column 8.
+  // Stopping at (5, 6) takes the walk around the stairs. A straight glide would stay in column 8.
   const from = await project(canvas, top, { x: 8, y: 8, z: 0 })
   const bend = await project(canvas, top, { x: 5, y: 6, z: 0 })
   const split = await project(canvas, top, { x: 5, y: 6, z: 0 })

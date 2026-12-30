@@ -1,5 +1,5 @@
 //! Budget-limited Dijkstra search. Both previews and committed walks use this tree.
-use super::{offset, Cell, Footprint, Occupants, SurfaceGraph};
+use super::{offset, Cell, Crossing, Footprint, Occupants, SurfaceGraph};
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, BTreeSet, BinaryHeap},
@@ -12,9 +12,59 @@ pub struct Waypoint {
     pub cost_feet: u32,
 }
 
+/// Feet first, then length on the map. Many routes tie on feet because a diagonal costs the same.
+type Cost = (u32, u64);
+
+/// The best way into a cell from one neighbor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Arrival {
+    turns: u32,
+    /// Where the route was before that neighbor. `None` when the neighbor is the origin.
+    before: Option<Cell>,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Label {
+    cost: Cost,
+    /// Every neighbor that gives this same cost. Empty for the origin.
+    arrivals: BTreeMap<Cell, Arrival>,
+}
+
+impl Label {
+    /// Continue to `to` with the fewest turns. Remaining ties follow logical coordinates.
+    fn leave(&self, from: Cell, to: Cell) -> Arrival {
+        self.arrivals
+            .iter()
+            .map(|(&before, a)| Arrival {
+                turns: a.turns + u32::from(heading(before, from) != heading(from, to)),
+                before: Some(before),
+            })
+            .min_by_key(|a| (a.turns, a.before))
+            .unwrap_or(Arrival {
+                turns: 0,
+                before: None,
+            })
+    }
+}
+
+/// Walking straight onto a flight is not a turn, so height is ignored.
+fn heading(from: Cell, to: Cell) -> (i8, i8) {
+    let sign = |a: i32, b: i32| b.cmp(&a) as i8;
+    (sign(from.x, to.x), sign(from.y, to.y))
+}
+
+/// Relative length on the map, with a diagonal close to 1.4 squares.
+fn length(crossing: Crossing) -> u64 {
+    match crossing {
+        Crossing::Cardinal => 5,
+        Crossing::Diagonal => 7,
+        Crossing::Slope => 10,
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Routes {
-    labels: BTreeMap<Cell, (u32, Option<Cell>)>,
+    labels: BTreeMap<Cell, Label>,
     /// Labeled cells held by an ally. Routes may cross them but never end there.
     passing: BTreeSet<Cell>,
 }
@@ -23,7 +73,11 @@ impl Routes {
     fn beyond_origin(&self) -> impl Iterator<Item = Waypoint> + '_ {
         self.labels
             .iter()
-            .filter_map(|(&cell, &(cost_feet, prev))| prev.map(|_| Waypoint { cell, cost_feet }))
+            .filter(|(_, label)| !label.arrivals.is_empty())
+            .map(|(&cell, label)| Waypoint {
+                cell,
+                cost_feet: label.cost.0,
+            })
     }
 
     /// Legal destinations exclude the origin. Return them in logical coordinate order.
@@ -43,15 +97,21 @@ impl Routes {
         if self.passing.contains(&destination) {
             return None;
         }
-        let mut path = Vec::new();
-        let mut next = Some(destination);
-        while let Some(cell) = next {
-            let &(cost_feet, previous) = self.labels.get(&cell)?;
-            path.push(Waypoint { cell, cost_feet });
-            next = previous;
+        let waypoint = |cell| {
+            let cost_feet = self.labels.get(&cell)?.cost.0;
+            Some(Waypoint { cell, cost_feet })
+        };
+        let arrivals = &self.labels.get(&destination)?.arrivals;
+        let (&from, _) = arrivals.iter().min_by_key(|(&from, a)| (a.turns, from))?;
+        let mut path = vec![waypoint(destination)?];
+        let (mut cell, mut next) = (destination, Some(from));
+        while let Some(previous) = next {
+            path.push(waypoint(previous)?);
+            next = self.labels.get(&cell)?.arrivals.get(&previous)?.before;
+            cell = previous;
         }
         path.reverse();
-        (path.len() > 1).then_some(path)
+        Some(path)
     }
 }
 
@@ -104,11 +164,12 @@ impl SurfaceGraph {
         if !self.supports(start, size) || !occupants.allow_stopping(start, size) {
             return None;
         }
-        let mut labels = BTreeMap::from([(start, (0u32, None))]);
-        let mut queue = BinaryHeap::from([Reverse((0u32, start))]);
-        // Break equal costs by (x,y,z) and retain the first equal predecessor.
-        while let Some(Reverse((spent, from))) = queue.pop() {
-            if spent != labels[&from].0 || spent == budget_feet {
+        let mut labels = BTreeMap::from([(start, Label::default())]);
+        let mut queue = BinaryHeap::from([Reverse((Cost::default(), start))]);
+        // Every step costs feet, so all arrivals at a cell are known before it is expanded.
+        while let Some(Reverse((cost, from))) = queue.pop() {
+            let (spent, walked) = cost;
+            if cost != labels[&from].cost || spent == budget_feet {
                 continue;
             }
             for (to, crossing) in self.neighbors_among(from, size, occupants) {
@@ -120,11 +181,21 @@ impl SurfaceGraph {
                 let Some(total) = spent.checked_add(crossing.feet() * multiplier) else {
                     continue;
                 };
-                if total > budget_feet || labels.get(&to).is_some_and(|(best, _)| *best <= total) {
+                let cost = (total, walked + length(crossing));
+                let best = labels.get(&to).map(|label| label.cost);
+                if total > budget_feet || best.is_some_and(|best| best < cost) {
                     continue;
                 }
-                labels.insert(to, (total, Some(from)));
-                queue.push(Reverse((total, to)));
+                let arrival = labels[&from].leave(from, to);
+                let label = labels.entry(to).or_default();
+                if best != Some(cost) {
+                    *label = Label {
+                        cost,
+                        ..Label::default()
+                    };
+                    queue.push(Reverse((cost, to)));
+                }
+                label.arrivals.insert(from, arrival);
             }
         }
         let passing = labels
@@ -176,6 +247,69 @@ mod tests {
             .unwrap()
             .path_to(cell(4, 1))
             .is_none());
+    }
+
+    fn cells(path: Vec<Waypoint>) -> Vec<(i32, i32)> {
+        path.iter().map(|p| (p.cell.x, p.cell.y)).collect()
+    }
+    fn turns(path: &[(i32, i32)]) -> usize {
+        let steps: Vec<_> = path
+            .windows(2)
+            .map(|p| (p[1].0 - p[0].0, p[1].1 - p[0].1))
+            .collect();
+        steps.windows(2).filter(|s| s[0] != s[1]).count()
+    }
+
+    #[test]
+    fn equal_costs_take_a_straight_line_or_a_single_bend() {
+        let floor = (0..11).flat_map(|x| (0..11).map(move |y| cell(x, y)));
+        let g = SurfaceGraph::new(floor, [], []).unwrap();
+        let routes = g.routes(cell(5, 5), ONE, 25).unwrap();
+        for point in routes.reachable() {
+            let (dx, dy) = (point.cell.x.abs_diff(5), point.cell.y.abs_diff(5));
+            let path = cells(routes.path_to(point.cell).unwrap());
+            let diagonals = path
+                .windows(2)
+                .filter(|p| p[0].0 != p[1].0 && p[0].1 != p[1].1)
+                .count();
+            assert_eq!(point.cost_feet, 5 * dx.max(dy));
+            assert_eq!(diagonals, dx.min(dy) as usize, "{path:?}");
+            let straight = dx == 0 || dy == 0 || dx == dy;
+            assert_eq!(turns(&path), usize::from(!straight), "{path:?}");
+        }
+    }
+
+    #[test]
+    fn a_straight_line_through_an_ally_beats_an_equal_detour() {
+        let floor = (0..4).flat_map(|x| (0..3).map(move |y| cell(x, y)));
+        let g = SurfaceGraph::new(floor, [], []).unwrap();
+        let path = |occupants: Occupants| {
+            let routes = g.routes_among(cell(0, 1), ONE, 30, &occupants).unwrap();
+            let path = routes.path_to(cell(3, 1)).unwrap();
+            (path[path.len() - 1].cost_feet, cells(path))
+        };
+        let ally = Occupants::default().with_ally(cell(1, 1), ONE);
+        assert_eq!(path(ally), (15, vec![(0, 1), (1, 1), (2, 1), (3, 1)]));
+        let enemy = Occupants::default().with_other(cell(1, 1), ONE);
+        let (cost, around) = path(enemy);
+        assert_eq!(cost, 20);
+        assert!(!around.contains(&(1, 1)));
+    }
+
+    #[test]
+    fn feet_still_come_before_length_and_turns() {
+        // The straight line is all difficult. The longer way round costs less.
+        let floor = (0..5).flat_map(|x| (0..2).map(move |y| cell(x, y)));
+        let g = SurfaceGraph::new(floor, [], [])
+            .unwrap()
+            .with_difficult((1..4).map(|x| cell(x, 0)));
+        let path = g
+            .routes(cell(0, 0), ONE, 60)
+            .unwrap()
+            .path_to(cell(4, 0))
+            .unwrap();
+        assert_eq!(path[path.len() - 1].cost_feet, 20);
+        assert_eq!(cells(path), [(0, 0), (1, 1), (2, 1), (3, 1), (4, 0)]);
     }
 
     #[test]

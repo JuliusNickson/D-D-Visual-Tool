@@ -1,15 +1,18 @@
 import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { defaultPose } from '../src/engine/cameraPose'
+import { TOP_POLAR, defaultPose } from '../src/engine/cameraPose'
 import { lanternTavern } from '../../../shared/lantern-tavern'
 import type { CharacterProfile, MapCell, MapTemplate, MoveAccepted, MoveRange, SavedProfile, SavedTemplate,
   SkirmishView, StartSkirmish } from '../../../shared/protocol'
-import { project } from './tavern-view'
+import { project, watchWalker } from './tavern-view'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const map = (page: Page) => page.getByRole('application')
 const placement = (page: Page) => page.getByRole('status', { name: 'Placement' })
 const placed = (page: Page) => page.getByRole('region', { name: 'Skirmish roster' }).getByRole('listitem')
+const budget = (page: Page) => page.getByRole('status', { name: 'Remaining movement' })
+const ruler = (page: Page) => page.getByRole('status', { name: 'Path ruler' })
+const lastMove = (page: Page) => page.getByRole('status', { name: 'Last move' })
 const creatures = (page: Page) => page.getByRole('region', { name: 'Creatures', exact: true }).getByRole('listitem')
 
 test('a disabled editor explains itself and never starts a skirmish', async ({ page }) => {
@@ -148,7 +151,7 @@ test.describe('with saved maps and profiles', () => {
     await expect(page.locator('body')).not.toContainText('private')
     await click(page, { x: 2, y: 9, z: 0 })
     await expect(creatures(page).nth(0).getByRole('button')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('status', { name: 'Tile' })).toContainText(ogre)
+    await expect(budget(page)).toHaveText('40 ft left for ' + ogre)
 
     let starts = 0
     page.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/skirmishes')) starts++ })
@@ -204,6 +207,156 @@ test.describe('with saved maps and profiles', () => {
     await expect(page.getByRole('alert')).toContainText('Ogre ' + s.tag + ' does not fit there.')
     await expect(placed(page)).toContainText('Does not fit here')
     await expect(button(page, 'Start skirmish')).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  /** Starts through the API, then opens the screen as a reloaded tab would. */
+  async function begin(page: Page, s: Seed, spots: [SavedProfile, MapCell][]) {
+    const body: StartSkirmish = { expectedRevision: s.map.revision,
+      combatants: spots.map(([p, at]) => ({ profileId: p.id, profileRevision: p.revision, at })) }
+    const view = await api<SkirmishView>(page, { url: '/api/v1/map-templates/' + s.map.id + '/skirmishes', method: 'POST', body })
+    await resume(page, view)
+    return view
+  }
+  async function resume(page: Page, view: SkirmishView) {
+    await page.goto('/')
+    await page.evaluate(id => sessionStorage.setItem('vtt.skirmish', id), view.id)
+    await page.goto('/battlefield/skirmish')
+    await expect(creatures(page)).toHaveCount(view.combatants.length)
+    await expect(page.locator('.token-label').first()).toBeVisible()
+  }
+  const choose = (page: Page, index: number) => creatures(page).nth(index).getByRole('button').click()
+  async function press(page: Page, ...keys: string[]) {
+    for (const key of keys) await page.keyboard.press(key)
+  }
+  /** Aims from Ground (8, 8) to Balcony (8, 3). */
+  async function aimBalcony(page: Page) {
+    await map(page).focus()
+    await press(page, ']', ']', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp')
+  }
+  const foot = { x: 8, y: 8, z: 0 }
+  const landing = { x: 8, y: 6, z: 1 }
+
+  test('a creature walks past an ally on the stairs, and a second tab catches up', async ({ page, context }) => {
+    const s = await seed(page)
+    const [first, second] = ['Hero ' + s.tag + ' 1', 'Hero ' + s.tag + ' 2']
+    const view = await begin(page, s, [[s.hero, foot], [s.hero, landing]])
+    const other = await context.newPage()
+    await resume(other, view)
+    await choose(other, 1)
+    await expect(budget(other)).toHaveText('30 ft left for ' + second)
+
+    await expect(ruler(page)).toHaveText('Choose a creature on the map or in the list.')
+    await choose(page, 0)
+    await expect(budget(page)).toHaveText('30 ft left for ' + first)
+    await map(page).focus()
+    await press(page, ']', 'ArrowUp', 'ArrowUp')
+    await expect(ruler(page)).toHaveText(first + ' can pass through ' + second + ' at Landing (8, 6) at 5 ft but cannot stop there.')
+    await press(page, ']', 'ArrowUp', 'ArrowUp', 'ArrowUp')
+    await expect(ruler(page)).toHaveText('Balcony (8, 3) at 10 ft costs 25 ft. 5 ft left after moving.')
+    await expect(page.getByRole('list', { name: 'Route' })).toContainText('Landing (8, 6) at 5 ft · passing through')
+    await press(page, 'Enter')
+    await expect(button(page, 'Confirm move · 25 ft')).toHaveAttribute('aria-disabled', 'false')
+    await press(page, 'Escape')
+    await expect(button(page, 'Choose a tile to move')).toHaveAttribute('aria-disabled', 'true')
+    // Showing every floor keeps the whole walk on screen.
+    await button(page, 'All floors').click()
+    const spots = await watchWalker(page, view.combatants[0].id)
+    await map(page).focus()
+    await press(page, 'Enter')
+    await expect(button(page, 'Confirm move · 25 ft')).toHaveAttribute('aria-disabled', 'false')
+    await press(page, 'Enter')
+    await expect(lastMove(page)).toHaveText('Moved 25 ft. ' + first + ' is at Balcony (8, 3) at 10 ft with 5 ft left.')
+    await expect(budget(page)).toHaveText('5 ft left for ' + first)
+    await expect(creatures(page).nth(1)).toContainText('30 of 30 ft left')
+    await expect(page.locator('.token-label', { hasText: first })).toHaveAttribute('data-cell', '8,3,2')
+    await expect.poll(async () => (await spots()).length).toBeGreaterThan(5)
+
+    // The other tab still shows revision 1. Measuring a route there reveals the change and spends nothing.
+    await map(other).focus()
+    await press(other, 'ArrowLeft', ']', ']', 'ArrowRight', 'ArrowUp', 'ArrowUp')
+    await expect(other.getByRole('alert')).toHaveText('The skirmish changed in another tab. Showing the latest positions.')
+    await expect(creatures(other).nth(0)).toContainText('5 of 30 ft left')
+    await expect(creatures(other).nth(1)).toContainText('30 of 30 ft left')
+
+    // Split movement spends the rest.
+    await press(page, 'ArrowRight', 'Enter')
+    await button(page, 'Confirm move · 5 ft').click()
+    await expect(budget(page)).toHaveText('0 ft left for ' + first)
+    await page.reload()
+    await expect(creatures(page).nth(0)).toContainText('Balcony (9, 3) at 10 ft')
+    await expect(creatures(page).nth(0)).toContainText('0 of 30 ft left')
+  })
+
+  test('an enemy blocks the stairs', async ({ page }) => {
+    const s = await seed(page)
+    await begin(page, s, [[s.ogre, { x: 1, y: 7, z: 0 }], [s.hero, landing]])
+    await choose(page, 0)
+    await map(page).focus()
+    await press(page, ...Array(7).fill('ArrowRight'), ']', 'ArrowUp')
+    await expect(ruler(page)).toHaveText('Hero ' + s.tag + ' is in the way at Landing (8, 6) at 5 ft.')
+    await press(page, ']', 'ArrowUp', 'ArrowUp', 'ArrowUp')
+    await expect(ruler(page)).toHaveText('Balcony (8, 3) at 10 ft cannot be reached with 40 ft left.')
+    await press(page, 'Enter')
+    await expect(button(page, 'Choose a tile to move')).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  test('a large creature can step onto a tile it already covers', async ({ page }) => {
+    const s = await seed(page)
+    const ogre = 'Ogre ' + s.tag
+    await begin(page, s, [[s.ogre, { x: 1, y: 7, z: 0 }], [s.hero, { x: 5, y: 7, z: 0 }]])
+    await button(page, 'Top-down view').click()
+    const top = { yaw: 0, polar: TOP_POLAR, level: 0 }
+    const clickTop = async (cell: MapCell) => map(page).click({ position: await project(map(page), top, cell) })
+    // Picking any of its squares selects it. Picking one again measures a move there.
+    await clickTop({ x: 2, y: 8, z: 0 })
+    await expect(budget(page)).toHaveText('40 ft left for ' + ogre)
+    await clickTop({ x: 2, y: 7, z: 0 })
+    await expect(ruler(page)).toHaveText('Ground (2, 7) costs 5 ft. 35 ft left after moving.')
+    await button(page, 'Confirm move · 5 ft').click()
+    await expect(lastMove(page)).toHaveText('Moved 5 ft. ' + ogre + ' is at Ground (2, 7) with 35 ft left.')
+    // Its far side would overlap the hero, although the chosen tile itself is free.
+    await clickTop({ x: 4, y: 7, z: 0 })
+    await expect(ruler(page)).toHaveText('Hero ' + s.tag + ' is in the way at Ground (4, 7).')
+    // Picking someone else switches creature instead of choosing a destination.
+    await clickTop({ x: 5, y: 7, z: 0 })
+    await expect(budget(page)).toHaveText('30 ft left for Hero ' + s.tag)
+  })
+
+  test('a lost reply never spends movement twice', async ({ page }) => {
+    const s = await seed(page)
+    const name = 'Hero ' + s.tag
+    await begin(page, s, [[s.hero, foot]])
+    await choose(page, 0)
+    let reaches = false
+    await page.route('**/move', async route => {
+      if (reaches) {
+        // Playwright leaves out this browser header, and the local editor refuses requests without it.
+        const reply = await route.fetch({ headers: { ...route.request().headers(), 'sec-fetch-site': 'same-origin' } })
+        expect(reply.status()).toBe(200)
+      }
+      await route.abort()
+    })
+    await aimBalcony(page)
+    await press(page, 'Enter')
+    await button(page, 'Confirm move · 25 ft').click()
+    await expect(page.getByRole('alert')).toHaveText('The move was not confirmed and no movement was spent. '
+      + name + ' is at Ground (8, 8) with 30 ft left.')
+    // The same choice is still valid, so it can be sent again.
+    reaches = true
+    await button(page, 'Confirm move · 25 ft').click()
+    await expect(page.getByRole('alert')).toHaveText('The reply was lost. ' + name + ' is at Balcony (8, 3) at 10 ft with 5 ft left.')
+    await expect(budget(page)).toHaveText('5 ft left for ' + name)
+  })
+
+  test('replacing the skirmish elsewhere ends it here', async ({ page, context }) => {
+    const s = await seed(page)
+    await begin(page, s, [[s.hero, foot]])
+    const other = await context.newPage()
+    await other.goto('/')
+    await begin(other, s, [[s.hero, foot]])
+    await choose(page, 0)
+    await expect(page.getByRole('alert')).toHaveText('The last skirmish ended or was replaced.')
+    await expect(page.getByRole('heading', { name: 'Choose a saved map' })).toBeVisible()
   })
 
   test('setup fits a phone', async ({ page }) => {
