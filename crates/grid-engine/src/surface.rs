@@ -1,6 +1,8 @@
 //! Walking on a sparse set of supported cells. Missing levels and holes have no edges.
+mod occupants;
 mod routes;
 use crate::{GridPosition as Cell, FEET_PER_CELL};
+pub use occupants::Occupants;
 pub use routes::{Routes, Waypoint};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,6 +15,12 @@ impl Footprint {
     /// Square token, anchored at the minimum x and y on its floor.
     pub fn square(width: u8) -> Option<Self> {
         (1..=4).contains(&width).then_some(Self(width))
+    }
+
+    /// Every covered cell, or `None` for a cell past the edge of the coordinate range.
+    fn cells(self, anchor: Cell) -> impl Iterator<Item = Option<Cell>> {
+        let width = i32::from(self.0);
+        (0..width).flat_map(move |x| (0..width).map(move |y| offset(anchor, x, y)))
     }
 }
 
@@ -135,17 +143,28 @@ impl SurfaceGraph {
 
     /// Deterministic adjacency independent of file order, camera and renderer.
     pub fn neighbors(&self, from: Cell, size: Footprint) -> BTreeMap<Cell, Crossing> {
+        self.neighbors_among(from, size, &Occupants::default())
+    }
+
+    /// Adjacency around other creatures. A neighbor may still be a square the mover can only pass.
+    fn neighbors_among(
+        &self,
+        from: Cell,
+        size: Footprint,
+        occupants: &Occupants,
+    ) -> BTreeMap<Cell, Crossing> {
         let mut result = BTreeMap::new();
         if !self.supports(from, size) {
             return result;
         }
+        let enters = |to| self.supports(to, size) && occupants.allow_passing(to, size);
         for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
             let Some(to) = offset(from, dx, dy) else {
                 continue;
             };
             // For wider footprints every crossed edge is internal to either
             // the source or the destination. Singles cross the boundary here.
-            if !self.blocked(from, to) && self.supports(to, size) {
+            if !self.blocked(from, to) && enters(to) {
                 result.insert(to, Crossing::Cardinal);
             }
         }
@@ -161,7 +180,7 @@ impl SurfaceGraph {
                 && result.contains_key(&via_y)
                 && !self.blocked(via_x, to)
                 && !self.blocked(via_y, to)
-                && self.supports(to, size)
+                && enters(to)
             {
                 result.insert(to, Crossing::Diagonal);
             }
@@ -169,7 +188,9 @@ impl SurfaceGraph {
         // M2 flights are one cell wide. No squeezing or automatic climbing.
         if size == Footprint::SINGLE {
             for &to in self.slopes.get(&from).into_iter().flatten() {
-                result.insert(to, Crossing::Slope);
+                if occupants.allow_passing(to, size) {
+                    result.insert(to, Crossing::Slope);
+                }
             }
         }
         result

@@ -1,6 +1,6 @@
-//! A single walker and its remaining allowance on an immutable terrain snapshot.
+//! A single walker and its remaining allowance on immutable terrain, among other creatures.
 use grid_engine::{
-    surface::{Footprint, Routes, SurfaceGraph, Waypoint},
+    surface::{Footprint, Occupants, Routes, SurfaceGraph, Waypoint},
     GridPosition,
 };
 
@@ -8,6 +8,8 @@ use grid_engine::{
 pub enum WalkError {
     UnsupportedStart,
     Stale,
+    /// Another creature holds part of the destination. Passing an ally is allowed, stopping is not.
+    Occupied,
     Unreachable,
     RevisionExhausted,
 }
@@ -15,6 +17,7 @@ pub enum WalkError {
 #[derive(Debug, PartialEq, Eq)]
 pub struct WalkTurn {
     terrain: SurfaceGraph,
+    occupants: Occupants,
     size: Footprint,
     position: GridPosition,
     remaining_feet: u32,
@@ -29,11 +32,23 @@ impl WalkTurn {
         size: Footprint,
         allowance: u32,
     ) -> Result<Self, WalkError> {
+        Self::start_among(terrain, Occupants::default(), position, size, allowance)
+    }
+
+    /// `occupants` holds every other creature and must not include the walker.
+    pub fn start_among(
+        terrain: SurfaceGraph,
+        occupants: Occupants,
+        position: GridPosition,
+        size: Footprint,
+        allowance: u32,
+    ) -> Result<Self, WalkError> {
         let routes = terrain
-            .routes(position, size, allowance)
+            .routes_among(position, size, allowance, &occupants)
             .ok_or(WalkError::UnsupportedStart)?;
         Ok(Self {
             terrain,
+            occupants,
             position,
             size,
             remaining_feet: allowance,
@@ -54,6 +69,10 @@ impl WalkTurn {
     pub fn reachable(&self) -> impl Iterator<Item = Waypoint> + '_ {
         self.routes.reachable()
     }
+    /// Cells a route may cross but not end on.
+    pub fn passing(&self) -> impl Iterator<Item = Waypoint> + '_ {
+        self.routes.passing()
+    }
 
     pub fn preview(
         &self,
@@ -62,6 +81,10 @@ impl WalkTurn {
     ) -> Result<Vec<Waypoint>, WalkError> {
         if self.revision != expected {
             return Err(WalkError::Stale);
+        }
+        // The walker's own square is not occupied by anyone else, so it stays unreachable below.
+        if !self.occupants.allow_stopping(destination, self.size) {
+            return Err(WalkError::Occupied);
         }
         self.routes
             .path_to(destination)
@@ -86,7 +109,7 @@ impl WalkTurn {
             .ok_or(WalkError::RevisionExhausted)?;
         let routes = self
             .terrain
-            .routes(destination, self.size, remaining)
+            .routes_among(destination, self.size, remaining, &self.occupants)
             .ok_or(WalkError::Unreachable)?;
         self.routes = routes;
         self.revision = revision;
@@ -131,6 +154,34 @@ mod tests {
             (t.remaining_feet(), t.position(), t.revision()),
             (0, at(6), 3)
         );
+    }
+
+    #[test]
+    fn walking_past_an_ally_spends_once_and_stopping_on_anyone_spends_nothing() {
+        let terrain = || SurfaceGraph::new((0..9).map(at), [], []).unwrap();
+        let others = Occupants::default()
+            .with_ally(at(1), Footprint::SINGLE)
+            .with_other(at(5), Footprint::SINGLE);
+        let start =
+            |from| WalkTurn::start_among(terrain(), others.clone(), from, Footprint::SINGLE, 30);
+        for held in [at(1), at(5)] {
+            assert_eq!(start(held), Err(WalkError::UnsupportedStart));
+        }
+        let mut t = start(at(0)).unwrap();
+        for held in [at(1), at(5)] {
+            assert_eq!(t.preview(1, held), Err(WalkError::Occupied));
+            assert_eq!(t.walk(1, held), Err(WalkError::Occupied));
+        }
+        assert_eq!(t.walk(1, at(6)), Err(WalkError::Unreachable));
+        assert_eq!(t, start(at(0)).unwrap());
+        assert_eq!(t.passing().map(|p| p.cell).collect::<Vec<_>>(), [at(1)]);
+
+        assert_eq!(t.walk(1, at(2)).unwrap().last().unwrap().cost_feet, 10);
+        assert_eq!((t.remaining_feet(), t.revision()), (20, 2));
+        // Occupancy still applies from the new position, in both directions.
+        assert_eq!(t.walk(2, at(1)), Err(WalkError::Occupied));
+        assert_eq!(t.walk(2, at(0)).unwrap().last().unwrap().cost_feet, 10);
+        assert_eq!((t.remaining_feet(), t.position()), (10, at(0)));
     }
 
     #[test]
