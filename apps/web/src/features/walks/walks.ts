@@ -42,14 +42,17 @@ export function checkedView(v: unknown, id?: string): WalkView {
   return { id: v.id, revision: v.revision, scenario: v.scenario, position, remainingFeet: v.remainingFeet, reachable }
 }
 
-/** The route must join the confirmed position to the destination at the cost Rust already listed. */
+/** Every prefix of a shortest route must match Rust's listed cost for that surface. */
 function checkedPath(v: unknown, view: WalkView, to: MapCell): WalkPoint[] {
   const path = Array.isArray(v) && v.length <= surfaces.size ? v.map(checkedPoint) : []
   const first = path[0]
   const last = path.at(-1)
   if (!first || !last || path.length < 2 || first.costFeet !== 0 || !same(first.cell, view.position)
-    || !same(last.cell, to) || last.costFeet !== costTo(view, to)
-    || path.some((p, i) => i > 0 && p.costFeet <= path[i - 1].costFeet)) throw new Error('Unexpected route.')
+    || !same(last.cell, to)) throw new Error('Unexpected route.')
+  for (let i = 1; i < path.length; i++) {
+    const { cell, costFeet } = path[i]
+    if (costFeet <= path[i - 1].costFeet || costFeet !== costTo(view, cell)) throw new Error('Unexpected route.')
+  }
   return path
 }
 
