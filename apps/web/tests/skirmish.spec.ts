@@ -240,7 +240,6 @@ test.describe('with saved maps and profiles', () => {
     const s = await seed(page)
     const flyer = await api<SavedProfile>(page, { url: '/api/v1/profiles', method: 'POST',
       body: profile('Swift ' + s.tag, { speeds: { walk: 30, fly: 40, swim: 0, climb: 0, burrow: 0 } }) })
-    const at = (x: number, y: number, z = 0) => ({ x, y, z })
     const view = await begin(page, s, [[flyer, at(1, 8)], [s.hero, at(4, 8)]])
     const root = '/api/v1/skirmishes/' + view.id
     const base = root + '/combatants/' + view.combatants[0].id
@@ -494,6 +493,324 @@ test.describe('with saved maps and profiles', () => {
     await expect(page.getByRole('alert')).toHaveText('The reply was lost. ' + hero + ' is at Ground (8, 8) with 45 ft left.')
     await expect(log(page)).toHaveCount(1)
     await expect(button(page, 'Enter a new amount')).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  const at = (x: number, y: number, z = 0) => ({ x, y, z })
+  const flight = (page: Page) => page.getByRole('status', { name: 'Remaining flight' })
+  const mode = (page: Page, name: string) => page.getByRole('radio', { name, exact: true })
+  const reach = (page: Page) => page.getByLabel(/^Teleport range/)
+  const shove = (page: Page) => page.getByLabel(/^Push distance/)
+  const flyer = (page: Page, s: Seed) => api<SavedProfile>(page, { url: '/api/v1/profiles', method: 'POST',
+    body: profile('Swift ' + s.tag, { speeds: { walk: 30, fly: 40, swim: 0, climb: 0, burrow: 0 } }) })
+  const latest = (page: Page, view: SkirmishView) => api<SkirmishView>(page, { url: '/api/v1/skirmishes/' + view.id, method: 'GET' })
+  const label = (page: Page, name: string) => page.locator('.token-label', { hasText: name })
+  /** Every command that could change the skirmish. Previews are left out. */
+  function commands(page: Page, only = '') {
+    const sent: { to: string; body: unknown; revision: string }[] = []
+    page.on('request', r => {
+      const found = /\/combatants\/[^/]+(\/(?:move|flight\/move|teleport|force|override))$/.exec(r.url())
+      if (found && r.url().includes(only)) sent.push({ to: found[1], body: r.postDataJSON(), revision: r.headers()['if-match'] })
+    })
+    return sent
+  }
+  /** Logs one override first, so later commands can be shown to leave the log alone. */
+  async function beginLogged(page: Page, s: Seed, spots: [SavedProfile, MapCell][]) {
+    const body: StartSkirmish = { expectedRevision: s.map.revision,
+      combatants: spots.map(([p, cell]) => ({ profileId: p.id, profileRevision: p.revision, at: cell })) }
+    const view = await api<SkirmishView>(page, { url: '/api/v1/map-templates/' + s.map.id + '/skirmishes', method: 'POST', body })
+    await api(page, { url: '/api/v1/skirmishes/' + view.id + '/combatants/' + view.combatants[0].id + '/override', method: 'POST',
+      revision: 1, body: { change: { kind: 'movement', remainingFeet: 25 }, reason: 'Tired' } })
+    const logged = await latest(page, view)
+    await resume(page, logged)
+    await expect(log(page)).toHaveCount(1)
+    return logged
+  }
+
+  test('a push shows where it really stops and spends nothing', async ({ page }) => {
+    const s = await seed(page)
+    const [first, second] = ['Hero ' + s.tag + ' 1', 'Hero ' + s.tag + ' 2']
+    const view = await beginLogged(page, s, [[s.hero, at(1, 8)], [s.hero, at(4, 8)], [s.hero, at(0, 9)]])
+    const sent = commands(page)
+    await choose(page, 0)
+    await expect(flight(page)).toHaveText('Cannot fly')
+    await expect(page.getByRole('radio', { name: /^Fly/ })).toBeDisabled()
+
+    // Keyboard only: arrow through the modes, then through the directions.
+    await mode(page, 'Walk').focus()
+    await press(page, 'ArrowRight', 'ArrowRight')
+    await expect(mode(page, 'Push')).toBeChecked()
+    await expect(button(page, 'Choose a direction')).toHaveAttribute('aria-disabled', 'true')
+    await shove(page).fill('7')
+    await mode(page, 'North').focus()
+    await press(page, 'Space', 'ArrowRight', 'ArrowRight', 'ArrowRight')
+    await expect(mode(page, 'East')).toBeChecked()
+    await expect(button(page, 'Enter a distance in steps of 5 ft')).toHaveAttribute('aria-disabled', 'true')
+    await shove(page).fill('20')
+    const short = first + ' is pushed 10 ft to Ground (3, 8). It stops early, because the way is blocked before 20 ft. No movement is spent.'
+    await expect(ruler(page)).toHaveText(short)
+
+    // Cancelling, a new mode and a new creature each drop the preview.
+    await button(page, 'Cancel').click()
+    await expect(ruler(page)).toHaveText('Choose the direction and distance ' + first + ' is pushed.')
+    await mode(page, 'East').check()
+    await expect(ruler(page)).toHaveText(short)
+    await mode(page, 'Teleport').check()
+    await mode(page, 'Push').check()
+    await expect(mode(page, 'East')).not.toBeChecked()
+    await mode(page, 'East').check()
+    await expect(ruler(page)).toHaveText(short)
+    await choose(page, 2)
+    await expect(button(page, 'Choose a direction')).toHaveAttribute('aria-disabled', 'true')
+
+    // The outer wall blocks the very first step.
+    await mode(page, 'South').check()
+    await expect(page.getByRole('alert')).toHaveText('The first square of the push is blocked.')
+    await expect(ruler(page)).toHaveText('Hero ' + s.tag + ' 3 stays where it is.')
+    await expect(button(page, 'Choose another direction')).toHaveAttribute('aria-disabled', 'true')
+    await choose(page, 0)
+    await mode(page, 'East').check()
+    await expect(ruler(page)).toHaveText(short)
+    expect(sent).toEqual([])
+
+    const spots = await watchWalker(page, view.combatants[0].id)
+    await button(page, 'Confirm push · 10 ft').focus()
+    await press(page, 'Enter')
+    await expect(lastMove(page)).toHaveText('Pushed 10 ft, then stopped early. ' + first + ' is at Ground (3, 8) with 25 ft left.')
+    await expect(label(page, first)).toHaveAttribute('data-cell', '3,8,0')
+    await expect.poll(async () => (await spots()).length).toBeGreaterThan(3)
+    expect(sent).toEqual([{ to: '/force', body: { dx: 1, dy: 0, distanceFeet: 20 }, revision: '"2"' }])
+    // The direction is cleared, so a second press cannot push again.
+    await expect(button(page, 'Choose a direction')).toBeFocused()
+    await mode(page, 'East').check()
+    await expect(page.getByRole('alert')).toHaveText('The first square of the push is blocked.')
+    await expect(label(page, second)).toHaveAttribute('data-cell', '4,8,0')
+
+    const now = await latest(page, view)
+    expect(now.combatants).toEqual([{ ...view.combatants[0], position: at(3, 8) }, ...view.combatants.slice(1)])
+    expect(now.overrides).toEqual(view.overrides)
+    await expect(log(page)).toHaveCount(1)
+  })
+
+  test('a teleport needs enough range and clear floor, then appears at once', async ({ page }) => {
+    const s = await seed(page)
+    const name = 'Hero ' + s.tag
+    const view = await beginLogged(page, s, [[s.hero, at(8, 8)]])
+    const sent = commands(page)
+    await choose(page, 0)
+    await mode(page, 'Teleport').check()
+    await expect(button(page, 'Enter a range in feet')).toHaveAttribute('aria-disabled', 'true')
+    for (const value of ['0', '1001', '7.5']) {
+      await reach(page).fill(value)
+      await expect(button(page, 'Enter a range in feet')).toHaveAttribute('aria-disabled', 'true')
+    }
+    await reach(page).fill('24')
+    await expect(button(page, 'Choose where to teleport')).toHaveAttribute('aria-disabled', 'true')
+
+    // (8, 7) is the gap under the stairs.
+    await map(page).focus()
+    await press(page, 'ArrowUp', 'Enter')
+    await expect(ruler(page)).toHaveText('Ground (8, 7) has no clear floor to stand on.')
+    await expect(button(page, 'Choose another tile')).toHaveAttribute('aria-disabled', 'true')
+    await press(page, 'Enter', 'Escape', ']', ']', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'Enter')
+    await expect(page.getByRole('alert')).toHaveText('That square is beyond the teleport range.')
+    await expect(button(page, 'Choose another tile')).toHaveAttribute('aria-disabled', 'true')
+    await reach(page).fill('25')
+    await expect(ruler(page)).toHaveText(name + ' appears at Balcony (8, 3) at 10 ft, 25 ft away. No movement is spent.')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+
+    await button(page, 'All floors').click()
+    await map(page).focus()
+    await press(page, 'Escape')
+    await expect(button(page, 'Choose where to teleport')).toHaveAttribute('aria-disabled', 'true')
+    await press(page, 'Enter')
+    await expect(button(page, 'Confirm teleport · 25 ft')).toHaveAttribute('aria-disabled', 'false')
+    expect(sent).toEqual([])
+    const spots = await watchWalker(page, view.combatants[0].id)
+    await expect.poll(async () => (await spots()).length).toBe(1)
+    await press(page, 'Enter')
+    await expect(lastMove(page)).toHaveText('Teleported 25 ft. ' + name + ' is at Balcony (8, 3) at 10 ft with 25 ft left.')
+    await expect(label(page, name)).toHaveAttribute('data-cell', '8,3,2')
+    await expect.poll(async () => (await spots()).length).toBe(2)
+    await page.waitForTimeout(300)
+    expect(await spots()).toHaveLength(2)
+    expect(sent).toEqual([{ to: '/teleport', body: { destination: at(8, 3, 2), rangeFeet: 25 }, revision: '"2"' }])
+    const now = await latest(page, view)
+    expect(now.combatants).toEqual([{ ...view.combatants[0], position: at(8, 3, 2) }])
+    expect(now.overrides).toEqual(view.overrides)
+  })
+
+  test('flight crosses open air and keeps its own allowance', async ({ page }) => {
+    const s = await seed(page)
+    const swift = await flyer(page, s)
+    const name = swift.document.name
+    const view = await beginLogged(page, s, [[swift, at(6, 4)], [s.hero, at(1, 8)]])
+    await choose(page, 0)
+    await expect(budget(page)).toHaveText('25 ft left for ' + name)
+    await expect(flight(page)).toHaveText('40 ft left')
+    await mode(page, 'Fly').check()
+    await map(page).focus()
+    await press(page, ']')
+    await expect(ruler(page)).toHaveText(name + ' can fly through Landing (6, 4) at 5 ft but needs clear floor to land.')
+    await press(page, 'Enter')
+    await expect(button(page, 'Choose a tile to land on')).toHaveAttribute('aria-disabled', 'true')
+    await press(page, 'Escape', ']', 'ArrowRight')
+    await expect(ruler(page)).toHaveText('Balcony (7, 4) at 10 ft costs 15 ft of flight. 25 ft left after landing.')
+    await expect(page.getByRole('list', { name: 'Route' }).getByRole('listitem')).toHaveText(['Ground (6, 4)0 ft',
+      'In the air (6, 4) at 5 ft5 ft', 'In the air (6, 4) at 10 ft10 ft', 'Balcony (7, 4) at 10 ft15 ft'])
+    await button(page, 'All floors').click()
+    await map(page).focus()
+    await press(page, 'Enter')
+    await expect(button(page, 'Confirm flight · 15 ft')).toHaveAttribute('aria-disabled', 'false')
+    const spots = await watchWalker(page, view.combatants[0].id)
+    await press(page, 'Enter')
+    await expect(lastMove(page)).toHaveText('Flew 15 ft. ' + name + ' is at Balcony (7, 4) at 10 ft with 25 ft walking and 25 ft flight left.')
+    await expect.poll(async () => (await spots()).length).toBeGreaterThan(5)
+
+    // Walking spends from the other allowance, and switching back remembers both.
+    await mode(page, 'Walk').check()
+    await map(page).focus()
+    await press(page, 'ArrowRight', 'Enter')
+    await button(page, 'Confirm move · 5 ft').click()
+    await expect(budget(page)).toHaveText('20 ft left for ' + name)
+    await expect(flight(page)).toHaveText('25 ft left')
+    await mode(page, 'Fly').check()
+    await map(page).focus()
+    await press(page, 'ArrowRight')
+    await expect(ruler(page)).toHaveText('Balcony (9, 4) at 10 ft costs 5 ft of flight. 20 ft left after landing.')
+    const now = await latest(page, view)
+    expect(now.combatants[0]).toMatchObject({ position: at(8, 4, 2), remainingFeet: 20, remainingFlightFeet: 25 })
+    expect(now.overrides).toEqual(view.overrides)
+
+    // An override changes walking alone.
+    await button(page, 'DM override').click()
+    await expect(mode(page, 'Fly')).toHaveCount(0)
+    await page.getByLabel('Movement left').check()
+    await expect(panel(page, name)).toContainText('This sets walking only.')
+    await page.getByLabel(/^Feet left/).fill('50')
+    await reason(page).fill('Haste')
+    await button(page, 'Set to 50 ft').click()
+    await expect(budget(page)).toHaveText('50 ft left for ' + name)
+    await expect(flight(page)).toHaveText('25 ft left')
+    await expect(creatures(page).nth(0)).toContainText('Flight 25 of 40 ft left')
+
+    // Someone who cannot fly is offered walking instead.
+    await choose(page, 1)
+    await expect(mode(page, 'Walk')).toBeChecked()
+    await expect(flight(page)).toHaveText('Cannot fly')
+  })
+
+  test('a wide flyer\'s range and routes pass the browser checks', async ({ page }) => {
+    const s = await seed(page)
+    const wide = await api<SavedProfile>(page, { url: '/api/v1/profiles', method: 'POST',
+      body: profile('Drake ' + s.tag, { sizeCells: 2, speeds: { walk: 30, fly: 120, swim: 0, climb: 0, burrow: 0 } }) })
+    const view = await begin(page, s, [[wide, at(4, 7)], [s.hero, at(6, 7)], [s.ogre, at(0, 7)]])
+    const checked = await page.evaluate(async ({ view, moduleUrl }) => {
+      const { localSkirmishes }: typeof import('../src/features/skirmish/roster') = await import(moduleUrl)
+      const client = await localSkirmishes()
+      if (!client) throw new Error('Local editor is disabled')
+      const who = view.combatants[0].id
+      const range = await client.range(view, who, 'fly')
+      const high = range.reachable.filter(p => p.cell.z === 2)
+      for (const { cell } of [...high, ...range.reachable.filter((_, i) => i % 10 === 0)])
+        await client.preview(view, range, who, cell, 'fly')
+      return { high: high.length, air: range.passing.length }
+    }, { view, moduleUrl: '/src/features/skirmish/roster.ts' })
+    expect(checked.high).toBeGreaterThan(0)
+    expect(checked.air).toBeGreaterThan(0)
+  })
+
+  test('stale, refused and lost special moves are never sent twice', async ({ page }) => {
+    const s = await seed(page)
+    const swift = await flyer(page, s)
+    const name = swift.document.name
+    const view = await begin(page, s, [[swift, at(1, 8)], [s.hero, at(10, 8)]])
+    const sent = commands(page, view.combatants[0].id)
+    const elsewhere = (dx: number, revision: number) => api(page, { url: '/api/v1/skirmishes/' + view.id + '/combatants/'
+      + view.combatants[1].id + '/force', method: 'POST', revision, body: { dx, dy: 0, distanceFeet: 5 } })
+    await choose(page, 0)
+    await mode(page, 'Push').check()
+    await shove(page).fill('10')
+
+    // A preview for an old revision reloads and drops the direction.
+    await elsewhere(1, 1)
+    await mode(page, 'East').check()
+    await expect(page.getByRole('alert')).toHaveText('The skirmish changed in another tab. Showing the latest positions.')
+    await expect(creatures(page).nth(1)).toContainText('Ground (11, 8)')
+    await expect(mode(page, 'East')).not.toBeChecked()
+    expect(sent).toHaveLength(0)
+
+    // So does a confirmation.
+    await mode(page, 'East').check()
+    await expect(button(page, 'Confirm push · 10 ft')).toHaveAttribute('aria-disabled', 'false')
+    await elsewhere(-1, 2)
+    await button(page, 'Confirm push · 10 ft').click()
+    await expect(page.getByRole('alert')).toHaveText('This push was rejected because the skirmish had already changed. '
+      + name + ' is at Ground (1, 8) with 30 ft walking and 40 ft flight left.')
+    await expect(mode(page, 'East')).not.toBeChecked()
+    expect(sent).toHaveLength(1)
+
+    // A refusal keeps everything as it was.
+    await page.route('**/force', route => route.fulfill({ status: 422, json: { message: 'Not now.' } }), { times: 1 })
+    await mode(page, 'East').check()
+    await button(page, 'Confirm push · 10 ft').click()
+    await expect(page.getByRole('alert')).toHaveText('Push rejected. Not now.')
+    await expect(label(page, name)).toHaveAttribute('data-cell', '1,8,0')
+    await expect(button(page, 'Confirm push · 10 ft')).toHaveAttribute('aria-disabled', 'false')
+
+    // A reply lost after the server acted shows the result without replaying it.
+    await page.route('**/force', async route => {
+      const reply = await route.fetch({ headers: { ...route.request().headers(), 'sec-fetch-site': 'same-origin' } })
+      expect(reply.status()).toBe(200)
+      await route.abort()
+    }, { times: 1 })
+    const spots = await watchWalker(page, view.combatants[0].id)
+    await expect.poll(async () => (await spots()).length).toBe(1)
+    await button(page, 'Confirm push · 10 ft').click()
+    await expect(page.getByRole('alert')).toHaveText('The reply was lost. ' + name + ' is at Ground (3, 8) with 30 ft walking and 40 ft flight left.')
+    await expect.poll(async () => (await spots()).length).toBe(2)
+    await page.waitForTimeout(300)
+    expect(await spots()).toHaveLength(2)
+    expect(sent).toHaveLength(3)
+
+    // Flight recovers the same way.
+    await mode(page, 'Fly').check()
+    await map(page).focus()
+    await press(page, 'ArrowRight', 'Enter')
+    await expect(button(page, 'Confirm flight · 5 ft')).toHaveAttribute('aria-disabled', 'false')
+    await page.route('**/flight/move', route => route.abort(), { times: 1 })
+    await button(page, 'Confirm flight · 5 ft').click()
+    await expect(page.getByRole('alert')).toContainText('The flight was not confirmed and no movement was spent.')
+    await elsewhere(1, 4)
+    await button(page, 'Confirm flight · 5 ft').click()
+    await expect(page.getByRole('alert')).toContainText('This flight was rejected because the skirmish had already changed.')
+    await expect(flight(page)).toHaveText('40 ft left')
+    expect(sent).toHaveLength(5)
+  })
+
+  test('special movement fits a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 820 })
+    const s = await seed(page)
+    const swift = await flyer(page, s)
+    await begin(page, s, [[swift, at(1, 8)]])
+    await choose(page, 0)
+    const fits = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+      for (const control of await page.getByRole('region', { name: 'Movement' }).locator('input, button').all()) {
+        const box = await control.boundingBox()
+        expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true)
+      }
+    }
+    await mode(page, 'Fly').check()
+    await fits()
+    await mode(page, 'Teleport').check()
+    await fits()
+    await mode(page, 'Push').check()
+    await shove(page).fill('10')
+    await mode(page, 'East').check()
+    await expect(button(page, 'Confirm push · 10 ft')).toBeVisible()
+    await fits()
+    await button(page, 'Confirm push · 10 ft').click()
+    await expect(lastMove(page)).toContainText('Pushed 10 ft.')
   })
 
   test('replacing the skirmish elsewhere ends it here', async ({ page, context }) => {

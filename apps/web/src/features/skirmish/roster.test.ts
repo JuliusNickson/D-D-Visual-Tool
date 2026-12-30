@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import type { MoveRange, OverrideEntry, OverrideIntent, SavedTemplate, SkirmishView, WalkPoint } from '../../../../../shared/protocol'
-import { canPass, cellsOf, checkedMove, checkedOverride, checkedRange, checkedRoute, checkedSkirmish, checkedStart, labels, openFloor, overlap, rejectedIndex, stopCost, type Placed } from './roster'
+import { canPass, cellsOf, checkedDisplaced, checkedDisplacement, checkedMove, feetIn, feetLeft, checkedOverride, checkedRange, checkedRoute, checkedSkirmish, checkedStart, labels, openFloor, overlap, rejectedIndex, stopCost, type Effect, type Placed } from './roster'
 
 const uuid = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const at = (x: number, y: number, z = 0) => ({ x, y, z })
@@ -125,6 +125,116 @@ describe('movement responses', () => {
       { combatants: [after, { ...friend, remainingFeet: 25 }, ogre] },
       { combatants: [{ ...after, remainingFlightFeet: 15 }, friend, ogre] },
     ]) expect(() => checkedMove({ ...moved, ...change }, now, range, walker.id, balcony)).toThrow('Unexpected move response.')
+  })
+})
+
+describe('flight responses', () => {
+  const point = (x: number, y: number, z: number, costFeet: number): WalkPoint => ({ cell: at(x, y, z), costFeet })
+  const flyer = { ...hero, position: at(6, 4), remainingFeet: 0 }
+  const friend = { ...hero, id: uuid(5), position: at(6, 5) }
+  const now: SkirmishView = { ...view, combatants: [flyer, friend, ogre] }
+  const path = [point(6, 4, 0, 0), point(6, 4, 1, 5), point(6, 4, 2, 10), point(7, 4, 2, 15)]
+  const range: MoveRange = { revision: 1, reachable: [path[3]], passing: [path[1], path[2], point(6, 5, 0, 5)] }
+  const balcony = at(7, 4, 2)
+  const landed = { revision: 2, path, combatants: [{ ...flyer, position: balcony, remainingFlightFeet: 25 }, friend, ogre] }
+
+  it('reads each allowance on its own', () => {
+    expect([feetLeft(flyer, 'walk'), feetLeft(flyer, 'fly')]).toEqual([0, 40])
+  })
+
+  it('accepts air as a waypoint on any level, but never as a landing', () => {
+    expect(checkedRange(range, now, flyer.id, 'fly')).toEqual(range)
+    const edges = { ...range, passing: [point(0, 0, -4, 20), point(11, 9, 8, 40)] }
+    expect(checkedRange(edges, now, flyer.id, 'fly')).toEqual(edges)
+    expect(checkedRoute(path, now, range, flyer.id, balcony, 'fly')).toEqual(path)
+    expect(stopCost(range, at(6, 4, 1))).toBeUndefined()
+    expect(() => checkedRoute(path.slice(0, 2), now, range, flyer.id, at(6, 4, 1), 'fly')).toThrow('Unexpected route.')
+    // Walking still needs floor.
+    expect(() => checkedRange({ ...range, reachable: [] }, now, friend.id)).toThrow('Unexpected movement position.')
+  })
+
+  it.each([
+    ['air below the lowest level', { passing: [point(6, 4, -5, 5)] }],
+    ['air above the highest level', { passing: [point(6, 4, 9, 5)] }],
+    ['air beside the board', { passing: [point(12, 4, 1, 5)] }],
+    ['air past the far side', { passing: [point(6, 10, 1, 5)] }],
+    ['a landing in the air', { reachable: [point(6, 4, 3, 15)] }],
+    ['a landing on an ally', { reachable: [point(6, 5, 0, 5)], passing: [] }],
+    ['free floor listed as passing', { passing: [point(5, 4, 0, 5)] }],
+    ['a way through an enemy', { passing: [point(5, 8, 0, 20)] }],
+    ['a cost above the flight left', { passing: [point(6, 4, 1, 45)] }],
+  ])('rejects %s', (_, change) => expect(() => checkedRange({ ...range, ...change }, now, flyer.id, 'fly')).toThrow('Unexpected'))
+
+  it('keeps the whole of a wide flyer over the board', () => {
+    const wide = (cell: WalkPoint) => ({ revision: 1, reachable: [], passing: [cell] })
+    expect(checkedRange(wide(point(10, 8, 1, 30)), now, ogre.id, 'fly').passing).toHaveLength(1)
+    expect(() => checkedRange(wide(point(11, 8, 1, 30)), now, ogre.id, 'fly')).toThrow('Unexpected movement position.')
+  })
+
+  it('rejects a route that skips a step or disagrees with the range', () => {
+    const slanted = { ...range, passing: [path[1], point(7, 5, 2, 10)] }
+    const far: MoveRange = { ...range, reachable: [point(7, 4, 2, 20)] }
+    for (const [bad, listed] of [[[path[0], path[2], path[3]], range], [[path[0], path[1], slanted.passing[1], path[3]], slanted],
+      [[...path.slice(0, 3), point(7, 4, 2, 20)], range], [[...path.slice(0, 3), point(7, 4, 2, 20)], far]] as const)
+      expect(() => checkedRoute(bad, now, listed, flyer.id, balcony, 'fly')).toThrow('Unexpected route.')
+  })
+
+  it('accepts a flight only when the mover paid with flight alone', () => {
+    expect(checkedMove(landed, now, range, flyer.id, balcony, 'fly')).toEqual(landed)
+    const [after] = landed.combatants
+    for (const combatants of [[{ ...after, remainingFlightFeet: 40 }, friend, ogre], [{ ...after, remainingFeet: 5 }, friend, ogre],
+      [after, { ...friend, remainingFlightFeet: 25 }, ogre]])
+      expect(() => checkedMove({ ...landed, combatants }, now, range, flyer.id, balcony, 'fly')).toThrow('Unexpected move response.')
+    expect(() => checkedMove({ ...landed, revision: 1 }, now, range, flyer.id, balcony, 'fly')).toThrow('Unexpected move response.')
+  })
+})
+
+describe('teleport and push responses', () => {
+  const pushed = { ...hero, position: at(1, 8) }
+  const friend = { ...hero, id: uuid(5), position: at(4, 8) }
+  const now: SkirmishView = { ...view, combatants: [pushed, friend] }
+  const jump: Effect = { kind: 'teleport', intent: { destination: at(8, 3, 2), rangeFeet: 35 } }
+  const jumped = { path: [at(1, 8), at(8, 3, 2)], distanceFeet: 35, stoppedEarly: false }
+  const shove: Effect = { kind: 'push', intent: { dx: 1, dy: 0, distanceFeet: 20 } }
+  const shoved = { path: [at(1, 8), at(2, 8), at(3, 8)], distanceFeet: 10, stoppedEarly: true }
+
+  it('reads whole feet within the limits', () => {
+    expect([feetIn('1', 1), feetIn(' 1000 ', 1), feetIn('5', 5), feetIn('1000', 5)]).toEqual([1, 1000, 5, 1000])
+    for (const text of ['', '0', '1001', '-5', '7.5', 'ten']) expect(feetIn(text, 1)).toBeNull()
+    for (const text of ['4', '7', '1005']) expect(feetIn(text, 5)).toBeNull()
+  })
+
+  it('accepts a teleport straight to its destination', () => {
+    expect(checkedDisplacement(jumped, now, pushed.id, jump)).toEqual(jumped)
+    for (const change of [{ path: [at(1, 8), at(2, 8), at(8, 3, 2)] }, { path: [at(1, 8), at(9, 3, 2)] }, { path: [at(2, 8), at(8, 3, 2)] },
+      { distanceFeet: 30 }, { stoppedEarly: true }, { stoppedEarly: undefined }, { path: [at(1, 8)] }])
+      expect(() => checkedDisplacement({ ...jumped, ...change }, now, pushed.id, jump)).toThrow('Unexpected teleport response.')
+    expect(() => checkedDisplacement(jumped, now, pushed.id, { kind: 'teleport', intent: { ...jump.intent, rangeFeet: 34 } })).toThrow()
+    for (const [to, distanceFeet] of [[friend.position, 15], [at(2, 2), 30], [at(8, 3, 1), 35]] as const)
+      expect(() => checkedDisplacement({ path: [pushed.position, to], distanceFeet, stoppedEarly: false }, now, pushed.id,
+        { kind: 'teleport', intent: { destination: to, rangeFeet: 100 } })).toThrow('Unexpected teleport response.')
+  })
+
+  it('accepts a straight push that says whether it stopped early', () => {
+    expect(checkedDisplacement(shoved, now, pushed.id, shove)).toEqual(shoved)
+    const exact: Effect = { kind: 'push', intent: { ...shove.intent, distanceFeet: 10 } }
+    expect(checkedDisplacement({ ...shoved, stoppedEarly: false }, now, pushed.id, exact).stoppedEarly).toBe(false)
+    expect(() => checkedDisplacement(shoved, now, pushed.id, exact)).toThrow()
+    expect(() => checkedDisplacement(shoved, now, pushed.id, { kind: 'push', intent: { ...shove.intent, distanceFeet: 5 } })).toThrow()
+    for (const change of [{ stoppedEarly: false }, { distanceFeet: 20 }, { path: [at(1, 8), at(2, 8), at(2, 9)] },
+      { path: [at(1, 8), at(3, 8), at(5, 8)] }, { path: [at(1, 8), at(2, 8, 1), at(3, 8)] },
+      { path: [...shoved.path, friend.position], distanceFeet: 15 }])
+      expect(() => checkedDisplacement({ ...shoved, ...change }, now, pushed.id, shove)).toThrow('Unexpected push response.')
+  })
+
+  it('accepts a confirmation only when nothing but the position changed', () => {
+    const after = { ...pushed, position: at(3, 8) }
+    const reply = { revision: 2, result: shoved, combatants: [after, friend] }
+    expect(checkedDisplaced(reply, now, pushed.id, shove)).toEqual(reply)
+    for (const change of [{ revision: 1 }, { revision: 3 }, { result: undefined }, { combatants: [pushed, friend] },
+      { combatants: [{ ...after, remainingFeet: 20 }, friend] }, { combatants: [{ ...after, remainingFlightFeet: 30 }, friend] },
+      { combatants: [after, { ...friend, position: at(5, 8) }] }])
+      expect(() => checkedDisplaced({ ...reply, ...change }, now, pushed.id, shove)).toThrow('Unexpected')
   })
 })
 

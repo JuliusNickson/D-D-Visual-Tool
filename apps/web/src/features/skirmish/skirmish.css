@@ -35,3 +35,15 @@
 .skirmish-log { display: grid; gap: 10px; max-height: 240px; overflow: auto; font-size: 13px; line-height: 1.45; }
 .skirmish-log li { display: grid; gap: 2px; padding-top: 8px; border-top: 1px solid #39473f; }
 .skirmish-log q { color: #b8c1b6; }
+.skirmish-budgets { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.skirmish-budgets > div { min-width: 0; }
+.skirmish-modes, .skirmish-compass { border: 0; padding: 0; margin: 0; min-width: 0; font-size: 13px; color: #dce4d8; }
+.skirmish-modes { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.skirmish-modes legend, .skirmish-compass legend { padding: 0; margin-bottom: 6px; }
+.skirmish-modes label { display: flex; align-items: center; gap: 7px; }
+.skirmish-modes label:has(:disabled) { color: #9ba69c; }
+.skirmish-compass > div { display: grid; grid-template-columns: repeat(3, minmax(0, 64px)); gap: 6px; }
+.skirmish-compass label { display: flex; align-items: center; gap: 6px; padding: 7px; border: 1px solid #3f5147; border-radius: 5px; background: #26332e; }
+.skirmish-compass label:has(:checked) { border-color: #92d3b1; background: #24362e; }
+.skirmish-feet { display: grid; gap: 6px; font-size: 13px; color: #dce4d8; }
+.skirmish-feet input { width: 100%; min-width: 0; padding: 9px; border: 1px solid #62776b; border-radius: 5px; background: #151b19; color: #f0eadc; }

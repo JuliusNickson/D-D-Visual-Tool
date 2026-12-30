@@ -39,6 +39,7 @@ export function OverridePanel({ name, kind, onKind, remaining, place, reasonRef,
     </fieldset>
     {kind === 'movement' && <label>Feet left, 0–{MAX_FEET}
       <input inputMode="numeric" value={feet} onChange={event => setFeet(event.target.value)} /></label>}
+    {kind === 'movement' && <small>This sets walking only. Flight stays the same.</small>}
     <label>Reason, kept in the log
       <input ref={reasonRef} required maxLength={MAX_REASON} value={reason} placeholder="Pushed off the balcony"
         onChange={event => setReason(event.target.value)} /></label>

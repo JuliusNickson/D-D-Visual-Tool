@@ -4,7 +4,11 @@ Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs bef
 
 ## Special movement controls
 
-**Next task for Cursor on `/battlefield/skirmish`.** The [server contract](M4_MOVEMENT.md#special-movement) and [generated types](../shared/protocol.ts) are ready. The [browser contract test](../apps/web/tests/skirmish.spec.ts) calls the editor directly. Add visible controls and test them through the UI. Keep the existing walking, DM override and recovery flows usable.
+**Implemented on `feature/m4-3-special-controls` and awaiting Codex review.** [MoveControls](../apps/web/src/features/skirmish/MoveControls.tsx) holds the mode picker and the teleport and push fields. [useMoves](../apps/web/src/features/skirmish/useMoves.ts) previews and confirms every mode, and [roster.ts](../apps/web/src/features/skirmish/roster.ts) checks each reply against the [server contract](M4_MOVEMENT.md#special-movement). [Real API tests](../apps/web/tests/skirmish.spec.ts) drive the controls. [Scripted tests](../apps/web/tests/special-movement.spec.ts) cover a late preview and reduced motion without a database.
+
+A teleport to a tile the browser already sees as occupied or without clear floor is explained without asking the server. Rust decides every other case. Open air is listed in the route but not outlined on the map.
+
+Acceptance checks:
 
 1. In [Overview](../apps/web/src/features/skirmish/Overview.tsx) show walking and flight remaining separately, including a clear state for creatures without flight. Keep **DM override** separate. Its movement adjustment changes walking alone.
 2. Extend [useMoves](../apps/web/src/features/skirmish/useMoves.ts) with explicit modes. For **Teleport**, ask for a range in feet and a destination. For **Push**, select the affected creature, a grid direction and a distance in 5 ft steps. Preview with `localEditor` using the current revision. Show the actual destination and distance, including `stoppedEarly`. Require confirmation before sending the same intent. Neither command spends movement.

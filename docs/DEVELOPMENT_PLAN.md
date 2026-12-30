@@ -72,7 +72,7 @@ Profiles need stable identity, ownership, typed abilities, resistances, speeds, 
 
 ## M4 — movement & elevation (weeks 7–8)
 
-**M4.1 and M4.2 complete. The M4.3 path animation is merged. The skirmish API combines saved maps, saved profiles, footprints and occupancy. A screen places creatures, moves them and logs DM overrides. The server previews and commits teleport, forced movement and flight. Cursor owns the remaining [skirmish controls](CURSOR_HANDOFF.md#special-movement-controls).** Keep the [walking exercise](M4_MOVEMENT.md#m42-walking-exercise) covered by the [web regression checks](CURSOR_HANDOFF.md#movement-regression-checks). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
+**M4.1 and M4.2 complete. The M4.3 path animation is merged. The skirmish API combines saved maps, saved profiles, footprints and occupancy. A screen places creatures, moves them and logs DM overrides. The server previews and commits teleport, forced movement and flight. The [skirmish controls](CURSOR_HANDOFF.md#special-movement-controls) for them await Codex review.** Keep the [walking exercise](M4_MOVEMENT.md#m42-walking-exercise) covered by the [web regression checks](CURSOR_HANDOFF.md#movement-regression-checks). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
 
 | Step | Codex | Cursor | Evidence |
 | --- | --- | --- | --- |

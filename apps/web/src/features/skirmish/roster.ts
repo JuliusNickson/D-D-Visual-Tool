@@ -1,7 +1,7 @@
 import { LibraryFailure, localEditor, record, uuid } from '../../services/localEditor'
-import type { CombatantView, LoggedChange, MapCell, MapTemplate, MoveAccepted, MoveRange, OverrideAccepted, OverrideChange,
+import type { CombatantView, DisplacementAccepted, DisplacementResult, ForceIntent, LoggedChange, MapCell, MapTemplate, MoveAccepted, MoveRange, OverrideAccepted, OverrideChange,
   OverrideEntry, OverrideIntent, ProfileKind, SavedProfile, SavedTemplate,
-  SkirmishView, StartSkirmish, TokenEmblem, WalkIntent, WalkPoint } from '../../../../../shared/protocol'
+  SkirmishView, StartSkirmish, TeleportIntent, TokenEmblem, WalkIntent, WalkPoint } from '../../../../../shared/protocol'
 import { coord, footprint } from '../maps/geometry'
 import { localLibrary } from '../maps/library'
 import { checkedDocument } from '../maps/portable'
@@ -13,6 +13,18 @@ export const MAX_COMBATANTS = 32
 /** The most movement an override may give. */
 export const MAX_FEET = 1000
 export const MAX_REASON = 200
+
+/** Whole feet from `step` to the limit, in multiples of `step`. */
+export function feetIn(text: string, step: number) {
+  const feet = /^\d{1,4}$/.test(text.trim()) ? Number(text) : 0
+  return feet >= step && feet <= MAX_FEET && feet % step === 0 ? feet : null
+}
+
+/** Ways to move that spend feet. Each has its own allowance. */
+export type Travel = 'walk' | 'fly'
+/** Moved by something else, so neither allowance is spent. */
+export type Effect = { kind: 'teleport'; intent: TeleportIntent } | { kind: 'push'; intent: ForceIntent }
+export const feetLeft = (c: CombatantView, travel: Travel) => travel === 'fly' ? c.remainingFlightFeet : c.remainingFeet
 
 /** A creature takes a square of cells. `at` is the one with the smallest x and y. */
 export type Space = { at: MapCell; sizeCells: number }
@@ -144,13 +156,16 @@ export const canPass = (range: MoveRange, cell: MapCell) => costIn(range.passing
 
 const stale = () => new LibraryFailure(412, 'The skirmish changed. Refresh the current positions.')
 
-function checkedPoints(v: unknown, { mapData }: MapTemplate): WalkPoint[] {
+function checkedPoints(v: unknown, { mapData }: MapTemplate, travel: Travel, sizeCells: number): WalkPoint[] {
+  const { width, height } = mapData
   const floors = new Set(mapData.surfaces.map(coord))
-  if (!Array.isArray(v) || v.length > floors.size) throw new Error('Unexpected movement response.')
+  // Flight may cross air on all 13 levels, but the whole creature stays over the board.
+  const within = ({ x, y, z }: MapCell) => travel === 'fly' ? x + sizeCells <= width && y + sizeCells <= height : floors.has(coord({ x, y, z }))
+  if (!Array.isArray(v) || v.length > (travel === 'fly' ? width * height * 13 : floors.size)) throw new Error('Unexpected movement response.')
   return v.map(p => {
     if (!record(p) || !record(p.cell) || !whole(p.costFeet, 0)) throw new Error('Unexpected movement cost.')
     const { x, y, z } = p.cell
-    if (!whole(x, 0) || !whole(y, 0) || !whole(z, -4) || !floors.has(coord({ x, y, z })))
+    if (!whole(x, 0) || !whole(y, 0) || !whole(z, -4, 8) || !within({ x, y, z }))
       throw new Error('Unexpected movement position.')
     return { cell: { x, y, z }, costFeet: p.costFeet }
   })
@@ -162,35 +177,46 @@ function moverIn(view: SkirmishView, who: string) {
   return mover
 }
 
-/** Stops must be free. A square that can only be passed holds an ally and no enemy. */
-export function checkedRange(v: unknown, view: SkirmishView, who: string): MoveRange {
+/** Stops must be free. A square that can only be passed holds an ally and no enemy. A flight may also pass where it cannot land. */
+export function checkedRange(v: unknown, view: SkirmishView, who: string, travel: Travel = 'walk'): MoveRange {
   const mover = moverIn(view, who)
   if (!record(v) || !whole(v.revision, 1)) throw new Error('Unexpected movement response.')
   if (v.revision !== view.revision) throw stale()
-  const reachable = checkedPoints(v.reachable, view.document)
-  const passing = checkedPoints(v.passing, view.document)
+  const reachable = checkedPoints(v.reachable, view.document, travel, mover.sizeCells)
+  const passing = checkedPoints(v.passing, view.document, travel, mover.sizeCells)
   const seen = new Set([coord(mover.position)])
   for (const { cell, costFeet } of [...reachable, ...passing]) {
-    if (seen.has(coord(cell)) || costFeet < 1 || costFeet > mover.remainingFeet) throw new Error('Unexpected reachable tile.')
+    if (seen.has(coord(cell)) || costFeet < 1 || costFeet > feetLeft(mover, travel)) throw new Error('Unexpected reachable tile.')
     seen.add(coord(cell))
   }
   const met = ({ cell }: WalkPoint) => view.combatants.filter(c =>
     c !== mover && overlap(spaceOf(c), { at: cell, sizeCells: mover.sizeCells }))
-  if (reachable.some(p => met(p).length) || passing.some(p => !met(p).length || met(p).some(c => c.kind !== mover.kind)))
+  const open = openFloor(view.document)
+  const air = ({ cell }: WalkPoint) => travel === 'fly' && !open({ at: cell, sizeCells: mover.sizeCells })
+  if (reachable.some(p => met(p).length || air(p))
+    || passing.some(p => (!met(p).length && !air(p)) || met(p).some(c => c.kind !== mover.kind)))
     throw new Error('Unexpected reachable tile.')
   return { revision: v.revision, reachable, passing }
 }
 
+/** One square in any direction, or one level straight up or down, for 5 ft. */
+function flightStep(from: WalkPoint, to: WalkPoint) {
+  const across = Math.max(Math.abs(to.cell.x - from.cell.x), Math.abs(to.cell.y - from.cell.y))
+  return to.costFeet - from.costFeet === 5 && across + Math.abs(to.cell.z - from.cell.z) === 1
+}
+
 /** Every waypoint must carry the cost Rust listed for it. Only the last one is a stop. */
-export function checkedRoute(v: unknown, view: SkirmishView, range: MoveRange, who: string, to: MapCell): WalkPoint[] {
-  const path = checkedPoints(v, view.document)
+export function checkedRoute(v: unknown, view: SkirmishView, range: MoveRange, who: string, to: MapCell, travel: Travel = 'walk'): WalkPoint[] {
+  const mover = moverIn(view, who)
+  const path = checkedPoints(v, view.document, travel, mover.sizeCells)
   const [first, ...steps] = path
   const last = steps.at(-1)
-  if (!last || first.costFeet !== 0 || coord(first.cell) !== coord(moverIn(view, who).position)
+  if (!last || first.costFeet !== 0 || coord(first.cell) !== coord(mover.position)
     || coord(last.cell) !== coord(to) || stopCost(range, to) !== last.costFeet) throw new Error('Unexpected route.')
   steps.forEach(({ cell, costFeet }, i) => {
     if (costFeet <= path[i].costFeet || costFeet !== (stopCost(range, cell) ?? costIn(range.passing, cell)))
       throw new Error('Unexpected route.')
+    if (travel === 'fly' && !flightStep(path[i], { cell, costFeet })) throw new Error('Unexpected route.')
   })
   return path
 }
@@ -206,11 +232,49 @@ function checkedChange(v: unknown, view: SkirmishView, who: string, change: Part
   return combatants
 }
 
-export function checkedMove(v: unknown, view: SkirmishView, range: MoveRange, who: string, to: MapCell): MoveAccepted {
+export function checkedMove(v: unknown, view: SkirmishView, range: MoveRange, who: string, to: MapCell, travel: Travel = 'walk'): MoveAccepted {
   if (!record(v) || v.revision !== view.revision + 1) throw new Error('Unexpected move response.')
-  const path = checkedRoute(v.path, view, range, who, to)
-  const remainingFeet = moverIn(view, who).remainingFeet - path[path.length - 1].costFeet
-  return { revision: view.revision + 1, path, combatants: checkedChange(v.combatants, view, who, { position: to, remainingFeet }) }
+  const path = checkedRoute(v.path, view, range, who, to, travel)
+  const left = feetLeft(moverIn(view, who), travel) - path[path.length - 1].costFeet
+  return { revision: view.revision + 1, path, combatants: checkedChange(v.combatants, view, who,
+    { position: to, ...(travel === 'fly' ? { remainingFlightFeet: left } : { remainingFeet: left }) }) }
+}
+
+/** A teleport has only its two ends. A push is a straight line on one floor that may stop early. Every new square must be free. */
+export function checkedDisplacement(v: unknown, view: SkirmishView, who: string, effect: Effect): DisplacementResult {
+  const bad = () => new Error('Unexpected ' + effect.kind + ' response.')
+  const { position, sizeCells } = moverIn(view, who)
+  if (!record(v) || !Array.isArray(v.path) || !whole(v.path.length, 2, 201) || typeof v.stoppedEarly !== 'boolean') throw bad()
+  const path = v.path.map((cell): MapCell => {
+    if (!record(cell) || !whole(cell.x, 0) || !whole(cell.y, 0) || !whole(cell.z, -4, 8)) throw bad()
+    return { x: cell.x, y: cell.y, z: cell.z }
+  })
+  const open = openFloor(view.document)
+  const free = (at: MapCell) => open({ at, sizeCells })
+    && !view.combatants.some(c => c.id !== who && overlap(spaceOf(c), { at, sizeCells }))
+  if (coord(path[0]) !== coord(position) || !path.slice(1).every(free)) throw bad()
+  let distanceFeet: number, stoppedEarly = false
+  if (effect.kind === 'teleport') {
+    const { destination: to, rangeFeet } = effect.intent
+    distanceFeet = 5 * Math.max(Math.abs(to.x - position.x), Math.abs(to.y - position.y), Math.abs(to.z - position.z))
+    if (path.length !== 2 || coord(path[1]) !== coord(to) || !distanceFeet || distanceFeet > rangeFeet) throw bad()
+  } else {
+    const { dx, dy, distanceFeet: asked } = effect.intent
+    distanceFeet = 5 * (path.length - 1)
+    stoppedEarly = distanceFeet < asked
+    if (distanceFeet > asked || path.some((cell, i) =>
+      coord(cell) !== coord({ x: position.x + dx * i, y: position.y + dy * i, z: position.z }))) throw bad()
+  }
+  if (v.distanceFeet !== distanceFeet || v.stoppedEarly !== stoppedEarly) throw bad()
+  return { path, distanceFeet, stoppedEarly }
+}
+
+/** Only the position may change. */
+export function checkedDisplaced(v: unknown, view: SkirmishView, who: string, effect: Effect): DisplacementAccepted {
+  if (!record(v) || v.revision !== view.revision + 1) throw new Error('Unexpected ' + effect.kind + ' response.')
+  const result = checkedDisplacement(v.result, view, who, effect)
+  return { revision: view.revision + 1, result,
+    combatants: checkedChange(v.combatants, view, who, { position: result.path[result.path.length - 1] }) }
 }
 
 /** The log entry must say exactly what was asked for, from where the creature really was. */
@@ -234,19 +298,29 @@ export async function localSkirmishes() {
   const [send, maps, profiles] = await Promise.all([localEditor(), localLibrary(), profileLibrary()])
   if (!send || !maps || !profiles) return null
   const creature = (view: SkirmishView, who: string) => '/api/v1/skirmishes/' + view.id + '/combatants/' + who
+  const travelling = (view: SkirmishView, who: string, travel: Travel) => creature(view, who) + (travel === 'fly' ? '/flight' : '')
+  const affecting = (view: SkirmishView, who: string, { kind }: Effect) => creature(view, who) + (kind === 'push' ? '/force' : '/teleport')
   return {
     maps, profiles,
-    range: async (view: SkirmishView, who: string) => checkedRange(await send(creature(view, who) + '/range'), view, who),
-    async preview(view: SkirmishView, range: MoveRange, who: string, destination: MapCell) {
+    range: async (view: SkirmishView, who: string, travel: Travel) =>
+      checkedRange(await send(travelling(view, who, travel) + '/range'), view, who, travel),
+    async preview(view: SkirmishView, range: MoveRange, who: string, destination: MapCell, travel: Travel) {
       const body: WalkIntent = { destination }
-      const v = await send(creature(view, who) + '/preview', 'POST', body, view.revision)
+      const v = await send(travelling(view, who, travel) + '/preview', 'POST', body, view.revision)
       if (!record(v) || v.revision !== view.revision) throw stale()
-      return checkedRoute(v.path, view, range, who, destination)
+      return checkedRoute(v.path, view, range, who, destination, travel)
     },
-    async move(view: SkirmishView, range: MoveRange, who: string, destination: MapCell) {
+    async move(view: SkirmishView, range: MoveRange, who: string, destination: MapCell, travel: Travel) {
       const body: WalkIntent = { destination }
-      return checkedMove(await send(creature(view, who) + '/move', 'POST', body, view.revision), view, range, who, destination)
+      return checkedMove(await send(travelling(view, who, travel) + '/move', 'POST', body, view.revision), view, range, who, destination, travel)
     },
+    async previewEffect(view: SkirmishView, who: string, effect: Effect) {
+      const v = await send(affecting(view, who, effect) + '/preview', 'POST', effect.intent, view.revision)
+      if (!record(v) || v.revision !== view.revision) throw stale()
+      return checkedDisplacement(v.result, view, who, effect)
+    },
+    applyEffect: async (view: SkirmishView, who: string, effect: Effect) =>
+      checkedDisplaced(await send(affecting(view, who, effect), 'POST', effect.intent, view.revision), view, who, effect),
     async override(view: SkirmishView, who: string, change: OverrideChange, reason: string) {
       const body: OverrideIntent = { change, reason }
       return checkedOverride(await send(creature(view, who) + '/override', 'POST', body, view.revision), view, who, body)

@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import type { CombatantView, MapCell, OverrideChange, SkirmishView } from '../../../../../shared/protocol'
 import { LibraryFailure } from '../../services/localEditor'
 import { coord } from '../maps/geometry'
-import { stopCost, type SkirmishApi } from './roster'
+import { stopCost, type Effect, type SkirmishApi, type Travel } from './roster'
 
 const options = { retry: false, networkMode: 'always', gcTime: 60_000, staleTime: Infinity, refetchOnWindowFocus: false } as const
 const status = (e: unknown) => e instanceof LibraryFailure ? e.status : undefined
@@ -13,17 +13,23 @@ export type Note = { tone: 'status' | 'alert'; text: string }
 export type Confirmed = { view: SkirmishView; routes: Readonly<Record<string, readonly MapCell[]>> }
 
 type Attempt = {
-  kind: 'move' | 'override'
+  kind: 'move' | 'flight' | 'override' | Effect['kind']
   mover: CombatantView
   send: () => Promise<{ next: Confirmed; text: string }>
 }
 
-/** Range, route, moves and DM overrides for the selected creature. `target` is the tile to measure. */
-export function useMoves({ api, confirmed, mover, target, refreshing, refreshFailed, refresh, onConfirm, onEnd, describe }: {
+const title = (kind: Attempt['kind']) => kind[0].toUpperCase() + kind.slice(1)
+const spends = (kind: Attempt['kind']) => kind === 'move' || kind === 'flight'
+
+/** Everything that can happen to the selected creature. `target` is the tile to measure, `effect` a complete teleport or push. */
+export function useMoves({ api, confirmed, mover, travel, target, effect, refreshing, refreshFailed, refresh, onConfirm, onEnd, describe }: {
   api: SkirmishApi
   confirmed: Confirmed
   mover?: CombatantView
+  /** Null while a teleport or push is being set up, which need no range. */
+  travel: Travel | null
   target: MapCell | null
+  effect: Effect | null
   refreshing: boolean
   refreshFailed: boolean
   /** Must keep its identity between renders, like `onEnd`. */
@@ -38,23 +44,32 @@ export function useMoves({ api, confirmed, mover, target, refreshing, refreshFai
 
   // Keys carry the revision, creature and destination, so a late reply can never fill another ruler.
   const range = useQuery({
-    ...options, queryKey: ['skirmish-range', view.id, view.revision, mover?.id], enabled: !!mover,
+    ...options, queryKey: ['skirmish-range', view.id, view.revision, mover?.id, travel], enabled: !!mover && !!travel,
     queryFn: () => {
-      if (!mover) throw new Error('Choose a creature first.')
-      return api.range(view, mover.id)
+      if (!mover || !travel) throw new Error('Choose a creature first.')
+      return api.range(view, mover.id, travel)
     },
   })
-  const reach = mover ? range.data : undefined
+  const reach = mover && travel ? range.data : undefined
   const cost = reach && target ? stopCost(reach, target) : undefined
   const preview = useQuery({
-    ...options, queryKey: ['skirmish-route', view.id, view.revision, mover?.id, target && coord(target)],
+    ...options, queryKey: ['skirmish-route', view.id, view.revision, mover?.id, travel, target && coord(target)],
     enabled: cost !== undefined,
     queryFn: () => {
-      if (!mover || !reach || !target) throw new Error('Choose a destination.')
-      return api.preview(view, reach, mover.id, target)
+      if (!mover || !travel || !reach || !target) throw new Error('Choose a destination.')
+      return api.preview(view, reach, mover.id, target, travel)
     },
   })
   const path = cost === undefined ? undefined : preview.data
+  // The whole intent is part of the key, so changing any of it drops the old outcome.
+  const outcome = useQuery({
+    ...options, queryKey: ['skirmish-effect', view.id, view.revision, mover?.id, effect], enabled: !!mover && !!effect,
+    queryFn: () => {
+      if (!mover || !effect) throw new Error('Choose what happens first.')
+      return api.previewEffect(view, mover.id, effect)
+    },
+  })
+  const result = mover && effect ? outcome.data : undefined
 
   const move = useMutation({
     retry: false, networkMode: 'always',
@@ -71,7 +86,7 @@ export function useMoves({ api, confirmed, mover, target, refreshing, refreshFai
         // Stale, dropped or unreadable reply. Read the truth before anyone retries.
         const next: Confirmed = { view: await api.read(view.id), routes: {} }
         const text = next.view.revision === view.revision
-          ? 'The ' + kind + ' was not confirmed and ' + (kind === 'move' ? 'no movement was spent.' : 'nothing changed.')
+          ? 'The ' + kind + ' was not confirmed and ' + (spends(kind) ? 'no movement was spent.' : 'nothing changed.')
           : status(e) === 412 ? 'This ' + kind + ' was rejected because the skirmish had already changed.' : 'The reply was lost.'
         return { next, note: { tone: 'alert', text: text + after(next) } }
       }
@@ -81,16 +96,17 @@ export function useMoves({ api, confirmed, mover, target, refreshing, refreshFai
       setNote(note)
     },
     onError: (e, { kind }) => setNote({ tone: 'alert',
-      text: status(e) === 422 ? (kind === 'move' ? 'Move' : 'Override') + ' rejected. ' + e.message : e.message }),
+      text: status(e) === 422 ? title(kind) + ' rejected. ' + e.message : e.message }),
     onSettled: () => { sending.current = false },
   })
 
   const { reset } = move
-  const failures = [range.error, preview.error, move.error]
+  const checks = [range, preview, outcome]
+  const failures = [...checks.map(q => q.error), move.error]
   const ended = failures.some(e => status(e) === 404)
   useEffect(() => { if (ended) onEnd(view.id) }, [ended, onEnd, view.id])
 
-  const stale = !move.isPending && [range.error, preview.error].some(e => status(e) === 412)
+  const stale = !move.isPending && checks.some(q => status(q.error) === 412)
   useEffect(() => {
     if (!stale) return
     setNote({ tone: 'alert', text: 'The skirmish changed in another tab. Showing the latest positions.' })
@@ -102,30 +118,43 @@ export function useMoves({ api, confirmed, mover, target, refreshing, refreshFai
   const unsure = refreshFailed || (move.isError && status(move.error) !== 422)
   const busy = refreshing || move.isPending
   const settled = !busy && !unsure && !stale
-  const ready = !!path && settled
+  const ready = (effect ? !!result : !!path) && settled
 
   return {
-    range: reach, cost, path, note, busy, ready, settled,
+    range: reach, cost, path, result, note, busy, ready, settled,
     moving: move.isPending,
-    loading: !!mover && range.isPending,
-    error: stale || ended ? null : range.error ?? preview.error,
+    loading: !!mover && !!travel && range.isPending,
+    /** The server will not allow this teleport or push. */
+    refused: status(outcome.error) === 422,
+    error: stale || ended ? null : range.error ?? preview.error ?? outcome.error,
     clearNote: () => setNote(null),
     refresh: () => {
       reset()
       setNote(null)
       refresh(view.id)
       // Failed reads keep their key when nothing changed on the server.
-      if (range.isError) void range.refetch()
-      if (preview.isError) void preview.refetch()
+      for (const check of checks) if (check.isError) void check.refetch()
     },
-    /** Sends once, and only for a route the server has already measured at this revision. */
+    /** Sends once, and only for something the server has already measured at this revision. */
     confirm: () => {
-      if (!ready || !mover || !reach || !target || sending.current) return
+      if (!ready || !mover || sending.current) return
+      if (effect) {
+        sending.current = true
+        move.mutate({ kind: effect.kind, mover, send: async () => {
+          const { revision, result, combatants } = await api.applyEffect(view, mover.id, effect)
+          const pushed = effect.kind === 'push'
+          // A push slides to where it stopped. A teleport crosses nothing, so the creature just appears.
+          return { next: { view: { ...view, revision, combatants }, routes: { ...routes, [mover.id]: pushed ? result.path : [] } },
+            text: (pushed ? 'Pushed ' : 'Teleported ') + result.distanceFeet + ' ft' + (result.stoppedEarly ? ', then stopped early.' : '.') }
+        } })
+        return
+      }
+      if (!travel || !reach || !target) return
       sending.current = true
-      move.mutate({ kind: 'move', mover, send: async () => {
-        const { revision, path, combatants } = await api.move(view, reach, mover.id, target)
+      move.mutate({ kind: travel === 'fly' ? 'flight' : 'move', mover, send: async () => {
+        const { revision, path, combatants } = await api.move(view, reach, mover.id, target, travel)
         return { next: { view: { ...view, revision, combatants }, routes: { ...routes, [mover.id]: path.map(p => p.cell) } },
-          text: 'Moved ' + path[path.length - 1].costFeet + ' ft.' }
+          text: (travel === 'fly' ? 'Flew ' : 'Moved ') + path[path.length - 1].costFeet + ' ft.' }
       } })
     },
     /** Sets the rules aside once. `onDone` runs only when the server accepted it. */

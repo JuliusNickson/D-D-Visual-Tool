@@ -140,10 +140,15 @@ Open **Skirmish** at `/battlefield/skirmish`. The [screen](../apps/web/src/featu
 
 1. Choose a saved map. Its id stays in the address.
 2. Choose a saved creature, then click a tile for each copy. The keyboard works too: arrows aim, `[` and `]` change floor, Enter places and Delete removes. A wide creature grows toward larger x and y from that tile.
-3. Start. Creatures appear at full size with side, position and movement left. Reloading the tab reopens the skirmish and never starts one.
+3. Start. Creatures appear at full size with side, position, walking left and, for flyers, flight left. Reloading the tab reopens the skirmish and never starts one.
 4. Pick a creature on the map or in the list. Filled tiles are places it can stop. Outlined tiles hold an ally it can pass but not stop on.
 5. Point at a tile to see the route and cost, choose it, then confirm. With the keyboard, Enter chooses and Enter again confirms. Escape cancels.
-6. For an exception, choose **DM override**. Pick a free tile or **Movement left**, give a reason and confirm. The **DM overrides** list shows each one, newest first.
+6. Use **How it moves** to switch between **Walk**, **Fly**, **Teleport** and **Push**. Walking and flight left are shown separately. A creature without flight speed shows **Cannot fly**.
+   - **Fly** highlights landings and lists waypoints in the air. Open air is not outlined on the map. It spends flight only.
+   - **Teleport** takes a range in feet and a tile. The ruler gives the distance. The creature appears there without crossing the map.
+   - **Push** takes one of eight directions and a distance in steps of 5 ft. North is toward smaller y. The ruler gives the actual stop and says when the push stops early. The creature slides only that far.
+   - Teleport and push spend no movement. Every mode previews first and needs confirmation. Changing creature, mode or input, or any change to the skirmish, drops the preview.
+7. For an exception, choose **DM override**. Pick a free tile or **Movement left**, which changes walking only, give a reason and confirm. The **DM overrides** list shows each one, newest first.
 
 A wide creature moves by its tile with the lowest x and y, and the outline shows its whole space. The ruler explains a refused tile. Only a confirmed route is animated. When another tab moved first, or a reply is lost, the screen reads the latest positions, places everyone directly and never resends a move by itself.
 
@@ -151,4 +156,4 @@ The browser checks floor, props and overlap while placing. Rust decides at the s
 
 ### Remaining scope
 
-The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API and screen cover occupancy, footprints, saved terrain, movement and logged DM overrides. The server also supports [special movement](#special-movement). Its skirmish controls are the next web task. Climbing and swimming need additional terrain data. Keep future player projections separate from this local DM exercise.
+The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API and screen cover occupancy, footprints, saved terrain, movement and logged DM overrides. The server supports [special movement](#special-movement), and its screen controls await review. Climbing and swimming need additional terrain data. Keep future player projections separate from this local DM exercise.
