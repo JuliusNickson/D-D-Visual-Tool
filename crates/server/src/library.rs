@@ -198,6 +198,10 @@ pub fn routes(db: Option<PgPool>, editor: Editor) -> Router {
                     "/api/v1/skirmishes/{id}/combatants/{who}/move",
                     any(skirmishes::commit),
                 )
+                .route(
+                    "/api/v1/skirmishes/{id}/combatants/{who}/override",
+                    any(skirmishes::overrule),
+                )
                 .route("/api/v1/walks", any(walks::start))
                 .route("/api/v1/walks/{id}", any(walks::read))
                 .route("/api/v1/walks/{id}/preview", any(walks::preview))

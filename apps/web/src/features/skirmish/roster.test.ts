@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
-import type { MoveRange, SavedTemplate, SkirmishView, WalkPoint } from '../../../../../shared/protocol'
-import { canPass, cellsOf, checkedMove, checkedRange, checkedRoute, checkedSkirmish, checkedStart, labels, openFloor, overlap, rejectedIndex, stopCost, type Placed } from './roster'
+import type { MoveRange, OverrideEntry, OverrideIntent, SavedTemplate, SkirmishView, WalkPoint } from '../../../../../shared/protocol'
+import { canPass, cellsOf, checkedMove, checkedOverride, checkedRange, checkedRoute, checkedSkirmish, checkedStart, labels, openFloor, overlap, rejectedIndex, stopCost, type Placed } from './roster'
 
 const uuid = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const at = (x: number, y: number, z = 0) => ({ x, y, z })
@@ -9,7 +9,7 @@ const hero = { id: uuid(1), name: 'Hero', kind: 'player', emblem: 'hawk', sizeCe
   speedFeet: 30, remainingFeet: 30 } as const
 const ogre = { ...hero, id: uuid(2), name: 'Ogre', kind: 'enemy', sizeCells: 2, position: at(4, 8) } as const
 const view: SkirmishView = { id: uuid(3), revision: 1, templateId: uuid(4), sourceRevision: 5,
-  document: lanternTavern, combatants: [hero, ogre] }
+  document: lanternTavern, combatants: [hero, ogre], overrides: [] }
 
 describe('creature spaces', () => {
   it('covers a square that grows toward larger x and y', () => {
@@ -55,7 +55,8 @@ describe('skirmish responses', () => {
     ['a shared space', { ...view, combatants: [ogre, { ...hero, position: at(5, 9) }] }],
     ['a missing floor', { ...view, combatants: [{ ...hero, position: at(8, 3, 1) }] }],
     ['a wide creature over an edge', { ...view, combatants: [{ ...ogre, position: at(8, 3, 2), sizeCells: 4 }] }],
-    ['more movement than its speed', { ...view, combatants: [{ ...hero, remainingFeet: 35 }] }],
+    ['more movement than anyone may have', { ...view, combatants: [{ ...hero, remainingFeet: 1001 }] }],
+    ['no override log', { ...view, overrides: undefined }],
     ['an unknown side', { ...view, combatants: [{ ...hero, kind: 'neutral' }] }],
   ])('rejects %s', (_, value) => expect(() => checkedSkirmish(value, view.id)).toThrow())
 
@@ -68,6 +69,7 @@ describe('skirmish responses', () => {
       { ...view, combatants: [hero] }, { ...view, combatants: [ogre, hero] },
       { ...view, combatants: [{ ...hero, position: at(9, 3, 2) }, ogre] },
       { ...view, combatants: [{ ...hero, remainingFeet: 5 }, ogre] },
+      { ...view, overrides: [{ revision: 2, combatantId: hero.id, reason: 'x', change: { kind: 'movement', fromFeet: 0, toFeet: 5 } }] },
     ]) expect(() => checkedStart(bad, map, placed)).toThrow()
   })
 })
@@ -120,5 +122,52 @@ describe('movement responses', () => {
       { combatants: [{ ...after, remainingFeet: 10 }, friend, ogre] }, { combatants: [{ ...after, position: at(9, 3, 2) }, friend, ogre] },
       { combatants: [after, { ...friend, remainingFeet: 25 }, ogre] },
     ]) expect(() => checkedMove({ ...moved, ...change }, now, range, walker.id, balcony)).toThrow('Unexpected move response.')
+  })
+})
+
+describe('override responses', () => {
+  const spot = at(9, 2, 2)
+  const lift: OverrideEntry = { revision: 2, combatantId: ogre.id, reason: 'Lifted', change: { kind: 'place', from: ogre.position, to: spot } }
+  const dash: OverrideEntry = { revision: 3, combatantId: hero.id, reason: 'Dash', change: { kind: 'movement', fromFeet: 30, toFeet: 60 } }
+  const place: OverrideIntent = { change: { kind: 'place', at: spot }, reason: ' Lifted ' }
+  const reply = { revision: 2, entry: lift, combatants: [hero, { ...ogre, position: spot }] }
+
+  it('reads a log in order, and movement above a creature\'s speed', () => {
+    const later = { ...view, revision: 5, combatants: [{ ...hero, remainingFeet: 60 }, ogre], overrides: [lift, dash] }
+    expect(checkedSkirmish(later)).toEqual(later)
+  })
+
+  it.each([
+    ['the wrong order', [dash, lift]],
+    ['a repeated revision', [lift, { ...dash, revision: 2 }]],
+    ['a later revision', [{ ...lift, revision: 6 }]],
+    ['the first revision', [{ ...lift, revision: 1 }]],
+    ['an unknown creature', [{ ...lift, combatantId: uuid(9) }]],
+    ['no reason', [{ ...lift, reason: ' ' }]],
+    ['a long reason', [{ ...lift, reason: 'x'.repeat(201) }]],
+    ['a missing floor', [{ ...lift, change: { ...lift.change, to: at(9, 2, 1) } }]],
+    ['too much movement', [{ ...dash, change: { ...dash.change, toFeet: 1001 } }]],
+    ['an unknown change', [{ ...lift, change: { kind: 'hp' } }]],
+  ])('rejects a log with %s', (_, overrides) =>
+    expect(() => checkedSkirmish({ ...view, revision: 5, overrides })).toThrow('Unexpected override.'))
+
+  it('accepts an override only when it did exactly what was asked', () => {
+    expect(checkedOverride(reply, view, ogre.id, place)).toEqual(reply)
+    const change = { ...lift.change }
+    for (const bad of [{ revision: 3 }, { entry: { ...lift, reason: 'Other' } }, { entry: { ...lift, revision: 3 } },
+      { entry: { ...lift, combatantId: hero.id } }, { entry: { ...lift, change: { ...change, from: at(1, 1) } } },
+      { entry: { ...lift, change: { ...change, to: at(8, 2, 2) } } }, { entry: { ...lift, change: dash.change } },
+      { combatants: [hero, ogre] }, { combatants: [hero, { ...ogre, position: spot, remainingFeet: 0 }] },
+      { combatants: [{ ...hero, remainingFeet: 5 }, { ...ogre, position: spot }] },
+    ]) expect(() => checkedOverride({ ...reply, ...bad }, view, ogre.id, place)).toThrow('Unexpected')
+  })
+
+  it('checks a movement override the same way', () => {
+    const intent: OverrideIntent = { change: { kind: 'movement', remainingFeet: 60 }, reason: 'Dash' }
+    const good = { revision: 2, entry: { ...dash, revision: 2 }, combatants: [{ ...hero, remainingFeet: 60 }, ogre] }
+    expect(checkedOverride(good, view, hero.id, intent)).toEqual(good)
+    expect(() => checkedOverride({ ...good, combatants: [hero, ogre] }, view, hero.id, intent)).toThrow('Unexpected')
+    expect(() => checkedOverride({ ...good, entry: { ...good.entry, change: { ...dash.change, fromFeet: 0 } } }, view, hero.id, intent))
+      .toThrow('Unexpected')
   })
 })

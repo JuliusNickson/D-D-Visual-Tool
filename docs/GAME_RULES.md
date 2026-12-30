@@ -11,7 +11,7 @@ This is an implementation specification for a flexible tactical tool, not a repr
 - Normal cardinals cost 5 ft. Difficult terrain multiplies entry cost (default 2x); validate positive costs. Mode and temporary modifiers affect cost separately.
 - Movement paths use a graph of surfaces and edges. Elevation changes require stairs/ramp/ladder or permitted movement type. Flight requires a collision/occupancy check and legal destination; unsupported landing is DM-resolved. Climbing and swimming consume configured mode costs.
 - The server calculates allowable path and cost; player previews are tentative. A successful move spends budget atomically. Forced movement/teleport are distinct commands with distinct restrictions and generally don't spend ordinary movement unless configured. No teleport through undiscovered areas without DM adjudication.
-- Movement can be split across actions. Dash adds the relevant movement allowance; difficult terrain charging still applies. DM override may reposition or modify movement allowing intentional exceptions; record the reason.
+- Movement can be split across actions. Dash adds the relevant movement allowance; difficult terrain charging still applies. DM override may reposition or modify movement allowing intentional exceptions; record the reason. In [M4](M4_MOVEMENT.md#dm-overrides) the creature must still fit on free floor.
 - Measure separation via selected profile (e.g. Chebyshev for 5-ft diagonal), distinguish geometric distance from path cost. Define vertical distance metric in campaign profile; default proposed Chebyshev over 3D cell coordinates for grid range. For large creatures use minimum distance between permitted occupied cells.
 
 ## Initiative and turns

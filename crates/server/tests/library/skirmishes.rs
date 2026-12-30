@@ -17,6 +17,9 @@ fn at(x: i32, y: i32, z: i32) -> Value {
 fn to(x: i32, y: i32, z: i32) -> String {
     json!({"destination":at(x, y, z)}).to_string()
 }
+fn ruling(change: &Value, reason: &str) -> String {
+    json!({"change":change,"reason":reason}).to_string()
+}
 fn place(profile: &Value, spot: Value) -> Value {
     json!({"profileId":profile["id"],"profileRevision":1,"at":spot})
 }
@@ -35,13 +38,15 @@ async fn skirmish_routes_are_guarded_and_bounded() {
     let create = format!("{ROOT}/{id}/skirmishes");
     let read = format!("/api/v1/skirmishes/{id}");
     let creature = format!("{read}/combatants/{id}");
-    let [range, preview, apply] = ["range", "preview", "move"].map(|p| format!("{creature}/{p}"));
+    let [range, preview, apply, overrule] =
+        ["range", "preview", "move", "override"].map(|p| format!("{creature}/{p}"));
     for (method, path) in [
         ("POST", &create),
         ("GET", &read),
         ("GET", &range),
         ("POST", &preview),
         ("POST", &apply),
+        ("POST", &overrule),
     ] {
         let mut req = c.request(method, path).body(Body::empty()).unwrap();
         req.headers_mut().remove("authorization");
@@ -80,6 +85,45 @@ async fn skirmish_routes_are_guarded_and_bounded() {
     assert_eq!(c.call("POST", &apply, None, &to(0, 0, 0)).await.0, 428);
     assert_eq!(c.call("POST", &apply, ONE, &to(0, 0, 0)).await.0, 404);
     assert_eq!(c.call("POST", &apply, ONE, &" ".repeat(1025)).await.0, 413);
+
+    // Each request is checked before the skirmish is looked up.
+    let place = json!({"kind":"place","at":at(0, 0, 0)});
+    let fine = ruling(&place, "Pushed");
+    assert_eq!(c.call("POST", &overrule, None, &fine).await.0, 428);
+    assert_eq!(c.call("POST", &overrule, ONE, &fine).await.0, 404);
+    let longest = ruling(&place, &"😀".repeat(200));
+    assert_eq!(c.call("POST", &overrule, ONE, &longest).await.0, 404);
+    let escaped = format!(
+        r#"{{"change":{place},"reason":"{}"}}"#,
+        r"\ud83d\ude00".repeat(200)
+    );
+    assert_eq!(c.call("POST", &overrule, ONE, &escaped).await.0, 404);
+    for reason in ["", "   ", "two\nlines", &"x".repeat(201)] {
+        let (status, error) = c
+            .call("POST", &overrule, ONE, &ruling(&place, reason))
+            .await;
+        assert_eq!(status, 422, "{reason:?}");
+        assert_eq!(
+            error["message"],
+            "Give a reason of 1–200 characters on one line."
+        );
+    }
+    for bad in [
+        json!({"change":place}),
+        json!({"reason":"x"}),
+        json!({"change":place,"reason":"x","revision":9}),
+        json!({"change":{"kind":"place","at":at(0, 0, 0),"remainingFeet":5},"reason":"x"}),
+        json!({"change":{"kind":"movement","remainingFeet":-5},"reason":"x"}),
+        json!({"change":{"kind":"hp","at":at(0, 0, 0)},"reason":"x"}),
+    ] {
+        assert_eq!(
+            c.call("POST", &overrule, ONE, &bad.to_string()).await.0,
+            400,
+            "{bad}"
+        );
+    }
+    let huge = " ".repeat(4 * 1024 + 1);
+    assert_eq!(c.call("POST", &overrule, ONE, &huge).await.0, 413);
 }
 
 #[tokio::test]
@@ -115,6 +159,7 @@ async fn saved_profiles_share_the_tavern_stairs_with_allies_but_not_enemies() {
     assert_eq!(view["templateId"], map["id"]);
     assert_eq!(view["sourceRevision"], 1);
     assert_eq!(view["document"], map["document"]);
+    assert_eq!(view["overrides"], json!([]));
     assert!(!view.to_string().contains("private"));
     let team = view["combatants"].as_array().unwrap();
     assert_ne!(team[0]["id"], team[1]["id"]);
@@ -172,6 +217,86 @@ async fn saved_profiles_share_the_tavern_stairs_with_allies_but_not_enemies() {
     assert_eq!(c.call("POST", &follow, TWO, &to(8, 4, 2)).await.0, 200);
     let stranger = format!("{url}/combatants/{}/move", Uuid::new_v4());
     assert_eq!(c.call("POST", &stranger, TWO, &up).await.0, 404);
+
+    // The DM puts the ogre on the balcony, which it could never climb to.
+    let three = Some(r#""3""#);
+    let overrule = format!("{large}/override");
+    let before = c.call("GET", &url, None, "").await.1;
+    let onto = |spot: Value| json!({"kind":"place","at":spot});
+    for (revision, change, status, message) in [
+        (
+            TWO,
+            onto(at(9, 2, 2)),
+            412,
+            "The skirmish changed. Refresh the current positions.",
+        ),
+        (
+            three,
+            onto(balcony.clone()),
+            422,
+            "Another creature is in that space.",
+        ),
+        (
+            three,
+            onto(at(1, 1, 0)),
+            422,
+            "The creature does not fit on the floor there.",
+        ),
+        (
+            three,
+            onto(at(1, 7, 0)),
+            422,
+            "That would not change anything.",
+        ),
+        (
+            three,
+            json!({"kind":"movement","remainingFeet":1001}),
+            422,
+            "Movement left must be 0–1000 ft.",
+        ),
+    ] {
+        let reply = c
+            .call("POST", &overrule, revision, &ruling(&change, "x"))
+            .await;
+        assert_eq!(
+            (reply.0, &reply.1["message"]),
+            (status, &json!(message)),
+            "{change}"
+        );
+    }
+    assert_eq!(c.call("GET", &url, None, "").await.1, before);
+    let spot = at(9, 2, 2);
+    let lift = ruling(&onto(spot.clone()), "  Lifted by a spell ");
+    let (a, b) = tokio::join!(
+        c.call("POST", &overrule, three, &lift),
+        c.call("POST", &overrule, three, &lift)
+    );
+    let (winner, loser) = if a.0 == 200 { (a, b) } else { (b, a) };
+    assert_eq!((winner.0, loser.0), (200, 412));
+    let entry = json!({"revision":4,"combatantId":team[2]["id"],"reason":"Lifted by a spell",
+        "change":{"kind":"place","from":at(1, 7, 0),"to":spot}});
+    assert_eq!(winner.1["revision"], 4);
+    assert_eq!(winner.1["entry"], entry);
+    assert_eq!(winner.1["combatants"][2]["position"], spot);
+    assert_eq!(winner.1["combatants"][2]["remainingFeet"], 40);
+    assert_eq!(winner.1["combatants"][0], before["combatants"][0]);
+    let refill = json!({"kind":"movement","remainingFeet":30});
+    let (status, reply) = c
+        .call(
+            "POST",
+            &format!("{first}/override"),
+            Some(r#""4""#),
+            &ruling(&refill, "New round"),
+        )
+        .await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        reply["entry"]["change"],
+        json!({"kind":"movement","fromFeet":5,"toFeet":30})
+    );
+    assert_eq!(reply["combatants"][0]["remainingFeet"], 30);
+    let log = c.call("GET", &url, None, "").await.1["overrides"].clone();
+    assert_eq!(log, json!([entry, reply["entry"]]));
 
     // Later edits to the map or profile never reach a running skirmish.
     let before = c.call("GET", &url, None, "").await.1;

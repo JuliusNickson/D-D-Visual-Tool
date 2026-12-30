@@ -7,6 +7,11 @@ use grid_engine::{
 };
 
 pub const MAX_COMBATANTS: usize = 32;
+/// The log is never trimmed, so a full one refuses further overrides.
+pub const MAX_OVERRIDES: usize = 500;
+/// Matches the largest speed a profile may have.
+pub const MAX_FEET: u32 = 1000;
+pub const MAX_REASON_CHARS: usize = 200;
 
 /// Creatures on the same side are allies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,13 +43,64 @@ pub enum SkirmishError {
     Stale,
     Occupied,
     Unreachable,
+    /// The creature does not fit on the floor there.
+    Unsupported,
+    TooManyFeet,
+    /// An override must change something, so every log entry means something.
+    Unchanged,
+    LogFull,
     RevisionExhausted,
+}
+
+/// Why the DM set the rules aside. Trimmed, 1–200 characters on one line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reason(String);
+
+impl Reason {
+    pub fn new(text: &str) -> Option<Self> {
+        let text = text.trim();
+        let fits = (1..=MAX_REASON_CHARS).contains(&text.chars().count());
+        (fits && !text.chars().any(char::is_control)).then(|| Self(text.into()))
+    }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// What the DM asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ruling {
+    Place(GridPosition),
+    Movement(u32),
+}
+
+/// What an override did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    Place {
+        from: GridPosition,
+        to: GridPosition,
+    },
+    Movement {
+        from_feet: u32,
+        to_feet: u32,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Override {
+    /// The revision this override produced. It also orders the log.
+    pub revision: i32,
+    pub combatant: EntityId,
+    pub change: Change,
+    pub reason: Reason,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Skirmish {
     terrain: SurfaceGraph,
     combatants: Vec<Combatant>,
+    overrides: Vec<Override>,
     revision: i32,
 }
 
@@ -79,6 +135,7 @@ impl Skirmish {
         Ok(Self {
             terrain,
             combatants,
+            overrides: Vec::new(),
             revision: 1,
         })
     }
@@ -88,6 +145,16 @@ impl Skirmish {
     }
     pub fn revision(&self) -> i32 {
         self.revision
+    }
+    /// Every override so far, oldest first.
+    pub fn overrides(&self) -> &[Override] {
+        &self.overrides
+    }
+
+    fn next_revision(&self) -> Result<i32, SkirmishError> {
+        self.revision
+            .checked_add(1)
+            .ok_or(SkirmishError::RevisionExhausted)
     }
 
     fn index(&self, id: EntityId) -> Result<usize, SkirmishError> {
@@ -149,15 +216,72 @@ impl Skirmish {
             .remaining_feet
             .checked_sub(cost)
             .ok_or(SkirmishError::Unreachable)?;
-        let revision = self
-            .revision
-            .checked_add(1)
-            .ok_or(SkirmishError::RevisionExhausted)?;
+        let revision = self.next_revision()?;
         let mover = &mut self.combatants[index];
         mover.position = destination;
         mover.remaining_feet = remaining;
         self.revision = revision;
         Ok(path)
+    }
+
+    /// Set the movement rules aside for one creature. Reach, walls and enemies on the way do not
+    /// matter, and placing spends nothing. It must still fit on free floor, because every other
+    /// rule relies on that. The change and its log entry always happen together.
+    pub fn overrule(
+        &mut self,
+        expected: i32,
+        id: EntityId,
+        ruling: Ruling,
+        reason: Reason,
+    ) -> Result<&Override, SkirmishError> {
+        let index = self.index(id)?;
+        if self.revision != expected {
+            return Err(SkirmishError::Stale);
+        }
+        let before = self.combatants[index];
+        let mut after = before;
+        let change = match ruling {
+            Ruling::Place(to) => {
+                if !self.terrain.supports(to, before.size) {
+                    return Err(SkirmishError::Unsupported);
+                }
+                if !self.others(before).allow_stopping(to, before.size) {
+                    return Err(SkirmishError::Occupied);
+                }
+                after.position = to;
+                Change::Place {
+                    from: before.position,
+                    to,
+                }
+            }
+            Ruling::Movement(to_feet) => {
+                if to_feet > MAX_FEET {
+                    return Err(SkirmishError::TooManyFeet);
+                }
+                after.remaining_feet = to_feet;
+                Change::Movement {
+                    from_feet: before.remaining_feet,
+                    to_feet,
+                }
+            }
+        };
+        if after == before {
+            return Err(SkirmishError::Unchanged);
+        }
+        if self.overrides.len() >= MAX_OVERRIDES {
+            return Err(SkirmishError::LogFull);
+        }
+        let revision = self.next_revision()?;
+        let entry = self.overrides.len();
+        self.overrides.push(Override {
+            revision,
+            combatant: id,
+            change,
+            reason,
+        });
+        self.combatants[index] = after;
+        self.revision = revision;
+        Ok(&self.overrides[entry])
     }
 }
 
@@ -268,6 +392,127 @@ mod tests {
             Err(SkirmishError::RevisionExhausted)
         );
         assert_eq!(s.combatants(), roster());
+    }
+
+    fn because(text: &str) -> Reason {
+        Reason::new(text).unwrap()
+    }
+
+    #[test]
+    fn an_override_ignores_reach_but_logs_exactly_what_it_changed() {
+        let mut s = start(vec![one(1, Players, 0), one(2, Enemies, 1)]);
+        // The enemy closes the corridor, so no walk gets past it.
+        assert_eq!(
+            s.preview(1, id(1), at(7, 0)),
+            Err(SkirmishError::Unreachable)
+        );
+        let placed = Override {
+            revision: 2,
+            combatant: id(1),
+            change: Change::Place {
+                from: at(0, 0),
+                to: at(7, 0),
+            },
+            reason: because("Thrown by the ogre"),
+        };
+        let ruling = Ruling::Place(at(7, 0));
+        assert_eq!(
+            s.overrule(1, id(1), ruling, because(" Thrown by the ogre ")),
+            Ok(&placed)
+        );
+        assert_eq!(s.combatants()[0].position, at(7, 0));
+        assert_eq!(s.combatants()[0].remaining_feet, 30);
+        assert_eq!(s.combatants()[1], one(2, Enemies, 1));
+        // A normal move raises the revision and never enters the log.
+        s.walk(2, id(1), at(6, 0)).unwrap();
+        let fed = s
+            .overrule(3, id(1), Ruling::Movement(60), because("Dash"))
+            .unwrap();
+        assert_eq!(fed.revision, 4);
+        assert_eq!(
+            fed.change,
+            Change::Movement {
+                from_feet: 25,
+                to_feet: 60
+            }
+        );
+        assert_eq!(s.combatants()[0].remaining_feet, 60);
+        assert_eq!(s.combatants()[0].position, at(6, 0));
+        assert_eq!(s.overrides().len(), 2);
+        assert_eq!(s.overrides()[0], placed);
+        // The new allowance and square are what the next walk uses.
+        assert_eq!(s.range(id(1)).unwrap().reachable().count(), 5);
+    }
+
+    #[test]
+    fn a_refused_override_changes_and_logs_nothing() {
+        let large = Combatant {
+            size: Footprint::square(2).unwrap(),
+            ..one(1, Players, 0)
+        };
+        let roster = || vec![large, one(2, Players, 3)];
+        let mut s = Skirmish::start(hall(8, 2), roster()).unwrap();
+        let place = |x, y| Ruling::Place(at(x, y));
+        for (rev, who, ruling, error) in [
+            (1, 9, place(5, 0), SkirmishError::UnknownCombatant),
+            (2, 1, place(5, 0), SkirmishError::Stale),
+            // One square of the larger space is enough, even for an ally.
+            (1, 1, place(2, 0), SkirmishError::Occupied),
+            (1, 1, place(7, 0), SkirmishError::Unsupported),
+            (1, 1, place(0, 1), SkirmishError::Unsupported),
+            (1, 1, place(i32::MAX, 0), SkirmishError::Unsupported),
+            (1, 1, place(0, 0), SkirmishError::Unchanged),
+            (1, 1, Ruling::Movement(30), SkirmishError::Unchanged),
+            (
+                1,
+                1,
+                Ruling::Movement(MAX_FEET + 1),
+                SkirmishError::TooManyFeet,
+            ),
+        ] {
+            assert_eq!(s.overrule(rev, id(who), ruling, because("x")), Err(error));
+        }
+        assert_eq!(s, Skirmish::start(hall(8, 2), roster()).unwrap());
+        // It may overlap the space it is leaving.
+        assert!(s.overrule(1, id(1), place(1, 0), because("Nudge")).is_ok());
+        s.revision = i32::MAX;
+        assert_eq!(
+            s.overrule(i32::MAX, id(1), place(0, 0), because("x")),
+            Err(SkirmishError::RevisionExhausted)
+        );
+        assert_eq!(s.overrides().len(), 1);
+        assert_eq!(s.combatants()[0].position, at(1, 0));
+    }
+
+    #[test]
+    fn a_full_log_refuses_overrides_but_not_walks() {
+        let mut s = start(vec![one(1, Players, 0)]);
+        for n in 0..MAX_OVERRIDES as u32 {
+            let ruling = Ruling::Movement(n % 2);
+            s.overrule(s.revision(), id(1), ruling, because("x"))
+                .unwrap();
+        }
+        // 500 alternating rulings end on 1.
+        let revision = s.revision();
+        assert_eq!(
+            s.overrule(revision, id(1), Ruling::Movement(30), because("x")),
+            Err(SkirmishError::LogFull)
+        );
+        assert_eq!(s.combatants()[0].remaining_feet, 1);
+        assert_eq!(s.revision(), revision);
+        assert_eq!(s.overrides()[0].revision, 2);
+        s.combatants[0].remaining_feet = 5;
+        assert!(s.walk(revision, id(1), at(1, 0)).is_ok());
+    }
+
+    #[test]
+    fn a_reason_is_one_short_line() {
+        assert_eq!(because("  Fell in  ").as_str(), "Fell in");
+        assert!(Reason::new(&"é".repeat(MAX_REASON_CHARS)).is_some());
+        for bad in ["", " \n ", "two\nlines", "a\u{7}b"] {
+            assert!(Reason::new(bad).is_none(), "{bad:?}");
+        }
+        assert!(Reason::new(&"é".repeat(MAX_REASON_CHARS + 1)).is_none());
     }
 
     #[test]

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import type { CombatantView, MapCell, SkirmishView } from '../../../../../shared/protocol'
+import type { CombatantView, MapCell, OverrideChange, SkirmishView } from '../../../../../shared/protocol'
 import { LibraryFailure } from '../../services/localEditor'
 import { coord } from '../maps/geometry'
 import { stopCost, type SkirmishApi } from './roster'
@@ -12,7 +12,13 @@ export type Note = { tone: 'status' | 'alert'; text: string }
 /** Confirmed state, with the route each creature walked to get there. Recovered positions have none. */
 export type Confirmed = { view: SkirmishView; routes: Readonly<Record<string, readonly MapCell[]>> }
 
-/** Range, route and moves for the selected creature. `target` is the tile to measure. */
+type Attempt = {
+  kind: 'move' | 'override'
+  mover: CombatantView
+  send: () => Promise<{ next: Confirmed; text: string }>
+}
+
+/** Range, route, moves and DM overrides for the selected creature. `target` is the tile to measure. */
 export function useMoves({ api, confirmed, mover, target, refreshing, refreshFailed, refresh, onConfirm, onEnd, describe }: {
   api: SkirmishApi
   confirmed: Confirmed
@@ -52,28 +58,30 @@ export function useMoves({ api, confirmed, mover, target, refreshing, refreshFai
 
   const move = useMutation({
     retry: false, networkMode: 'always',
-    mutationFn: async ({ mover, to }: { mover: CombatantView; to: MapCell }): Promise<Confirmed & { note: Note }> => {
-      if (!reach) throw new Error('Choose a creature first.')
+    mutationFn: async ({ kind, mover, send }: Attempt): Promise<{ next: Confirmed; note: Note }> => {
+      const after = ({ view }: Confirmed) => {
+        const now = view.combatants.find(c => c.id === mover.id)
+        return now ? ' ' + describe(now) : ''
+      }
       try {
-        const { revision, path, combatants } = await api.move(view, reach, mover.id, to)
-        const next = combatants.find(c => c.id === mover.id) ?? mover
-        return { view: { ...view, revision, combatants }, routes: { ...routes, [mover.id]: path.map(p => p.cell) },
-          note: { tone: 'status', text: 'Moved ' + (mover.remainingFeet - next.remainingFeet) + ' ft. ' + describe(next) } }
+        const { next, text } = await send()
+        return { next, note: { tone: 'status', text: text + after(next) } }
       } catch (e) {
         if (status(e) === 422 || status(e) === 404) throw e
         // Stale, dropped or unreadable reply. Read the truth before anyone retries.
-        const latest = await api.read(view.id)
-        const now = latest.combatants.find(c => c.id === mover.id)
-        const text = latest.revision === view.revision ? 'The move was not confirmed and no movement was spent.'
-          : status(e) === 412 ? 'This move was rejected because the skirmish had already changed.' : 'The reply was lost.'
-        return { view: latest, routes: {}, note: { tone: 'alert', text: text + (now ? ' ' + describe(now) : '') } }
+        const next: Confirmed = { view: await api.read(view.id), routes: {} }
+        const text = next.view.revision === view.revision
+          ? 'The ' + kind + ' was not confirmed and ' + (kind === 'move' ? 'no movement was spent.' : 'nothing changed.')
+          : status(e) === 412 ? 'This ' + kind + ' was rejected because the skirmish had already changed.' : 'The reply was lost.'
+        return { next, note: { tone: 'alert', text: text + after(next) } }
       }
     },
-    onSuccess: ({ note, ...next }) => {
+    onSuccess: ({ next, note }) => {
       onConfirm(next)
       setNote(note)
     },
-    onError: e => setNote({ tone: 'alert', text: status(e) === 422 ? 'Move rejected. ' + e.message : e.message }),
+    onError: (e, { kind }) => setNote({ tone: 'alert',
+      text: status(e) === 422 ? (kind === 'move' ? 'Move' : 'Override') + ' rejected. ' + e.message : e.message }),
     onSettled: () => { sending.current = false },
   })
 
@@ -93,10 +101,11 @@ export function useMoves({ api, confirmed, mover, target, refreshing, refreshFai
   // After a failed read the shown positions may be old. Keep them visible but do not spend from them.
   const unsure = refreshFailed || (move.isError && status(move.error) !== 422)
   const busy = refreshing || move.isPending
-  const ready = !!path && !busy && !unsure && !stale
+  const settled = !busy && !unsure && !stale
+  const ready = !!path && settled
 
   return {
-    range: reach, cost, path, note, busy, ready,
+    range: reach, cost, path, note, busy, ready, settled,
     moving: move.isPending,
     loading: !!mover && range.isPending,
     error: stale || ended ? null : range.error ?? preview.error,
@@ -111,9 +120,25 @@ export function useMoves({ api, confirmed, mover, target, refreshing, refreshFai
     },
     /** Sends once, and only for a route the server has already measured at this revision. */
     confirm: () => {
-      if (!ready || !mover || !target || sending.current) return
+      if (!ready || !mover || !reach || !target || sending.current) return
       sending.current = true
-      move.mutate({ mover, to: target })
+      move.mutate({ kind: 'move', mover, send: async () => {
+        const { revision, path, combatants } = await api.move(view, reach, mover.id, target)
+        return { next: { view: { ...view, revision, combatants }, routes: { ...routes, [mover.id]: path.map(p => p.cell) } },
+          text: 'Moved ' + path[path.length - 1].costFeet + ' ft.' }
+      } })
+    },
+    /** Sets the rules aside once. `onDone` runs only when the server accepted it. */
+    override: (change: OverrideChange, reason: string, onDone: () => void) => {
+      if (!settled || !mover || sending.current) return
+      sending.current = true
+      move.mutate({ kind: 'override', mover, send: async () => {
+        const { revision, entry, combatants } = await api.override(view, mover.id, change, reason)
+        // Nobody walked, so the creature appears at its new place.
+        return { next: { view: { ...view, revision, combatants, overrides: [...view.overrides, entry] },
+          routes: { ...routes, [mover.id]: [] } },
+          text: 'Override logged.' }
+      } }, { onSuccess: ({ note }) => { if (note.tone === 'status') onDone() } })
     },
   }
 }

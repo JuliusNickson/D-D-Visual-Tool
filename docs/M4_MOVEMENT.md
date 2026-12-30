@@ -87,6 +87,7 @@ Players are allies of players and enemies are allies of enemies. Width comes fro
 | `GET /api/v1/skirmishes/{id}/combatants/{who}/range` | No body | 200 · `MoveRange` |
 | `POST /api/v1/skirmishes/{id}/combatants/{who}/preview` | `WalkIntent` and current revision | 200 · `MovePreview`, nothing spent |
 | `POST /api/v1/skirmishes/{id}/combatants/{who}/move` | Same body and current revision | 200 · `MoveAccepted` with the path and every combatant |
+| `POST /api/v1/skirmishes/{id}/combatants/{who}/override` | `OverrideIntent` with one change, a reason and the current revision | 200 · `OverrideAccepted` with the log entry and every combatant |
 
 - One revision covers the whole skirmish. Any accepted move makes every older range and preview stale.
 - `passing` lists allied squares that a path can cross. Check each waypoint against `reachable` and `passing` together. Only `reachable` squares are destinations.
@@ -94,6 +95,19 @@ Players are allies of players and enemies are allies of enemies. Width comes fro
 - A move does not return the map again. Keep the `document` from the start or read response.
 - Starting returns 409 when the map or a profile has changed, and 422 with a path such as `combatants[2].at` when a creature does not fit or shares a space. A failed start keeps the current skirmish. The body limit is 16 KiB.
 - Moves return 422 for an occupied or unreachable square, 412 for a stale revision and 404 for an unknown combatant or replaced skirmish.
+
+### DM overrides
+
+An override is a separate command, so a normal move can never skip a rule by accident. It changes one creature in one of two ways ([ADR-027](DECISIONS.md)):
+
+- `place` puts it on any square where it fits. Distance, walls and enemies on the way do not matter, and no movement is spent.
+- `movement` sets its remaining feet to 0–1000, which may exceed its speed.
+
+A creature still needs supported floor under its whole space and may not share it. Range, routes and occupancy rely on both.
+
+Every override needs a reason of 1–200 characters on one line. The change and its log entry happen together in [combat-core](../crates/combat-core/src/skirmish.rs). `SkirmishView.overrides` lists every entry, oldest first, with the revision it produced and the values before and after. Normal moves are not logged. The log holds 500 entries and refuses more instead of dropping old ones. It lives in memory with the skirmish until M5 stores encounter events. Reasons are DM-only, so a player projection must leave the log out.
+
+A refused override returns 422 and logs nothing. This includes one that changes nothing. Stale revisions return 412. The body limit is 4 KiB.
 
 Run `cargo test --locked -p server --test library skirmish -- --include-ignored` with a disposable `DATABASE_URL`. The [browser contract test](../apps/web/tests/skirmish.spec.ts) is part of the [database browser run](../README.md#live-browser-checks).
 
@@ -106,6 +120,7 @@ Open **Skirmish** at `/battlefield/skirmish`. The [screen](../apps/web/src/featu
 3. Start. Creatures appear at full size with side, position and movement left. Reloading the tab reopens the skirmish and never starts one.
 4. Pick a creature on the map or in the list. Filled tiles are places it can stop. Outlined tiles hold an ally it can pass but not stop on.
 5. Point at a tile to see the route and cost, choose it, then confirm. With the keyboard, Enter chooses and Enter again confirms. Escape cancels.
+6. For an exception, choose **DM override**. Pick a free tile or **Movement left**, give a reason and confirm. The **DM overrides** list shows each one, newest first.
 
 A wide creature moves by its tile with the lowest x and y, and the outline shows its whole space. The ruler explains a refused tile. Only a confirmed route is animated. When another tab moved first, or a reply is lost, the screen reads the latest positions, places everyone directly and never resends a move by itself.
 
@@ -113,4 +128,4 @@ The browser checks floor, props and overlap while placing. Rust decides at the s
 
 ### Remaining scope
 
-The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API and screen cover occupancy, footprints, saved terrain and movement. The rest of M4.3 needs explicit DM overrides with a logged reason, and other movement types. Keep future player projections separate from this local DM exercise.
+The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API and screen cover occupancy, footprints, saved terrain, movement and logged DM overrides. The rest of M4.3 is other movement types. Keep future player projections separate from this local DM exercise.
