@@ -29,7 +29,7 @@ Adopted decisions guide implementation. Prototype decisions apply only to the na
 | ADR-023 | M2 D5 · Manual Save and Save As with revision checks, automatic browser-local draft recovery and session undo | Adopted | Recover interrupted work without silently overwriting saved templates. |
 | ADR-024 | M2 D6 · Create independent in-memory encounter copies from saved map revisions | Adopted | Prove terrain isolation before durable encounter storage. |
 | ADR-025 | Stairs and ramps cost 5 ft per horizontal square traveled in either direction | Adopted | Table preference confirmed 2026-12-30. Each current flight spans two squares, so charge 10 ft without a vertical surcharge. |
-| ADR-026 | Creatures may pass through an ally’s space but never end a move in an occupied space. Enemies block entry | Adopted | Table preference confirmed 2026-12-30. Check the entire token footprint. Enemies count as blockers for ADR-011 corners, and allied spaces add no cost. Those two details are defaults to confirm. |
+| ADR-026 | Creatures may pass through an ally’s space but never end a move in an occupied space. Enemies block entry | Adopted | Table preference confirmed 2026-12-30. Check the entire token footprint. Enemies count as blockers for ADR-011 corners, and allied spaces add no cost. Both sides follow the same rule. |
 
 The [M2 specification](M2_MAP_EDITOR.md#approved-decisions) defines the scope and acceptance checks for ADR-019–024. The [draft recovery requirements](M2_MAP_EDITOR.md#automatic-draft-recovery) apply to new, imported and previously saved maps.
 

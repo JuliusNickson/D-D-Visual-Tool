@@ -135,7 +135,7 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M4.3 — confirmed movement
 
-**Web animation merged at `14a45a0` via [PR #20](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/20). Occupancy rules are on `feature/m4-3-occupancy`, not merged. M4.3 is not complete.**
+**Web animation merged at `14a45a0` via [PR #20](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/20). The skirmish API and occupancy rules are on `feature/m4-3-occupancy`, not merged. M4.3 is not complete.**
 
 - [Walk practice](../apps/web/src/features/walks) moves the walker through each waypoint of the path returned by an accepted move, including both stair flights. A second accepted move continues from the first, even when it is confirmed mid-walk. The route is stored with the position it confirmed, so a pending or rejected move cannot cut a walk short. A rejected move adds no animation. Stale and lost replies place the walker directly. Reduced motion does the same.
 - A walk stays visible until it reaches its floor, and changing floors does not replay it. While walking, the token ignores the pointer because its cell is already the destination.
@@ -143,8 +143,10 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 - Checks after merging main: lint, typecheck, build, 87 unit tests, Rust formatting, Clippy and 44 Rust tests passed. The live demo configuration passed 40 browser tests and skipped 14. The database configuration passed 31 with none skipped. The walking tests passed 23 against the real API. The five animation tests passed 16 repeats each under heavy load.
 - The mid-walk test fails on the earlier code, where confirming a second move made the walker jump to the end of the first.
 - [Occupancy](M4_MOVEMENT.md#other-creatures) is in the grid engine and walk turns. A creature can pass an ally but not stop on anyone, and enemies block. No contract, database or web change. Formatting, Clippy and 52 Rust tests passed, and the 5 real API walking browser tests still pass. The five PostgreSQL tests were not run because no database code changed.
-- Not covered: movement types, saved terrain with combatants, and overrides. The walk contract has no fields for them, or for occupancy.
+- The [skirmish API](M4_MOVEMENT.md#m43-skirmish) places 1–32 saved profiles on a saved map revision and moves them one at a time. Tests cover split movement, an ally and an enemy on the tavern stairs, a 2×2 creature, simultaneous and stale moves, bad placements and later edits to the sources. No migration or new dependency.
+- Checks for the skirmish: formatting, Clippy and all 65 Rust tests passed, including 6 against disposable PostgreSQL 16. Web lint, typecheck, 87 unit tests and build passed. The database browser run passed 32. The live demo run passed 40 and skipped 15.
+- Not covered: a skirmish screen, movement types and overrides.
 
 ## Next task
 
-**Agree the contract for combatants on a saved map**, using the [occupancy rules](M4_MOVEMENT.md#other-creatures) and profile sizes and speeds. Then add explicit DM overrides, followed by other movement types. Keep the M1 demo separate and the M2 test viewer read-only.
+**Build the [skirmish screen](CURSOR_HANDOFF.md#web-acceptance-checks)** on the [new endpoints](M4_MOVEMENT.md#m43-skirmish). Then add explicit DM overrides with a logged reason, followed by other movement types. Keep the M1 demo separate and the M2 test viewer read-only.

@@ -13,16 +13,22 @@ use protocol::{
     },
 };
 
+const MAX_INTENT_BYTES: usize = 1024;
+
 pub(super) struct Session {
     id: WalkId,
     turn: WalkTurn,
 }
 
-fn cell(GridPosition { x, y, z }: GridPosition) -> MapCell {
+pub(super) fn cell(GridPosition { x, y, z }: GridPosition) -> MapCell {
     MapCell { x, y, z }
 }
 
-fn point(p: Waypoint) -> WalkPoint {
+pub(super) fn position(MapCell { x, y, z }: MapCell) -> GridPosition {
+    GridPosition { x, y, z }
+}
+
+pub(super) fn point(p: Waypoint) -> WalkPoint {
     WalkPoint {
         cell: cell(p.cell),
         cost_feet: p.cost_feet,
@@ -85,20 +91,23 @@ fn walk_id(raw: &str) -> Result<WalkId, Error> {
     Uuid::parse_str(raw).map(WalkId).map_err(|_| Error::bad())
 }
 
-fn respond(status: Status, rev: i32, data: impl serde::Serialize) -> Response {
+pub(super) fn respond(status: Status, rev: i32, data: impl serde::Serialize) -> Response {
     (status, [(header::ETAG, format!(r#""{rev}""#))], Json(data)).into_response()
 }
 
-async fn input<T: serde::de::DeserializeOwned>(req: Request) -> Result<T, Error> {
+pub(super) async fn input<T: serde::de::DeserializeOwned>(
+    req: Request,
+    limit: usize,
+) -> Result<T, Error> {
     if req.method() != Method::POST {
         return Err(Error::method());
     }
     require_json(&req)?;
-    let bytes = to_bytes(req.into_body(), 1024).await.map_err(|_| {
+    let bytes = to_bytes(req.into_body(), limit).await.map_err(|_| {
         Error::new(
             Status::PAYLOAD_TOO_LARGE,
             Code::TooLarge,
-            "Walking requests cannot exceed 1 KiB.",
+            &format!("Movement requests cannot exceed {} KiB.", limit / 1024),
         )
     })?;
     serde_json::from_slice(&bytes).map_err(|_| Error::bad())
@@ -107,7 +116,7 @@ async fn input<T: serde::de::DeserializeOwned>(req: Request) -> Result<T, Error>
 pub(super) async fn start(State(editor): State<Editor>, req: Request) -> Result<Response, Error> {
     let StartWalk {
         scenario: WalkScenario::LanternTavern,
-    } = input(req).await?;
+    } = input(req, MAX_INTENT_BYTES).await?;
     let template = lantern_tavern().map_err(|_| unavailable())?;
     let graph = walking_graph(&template).map_err(|_| unavailable())?;
     let turn = WalkTurn::start(
@@ -140,15 +149,13 @@ pub(super) async fn read(
     Ok(respond(Status::OK, view.revision, view))
 }
 
-async fn intent(req: Request) -> Result<(i32, GridPosition), Error> {
+pub(super) async fn intent(req: Request) -> Result<(i32, GridPosition), Error> {
     if req.method() != Method::POST {
         return Err(Error::method());
     }
     let rev = revision(req.headers())?;
-    let WalkIntent {
-        destination: MapCell { x, y, z },
-    } = input(req).await?;
-    Ok((rev, GridPosition { x, y, z }))
+    let WalkIntent { destination } = input(req, MAX_INTENT_BYTES).await?;
+    Ok((rev, position(destination)))
 }
 
 pub(super) async fn preview(

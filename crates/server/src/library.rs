@@ -1,6 +1,7 @@
 //! Opt-in, single-DM development routes. Never mount these on the demo sockets.
 mod practice;
 mod profiles;
+mod skirmishes;
 mod walks;
 use axum::{
     body::to_bytes,
@@ -26,6 +27,7 @@ pub struct Editor {
     port: u16,
     key: Uuid,
     walk: Arc<Mutex<Option<walks::Session>>>,
+    skirmish: Arc<Mutex<Option<skirmishes::Session>>>,
     practice: Arc<Mutex<Option<practice::Session>>>,
     encounter: Arc<Mutex<Option<Arc<TestEncounter>>>>,
 }
@@ -38,6 +40,7 @@ impl Editor {
             encounter: Arc::default(),
             practice: Arc::default(),
             walk: Arc::default(),
+            skirmish: Arc::default(),
         })
     }
 
@@ -173,11 +176,28 @@ pub fn routes(db: Option<PgPool>, editor: Editor) -> Router {
                     "/api/v1/map-templates/{id}/test-encounters",
                     any(create_encounter),
                 )
+                .route(
+                    "/api/v1/map-templates/{id}/skirmishes",
+                    any(skirmishes::start),
+                )
                 .route("/api/v1/profiles/{id}/practice", any(practice::start))
                 .with_state((db, editor.clone())),
         )
         .merge(
             Router::new()
+                .route("/api/v1/skirmishes/{id}", any(skirmishes::read))
+                .route(
+                    "/api/v1/skirmishes/{id}/combatants/{who}/range",
+                    any(skirmishes::range),
+                )
+                .route(
+                    "/api/v1/skirmishes/{id}/combatants/{who}/preview",
+                    any(skirmishes::preview),
+                )
+                .route(
+                    "/api/v1/skirmishes/{id}/combatants/{who}/move",
+                    any(skirmishes::commit),
+                )
                 .route("/api/v1/walks", any(walks::start))
                 .route("/api/v1/walks/{id}", any(walks::read))
                 .route("/api/v1/walks/{id}/preview", any(walks::preview))

@@ -34,7 +34,7 @@ Difficult terrain doubles the cost of entering a newly covered difficult square.
 
 [Occupants](../crates/grid-engine/src/surface/occupants.rs) are separate from the terrain graph because they change with every move. The mover may cross an ally’s square and may not stop there. An enemy’s square cannot be entered, and an enemy beside a corner blocks the diagonal past it, like a wall. Both checks cover the whole footprint. Passing an ally costs nothing extra.
 
-`Routes::reachable` lists legal destinations. `Routes::passing` lists the squares a route may cross without stopping, which can appear inside a path. Stopping on another creature returns `Occupied` and spends nothing. The walking exercise below still has one walker, so the API does not use this yet.
+`Routes::reachable` lists legal destinations. `Routes::passing` lists the squares a route may cross without stopping, which can appear inside a path. Stopping on another creature returns `Occupied` and spends nothing. The walking exercise below still has one walker. The [skirmish](#m43-skirmish) uses these rules.
 
 ### Try the API
 
@@ -73,6 +73,29 @@ Pass the revision as the fourth argument to the editor request function. It send
 
 Use `cargo test --locked -p server --test library walks::` to test real handlers without a database. Regenerate TypeScript from the workspace root with `cargo run --locked -p protocol --bin export-contract`.
 
+## M4.3 skirmish
+
+A skirmish puts 1–32 saved profiles on a saved map. The [rules](../crates/combat-core/src/skirmish.rs) are pure and the [routes](../crates/server/src/library/skirmishes.rs) are local DM only. It needs PostgreSQL to start, because it copies one map revision and the listed profile revisions. After that it lives in memory. Later edits do not reach it, a new skirmish replaces it and an API restart clears it. No screen uses it yet.
+
+Players are allies of players and enemies are allies of enemies. Width comes from the profile’s `sizeCells` and the allowance from its walking speed. The DM may move anyone in any order. Allowances do not refill until M5 adds turns.
+
+| Request | JSON and preconditions | Response |
+| --- | --- | --- |
+| `POST /api/v1/map-templates/{id}/skirmishes` | `StartSkirmish` with the map revision and a profile, its revision and a square for each combatant | 201 · `SkirmishView` at revision 1 |
+| `GET /api/v1/skirmishes/{id}` | No body | 200 · latest `SkirmishView` |
+| `GET /api/v1/skirmishes/{id}/combatants/{who}/range` | No body | 200 · `MoveRange` |
+| `POST /api/v1/skirmishes/{id}/combatants/{who}/preview` | `WalkIntent` and current revision | 200 · `MovePreview`, nothing spent |
+| `POST /api/v1/skirmishes/{id}/combatants/{who}/move` | Same body and current revision | 200 · `MoveAccepted` with the path and every combatant |
+
+- One revision covers the whole skirmish. Any accepted move makes every older range and preview stale.
+- `passing` lists allied squares that a path can cross. Check each waypoint against `reachable` and `passing` together. Only `reachable` squares are destinations.
+- `position` is the minimum x and y of a wide creature. Draw and pick the full square.
+- A move does not return the map again. Keep the `document` from the start or read response.
+- Starting returns 409 when the map or a profile has changed, and 422 with a path such as `combatants[2].at` when a creature does not fit or shares a space. A failed start keeps the current skirmish. The body limit is 16 KiB.
+- Moves return 422 for an occupied or unreachable square, 412 for a stale revision and 404 for an unknown combatant or replaced skirmish.
+
+Run `cargo test --locked -p server --test library skirmish -- --include-ignored` with a disposable `DATABASE_URL`. The [browser contract test](../apps/web/tests/skirmish-contract.spec.ts) is part of the [database browser run](../README.md#live-browser-checks).
+
 ### Remaining scope
 
-The M4.2 overlay is merged. Animation of accepted paths is merged. The grid engine and walk turns support occupancy. The rest of M4.3 will expose it through saved terrain and combatant snapshots, then add other modes and explicit overrides. Keep future player projections separate from this local DM exercise.
+The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API covers occupancy, footprints and saved terrain. The rest of M4.3 needs a skirmish screen, explicit DM overrides with a logged reason, and other movement types. Keep future player projections separate from this local DM exercise.
