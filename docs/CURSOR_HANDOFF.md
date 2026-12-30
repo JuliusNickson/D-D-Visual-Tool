@@ -8,7 +8,7 @@ Follow the [M4 sequence](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). 
 
 1. **Merged in [PR #16](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/16).** Reviewed [the current renderer](../apps/web/src/engine/Battlefield.tsx), [camera](../apps/web/src/engine/TacticalCamera.tsx) and active-level picking. The hover now follows camera turns and zoom under a still pointer. Preserve the current editor controls.
 2. **Covered by PR #16.** [Stacked picking tests](../apps/web/tests/stacked-picking.spec.ts) select and outline (8,3) on Lantern Tavern at 0 and 10 feet in both views through four quarter turns. Selecting a floor cannot imply that it is reachable.
-3. **Implemented on `feature/m4-2-movement-overlay`, awaiting review.** [Walk practice](../apps/web/src/features/walks) adds the ruler and reachable overlay in a separate Lantern Tavern view. It handles tile input through the `TileTool` interface in [Battlefield](../apps/web/src/engine/Battlefield.tsx). Keep editor clicks, saved-map comparison, M3 practice and the live Scout independent.
+3. **Merged in [PR #19](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/19).** [Walk practice](../apps/web/src/features/walks) adds the ruler and reachable overlay in a separate Lantern Tavern view. It handles tile input through the `TileTool` interface in [Battlefield](../apps/web/src/engine/Battlefield.tsx). Keep editor clicks, saved-map comparison, M3 practice and the live Scout independent.
 
 ### Web acceptance checks
 
