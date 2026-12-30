@@ -1,8 +1,8 @@
 # Project status
 
-**Current checkpoint** · [M2 map editor verification](#m26--isolated-test-encounters) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M3 character profiles](M3_PROFILES.md) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
-Maps supports layered editing, recovery, portable files and a read-only test encounter. Live movement still uses the separate demo room. The next milestone introduces reusable player and enemy profiles.
+Maps supports layered editing, recovery, portable files and a read-only test encounter. Live movement still uses the separate demo room. Profiles provides reusable player and enemy definitions.
 
 ## M0 foundation
 
@@ -77,7 +77,7 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M2.6 — isolated test encounters
 
-The [M2 acceptance scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) now has automated coverage. The [comparison walkthrough](../README.md#compare-a-test-encounter) uses a single local DM session. Capturing a saved revision creates a server-owned copy independent of later changes or deletion. A stale request preserves the existing copy. Restarting the server or creating another test clears the previous one. No migration, demo socket change or new dependency is required.
+**Merged via [PR #12](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/12) at `70892cc`.** The [M2 acceptance scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) now has automated coverage. The [comparison walkthrough](../README.md#compare-a-test-encounter) uses a single local DM session. Capturing a saved revision creates a server-owned copy independent of later changes or deletion. A stale request preserves the existing copy. Restarting the server or creating another test clears the previous one. No migration, demo socket change or new dependency is required.
 
 - Rebuilt the 12×10 tavern from a plain stone rectangle in the editor. The reloaded layout matched all 132 surfaces, 48 edges, 2 stair flights, 3 props and 2 starts in the reference.
 - Recovered a moved crate after closing the editing tab and verified the server still had revision 1. Explicit Save created revision 2. A stale capture from another tab failed. Revision 3 moved a wall from (0,0,0) to (1,1,0) and opened the south door. The encounter still showed revision 2 and the original closed door. Verified it remained readable after source deletion.
@@ -85,6 +85,13 @@ The [M2 acceptance scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-taver
 - Web lint, type checking, 65 unit tests and the production build passed. Vite still reports the large battlefield chunk.
 - The fresh API run passed 16 browser tests, including two-client movement, rejection and rejoin. It skipped 7 PostgreSQL cases. The disposable library run passed all 18 Maps tests, including those 7. The [Playwright scenario](../apps/web/tests/encounter.spec.ts) attaches the comparison screenshot to its results.
 
+## M3.1 — profiles and portable files
+
+The [profile guide](M3_PROFILES.md) covers the Rust contract, generated examples and offline viewer at `/profiles`. The original scout and hound use local emblems. Files exclude mutable HP, credentials and ownership. Rust and TypeScript reject unknown fields and unsafe references.
+
+- Formatting, Clippy, 26 Rust tests and three opt-in PostgreSQL tests passed.
+- Web lint, type checking, 68 unit tests and the production build passed. The battlefield chunk warning remains. The browser test covers keyboard selection, failed imports, a round trip and 375-pixel width.
+
 ## Next task
 
-Start [M3.1 — reusable profiles](DEVELOPMENT_PLAN.md#m3--character-templates-week-6). Codex owns the Rust profile contract, validation and generated examples. Cursor owns the [profile viewer and editing flow](CURSOR_HANDOFF.md#next-web-work--m3-profiles). Keep mutable combatant state separate and use original example data.
+M3.2 adds an editable profile library with revision checks through the existing local DM session. Keep the generated profile contract and independent offline viewer.

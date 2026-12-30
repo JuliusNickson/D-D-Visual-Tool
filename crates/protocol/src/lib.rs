@@ -1,4 +1,5 @@
 //! Public wire contracts for health, connectivity and the local demo.
+pub mod profile;
 pub mod template;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -166,6 +167,7 @@ pub fn typescript() -> String {
         source.push_str(&format!("export {declaration}\n"));
     }
     source.push_str(&template::declarations());
+    source.push_str(&profile::declarations());
     source
 }
 
