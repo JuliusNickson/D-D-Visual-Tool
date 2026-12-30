@@ -23,6 +23,9 @@ This is an implementation specification for a flexible tactical tool, not a repr
 7. DM may reorder, skip or edit resources; log change. No circular turn advancement when zero participants.
 
 ## Combat health and actions
+
+The [M3 practice panel](M3_PROFILES.md#practice) accepts a DM-adjudicated final amount. It tracks only instance HP, clamps at zero and leaves reusable definitions intact. The fuller turn, damage and healing rules below are planned for later milestones.
+
 - Current HP clamped 0..max; temporary HP tracked separately; new temporary HP doesn't stack by default (DM can select replacement).
 - Damage entries have amount and type; resolve resistances, vulnerabilities, immunity once per type and chosen profile, round down when relevant. Apply final damage to temp HP first then current HP. Healing restores up to max, never temp HP.
 - Attack definition: name, ability tags, reach/range, applicable resources, attack modifier, damage components. Server may roll dice (injected RNG for tests); DM can enter result, override cover or apply manual damage. Skill checks and saving throws can be manual.

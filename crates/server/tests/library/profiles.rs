@@ -98,3 +98,75 @@ async fn durable_profiles_reject_untrusted_data_and_stale_mutations() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires isolated development PostgreSQL and DATABASE_URL"]
+async fn practice_uses_saved_stats_and_rejects_replays_and_foreign_targets() {
+    let admin = PgPool::connect(&std::env::var("DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    let schema = format!("practice_{}", Uuid::new_v4().simple());
+    let pool = isolated(&admin, &schema).await;
+    persistence::migrate(&pool).await.unwrap();
+    let c = Client::new(Some(pool.clone())).await;
+    let (_, p) = c
+        .call("POST", PROFILES, None, &example("Wolf").to_string())
+        .await;
+    let path = format!("{PROFILES}/{}", p["id"].as_str().unwrap());
+    let create = format!("{path}/practice");
+    let first = r#"{"expectedRevision":1}"#;
+    let (code, view) = c.call("POST", &create, None, first).await;
+    assert_eq!(code, 201);
+    assert_eq!(view["profileId"], p["id"]);
+    assert_eq!(view["profileRevision"], 1);
+    assert!(!view.to_string().contains("private"));
+    let a = &view["fighters"][0];
+    let b = &view["fighters"][1];
+    assert_ne!(a["id"], b["id"]);
+    assert_eq!(a["currentHp"], 24);
+    assert_eq!(b["currentHp"], 24);
+    let url = format!("/api/v1/practice/{}", view["id"].as_str().unwrap());
+    let hit = format!("{url}/damage");
+    let one = Some(r#""1""#);
+    let strike = json!({"targetId":a["id"],"amount":7}).to_string();
+    for (method, target) in [("POST", &create), ("GET", &url), ("POST", &hit)] {
+        let mut req = c.request(method, target).body(Body::empty()).unwrap();
+        req.headers_mut().remove("authorization");
+        assert_eq!(c.router.clone().oneshot(req).await.unwrap().status(), 404);
+    }
+    let other = Client::new(Some(pool.clone())).await;
+    assert_eq!(other.call("GET", &url, None, "").await.0, 404);
+    assert_eq!(c.call("POST", &hit, None, &strike).await.0, 428);
+    let foreign = json!({"targetId":p["id"],"amount":1}).to_string();
+    assert_eq!(c.call("POST", &hit, one, &foreign).await.0, 404);
+    let forged = json!({"targetId":a["id"],"amount":1,"currentHp":0}).to_string();
+    assert_eq!(c.call("POST", &hit, one, &forged).await.0, 400);
+    let (x, y) = tokio::join!(
+        c.call("POST", &hit, one, &strike),
+        c.call("POST", &hit, one, &strike)
+    );
+    assert!(matches!((x.0, y.0), (200, 412) | (412, 200)));
+    let (_, after) = c.call("GET", &url, None, "").await;
+    assert_eq!(after["revision"], 2);
+    assert_eq!(after["fighters"][0]["currentHp"], 17);
+    assert_eq!(after["fighters"][1], *b);
+    assert_eq!(c.call("GET", &path, None, "").await.1, p);
+    let mut edited = example("Changed");
+    edited["maxHp"] = json!(36);
+    assert_eq!(c.call("PUT", &path, one, &edited.to_string()).await.0, 200);
+    assert_eq!(c.call("POST", &create, None, first).await.0, 409);
+    assert_eq!(c.call("GET", &url, None, "").await.1, after);
+    let (_, next) = c
+        .call("POST", &create, None, r#"{"expectedRevision":2}"#)
+        .await;
+    assert_eq!(next["maxHp"], 36);
+    assert_eq!(c.call("GET", &url, None, "").await.0, 404);
+    assert_eq!(c.call("DELETE", &path, Some(r#""2""#), "").await.0, 204);
+    let next_url = format!("/api/v1/practice/{}", next["id"].as_str().unwrap());
+    pool.close().await;
+    assert_eq!(c.call("GET", &next_url, None, "").await.1, next);
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+}

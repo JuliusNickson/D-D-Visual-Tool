@@ -4,7 +4,7 @@
 Build a combat-first VTT, not an entire campaign platform: isometric-style 3D battlefield, map editor, grid movement/elevation, reusable combat profiles, initiative, damage, conditions, targeting, interactive terrain, and permission-filtered DM/player sessions. Aurora and Obsidian remain outside the core.
 
 ## Current task
-Read [project status](docs/PROJECT_STATUS.md) and inspect the checkout before planning work. Use the next task in that status file and the [development plan](docs/DEVELOPMENT_PLAN.md). Check open PRs before starting. For Maps, follow the [M2 specification](docs/M2_MAP_EDITOR.md) and [Cursor handoff](docs/CURSOR_HANDOFF.md). Preserve the offline preview, live room, saved maps and local drafts.
+Read [project status](docs/PROJECT_STATUS.md) and inspect the checkout before planning work. Use the next task in that status file and the [development plan](docs/DEVELOPMENT_PLAN.md). Check open PRs before starting. Consult the [M2 specification](docs/M2_MAP_EDITOR.md), [M3 profiles](docs/M3_PROFILES.md) and [Cursor handoff](docs/CURSOR_HANDOFF.md) for the active code paths. Preserve the offline preview, live room, saved maps, local drafts and independent combatant HP.
 
 ## Read before changing
 - `docs/ARCHITECTURE.md`: canonical technical boundaries.

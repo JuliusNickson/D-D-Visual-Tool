@@ -75,3 +75,13 @@
   .profile-section { padding: 14px; }
   .emblem-options button { flex-basis: 40%; }
 }
+
+.practice { border: 1px solid #4a6251; padding: 16px; border-radius: 10px; background: #1c2822; margin-top: 14px; }
+.practice .profile-actions > div { margin-right: auto; }
+.practice h3 { margin: 0; }
+.damage-input { margin: 14px 0; }
+.damage-input input { width: 106px; margin-left: 10px; }
+.practice-pair { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); gap: 12px; }
+.practice-fighter { display: grid; gap: 12px; background: #131b18; padding: 14px; border-radius: 6px; }
+.practice-fighter progress { width: 100%; height: 10px; accent-color: #90cca3; }
+.practice-fighter button { color: #f3bb9d; }

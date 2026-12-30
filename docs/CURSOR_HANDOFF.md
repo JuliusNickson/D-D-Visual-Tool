@@ -2,11 +2,17 @@
 
 Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as a regression test.
 
-## Next web work — M3 profiles
+## Next web work — M4 movement
 
-Follow [the M3 sequence](DEVELOPMENT_PLAN.md#m3--character-templates-week-6). The goal is one reusable player or enemy definition that can be used more than once without sharing mutable HP.
+Follow the [M4 sequence](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). Codex starts with deterministic movement and footprint checks. Coordinate the Rust fixtures before implementing networked path previews.
 
-The [profile contract and viewer](M3_PROFILES.md) now support both example types and portable JSON. Use the checked parser, sheet and emblem components in `features/profiles`. The editor now supports explicit saves and conflict recovery. Next display two server-created instances from the same saved revision. Check distinct instance IDs and refresh HP from server confirmations. Keep per-encounter HP and conditions out of the profile. Verify two instances can diverge without mutating the saved source.
+1. Review [the current renderer](../apps/web/src/engine/Battlefield.tsx), [camera](../apps/web/src/engine/TacticalCamera.tsx) and active-level picking. Preserve the current editor controls.
+2. Test the same cell in top-down and rotated views. On Lantern Tavern use (8,3) at both 0 and 10 feet. Selecting a floor cannot imply that it is reachable.
+3. Once a generated path contract exists, draw the route and reachable cells from logical coordinates. Show cost in feet and provide text feedback for a rejected destination. Let Rust decide legality and remaining movement. Keep the M1 shared Scout demo working.
+
+## Profiles regression checks
+
+Use the [profile guide](M3_PROFILES.md) and [Playwright scenarios](../apps/web/tests/profiles.spec.ts). Keep the examples available offline. Check two-tab save conflicts and damage A while B and the saved source stay unchanged. The practice panel uses server-confirmed HP. Preserve separate revisions for profiles and practice.
 
 ## Maps regression checks
 

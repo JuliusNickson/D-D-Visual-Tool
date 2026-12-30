@@ -58,7 +58,7 @@ The exit check rebuilds a tavern with stairs, a balcony, walls, a door, furnitur
 
 ## M3 — character templates (week 6)
 
-**In progress.** [M3.1](M3_PROFILES.md) defines reusable profiles and imports. M3.2 adds revision-checked editing. Next prove that two spawned instances have independent mutable HP. Keep the M2 test viewer read-only.
+**Implemented through M3.3.** [Character profiles](M3_PROFILES.md) support reusable definitions, portable JSON, revision-checked editing and a two-combatant HP exercise. Keep the M2 test viewer read-only.
 
 | Step | Codex | Cursor | Evidence |
 | --- | --- | --- | --- |
@@ -71,6 +71,15 @@ Treat Aurora and Obsidian references as inert text. Keep credentials, current HP
 Profiles need stable identity, ownership, typed abilities, resistances, speeds, token size and external reference fields. The web editor should include portrait or model selection and clear errors for malformed files. Verify that two enemies created from the same profile can take damage independently without changing the source.
 
 ## M4 — movement & elevation (weeks 7–8)
+
+**Next milestone.** Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
+
+| Step | Codex | Cursor | Evidence |
+| --- | --- | --- | --- |
+| M4.1 | Build deterministic surface adjacency and footprint tests in grid-engine. Convert validated terrain outside the pure grid crate. | Review the floor selector and camera picking. Prepare overlay tests using approved fixtures. | Cardinal movement costs 5 feet. A wall or closed door blocks its edge. A void or stacked floor creates no implicit route. Stairs link their authored endpoints. |
+| M4.2 | Add weighted path costs, reachable cells and authoritative budget checks. Resolve the pending diagonal and slope cost decisions before finalizing the contract. | Render confirmed costs, reachable highlights and a ruler with keyboard feedback. | The server and overlay agree across rotated and stacked views. Invalid moves leave the remaining budget unchanged. |
+| M4.3 | Combine terrain and combatant snapshots with occupancy, movement types and explicit overrides. | Animate only accepted paths, show remaining movement and recover after a rejected command. | Test split movement, blocked large footprints, the balcony route and a stale client. |
+
 A: weighted graph/Dijkstra reachable area, A* or Dijkstra destination routing with admissible heuristic if used; edge blockers, difficult terrain, occupied footprints, stairs, configurable diagonal rules; validated action budget, teleport, forced movement, flight layer model.
 B: reachable overlay, path ruler, target highlighting, elevation marker, path animation, floor selector and accessible action feedback.
 Gate: movement budget correct after split moves; inaccessible path rejected, stairs work; large creature can't squeeze through blocked space; camera rotation doesn't change selection. DM override explicit and audited.
