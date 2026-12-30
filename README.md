@@ -37,6 +37,10 @@ Open the [workshop](http://127.0.0.1:5173/) and choose a mode.
 
 In **[Maps](http://127.0.0.1:5173/maps)**, inspect the 12×10 Lantern Tavern template. Switch between all floors, ground, the 5-foot landing and the 10-foot balcony. In top-down view, select tile (8, 3) on the ground and balcony to compare elevations. The landing is at (8, 6). This bundled example works without PostgreSQL or a room connection. Choose **New map** to start a blank or stone-filled draft, or **Copy Lantern Tavern** to edit a local copy. Enable the [local library](#local-dm-library) for saved maps.
 
+### Character profiles
+
+Open [Profiles](http://127.0.0.1:5173/profiles) to browse original player and enemy examples, review their attacks and stats, or import and export [profile JSON](docs/M3_PROFILES.md). The examples and file preview work offline.
+
 ### Edit a floor
 
 1. Pick a name and dimensions from 1 to 40 cells on each axis. **Create map** opens a local draft. A server save requires a nonempty name and at least one surface.

@@ -5,6 +5,7 @@ import { useConnection } from '../services/useConnection'
 const Battlefield = lazy(() => import('../engine/Battlefield').then((module) => ({ default: module.Battlefield })))
 const LiveBattlefield = lazy(() => import('../engine/Battlefield').then((module) => ({ default: module.LiveBattlefield })))
 
+const Profiles = lazy(() => import('../features/profiles/Profiles'))
 const Maps = lazy(() => import('../features/maps/Maps'))
 
 function Dashboard() {
@@ -32,6 +33,7 @@ export function App() {
         <NavLink end to="/battlefield">Battlefield</NavLink>
         <NavLink to="/battlefield/live">Live room</NavLink>
         <NavLink to="/maps">Maps</NavLink>
+        <NavLink to="/profiles">Profiles</NavLink>
       </nav>
       <div className="connection" aria-live="polite">
         <p><span className={health.data?.status === 'ok' && !health.isError ? 'dot good' : 'dot'} /> API: {health.isPending ? 'checking' : health.isError ? 'offline' : health.data?.status === 'ok' ? 'online' : 'degraded'}</p>
@@ -44,6 +46,7 @@ export function App() {
         <Route path="/" element={<Dashboard />} />
         {['/maps', '/maps/new', '/maps/:id/edit', '/maps/test/:encounterId'].map(path =>
           <Route key={path} path={path} element={<Suspense fallback={<p>Loading maps…</p>}><Maps /></Suspense>} />)}
+        <Route path="/profiles" element={<Suspense fallback={<p>Loading profiles…</p>}><Profiles /></Suspense>} />
         <Route path="/battlefield" element={<Suspense fallback={<p>Loading scene…</p>}><Battlefield /></Suspense>} />
         <Route path="/battlefield/live" element={<Suspense fallback={<p>Loading scene…</p>}><LiveBattlefield /></Suspense>} />
         <Route path="*" element={<><h1>Page not found</h1><Link to="/">Return to workshop</Link></>} />

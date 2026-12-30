@@ -1,0 +1,52 @@
+.profiles { max-width: 1180px; margin: auto; overflow-wrap: anywhere; }
+.profile-head, .profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.profile-head { justify-content: space-between; gap: 16px; padding: 9px 0 24px; border-bottom: 1px solid #35423a; }
+.profile-head h1 { font-size: clamp(34px, 4vw, 46px); margin: 8px 0 0; }
+.profiles h3 { color: #dfc18c; font-size: 11px; text-transform: uppercase; letter-spacing: .13em; font-weight: bold; margin: 0 0 12px; }
+.profiles small { display: block; color: #b0bfb5; font-size: 13px; margin-top: 3px; }
+.profile-actions small { margin: 0 auto 0 0; }
+.profiles button, .profiles input, .profiles select, .profiles textarea { font-size: 14px; border-radius: 6px; padding: 10px 14px; max-width: 100%; min-width: 0; border: 1px solid #52645b; background: #26332e; }
+.profiles input, .profiles select, .profiles textarea { width: 100%; background: #161e1a; }
+.profiles button:hover { filter: brightness(1.2); }
+.profiles button:disabled { opacity: .55; cursor: default; }
+.profiles [role=alert] { color: #ffd0ad; background: #402922; border-left: 3px solid #df976a; padding: 12px; margin: 12px 0; }
+.profile-layout { display: grid; grid-template-columns: minmax(225px, 27%) minmax(0,1fr); gap: 28px; margin-top: 24px; }
+.profile-list { display: flex; flex-direction: column; gap: 8px; }
+.profile-list h3 { margin: 16px 0 4px; }
+.profile-list button { display: flex; align-items:center; gap: 12px; text-align: left; border-color: transparent; background: transparent; }
+.profile-list button:hover { background: #1b2520; }
+.profile-list button[aria-pressed=true] { border: 1px solid #557361; background: #24362e; box-shadow: inset 3px 0 #99c6a6; }
+.profile-list span { min-width: 0; }
+.emblem { flex: none; width: 42px; color: #e6c38d; --ink: #3c3222; }
+.emblem.wolf { color: #f2a183; --ink: #462b22; }
+.emblem.stag { color: #abdfbe; --ink: #19412a; }
+.emblem.serpent { color: #b4c2ea; --ink: #253044; }
+.profile-sheet { margin-top: 14px; background: #1e2824; border: 1px solid #3e5046; border-radius: 12px; overflow: hidden; }
+.profile-sheet header { display: flex; align-items: center; gap: 20px; background: linear-gradient(115deg,#35493d,#23342c 70%); padding: 24px; }
+.profile-sheet .emblem { width: clamp(68px,8vw,100px); filter: drop-shadow(0 4px 7px #0004); }
+.profile-sheet h2 { font: 400 clamp(27px,3.2vw,40px)/1.1 Georgia, serif; color: #fff4dd; margin-top: 7px; }
+.profile-vitals, .profile-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 20px 22px; gap: 7px; text-align: center; }
+.profile-vitals strong { font: 26px Georgia,serif; color: #f7e8cc; }
+.profile-vitals div + div { border-left: 1px solid #3e5046; }
+.profile-stats { grid-template-columns: repeat(6,minmax(0,1fr)); }
+.profile-stats div { background: #15201b; padding: 10px 0; border-radius: 5px; }
+.profile-stats dt { color: #b7c4bd; font: bold 11px system-ui; letter-spacing: .08em; }
+.profile-stats dd { font-size: 19px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.profile-modes { display: flex; flex-wrap: wrap; text-transform: capitalize; justify-content: center; gap: 10px 20px; font-size: 13px; color: #b8d0c2; }
+.profile-modes:not(:empty) { margin-bottom: 20px; }
+.profile-sheet section { padding: 20px 24px; border-top: 1px solid #37483f; }
+.profile-sheet p { white-space: pre-line; line-height: 1.6; }
+.ability-line { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; align-items: center; }
+.ability-line + .ability-line { border-top: 1px solid #34413b; margin-top: 12px; padding-top: 12px; }
+.ability-line span:last-child { color: #ecd0a2; text-align: right; }
+@media(max-width:1000px) {
+  .profile-layout { grid-template-columns: minmax(0,1fr); gap: 20px; }
+  .profile-list { max-height: 280px; overflow: auto; }
+}
+@media(max-width:520px) {
+  .profile-sheet header, .profile-sheet section { padding: 16px; gap: 10px; }
+  .profile-stats, .profile-vitals { margin: 16px 10px; }
+  .profile-stats { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .ability-line { grid-template-columns: 1fr 1fr; gap: 4px; }
+  .ability-line div { grid-column: span 2; }
+}

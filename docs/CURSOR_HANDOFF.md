@@ -6,9 +6,7 @@ Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs bef
 
 Follow [the M3 sequence](DEVELOPMENT_PLAN.md#m3--character-templates-week-6). The goal is one reusable player or enemy definition that can be used more than once without sharing mutable HP.
 
-1. Check for an active Rust profile contract or PR. Coordinate the editor field list, accessible labels and validation messages with Codex before binding inputs. If the contract is pending, document missing decisions in the handoff. Avoid a parallel wire format.
-2. After the generated fixture lands, show player and enemy profiles in a read-only preview. Cover empty, invalid, keyboard and phone layouts. Keep Aurora and Obsidian references inert.
-3. Implement editing, import/export and server saves against the agreed contract. Keep per-encounter HP and conditions out of the profile. Verify two instances can diverge without mutating the saved source.
+The [profile contract and viewer](M3_PROFILES.md) now support both example types and portable JSON. Use the checked parser, sheet and emblem components in `features/profiles`. Next add editing, explicit saves and conflict recovery against the local library. Keep per-encounter HP and conditions out of the profile. Verify two instances can diverge without mutating the saved source.
 
 ## Maps regression checks
 
