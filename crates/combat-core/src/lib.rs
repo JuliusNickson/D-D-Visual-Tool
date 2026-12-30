@@ -1,4 +1,5 @@
 //! Pure encounter logic. The M1 demo has no initiative or turn budgets.
+pub mod practice;
 use grid_engine::{Battlefield, GridBounds, GridPosition, StepError};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

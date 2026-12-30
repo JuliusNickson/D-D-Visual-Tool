@@ -41,6 +41,8 @@ In **[Maps](http://127.0.0.1:5173/maps)**, inspect the 12×10 Lantern Tavern tem
 
 Open [Profiles](http://127.0.0.1:5173/profiles) to browse original player and enemy examples, review their attacks and stats, or import and export [profile JSON](docs/M3_PROFILES.md). The examples and file preview work offline. Choose **New profile** or **Edit copy** to author a definition. Enable the [local DM library](#local-dm-library) to save. Without the library, export your edits before leaving.
 
+To check independent HP, select **Cinder Hound → Edit copy**, save it and choose **Start practice**. Enter 7 for final damage and select **Damage A**. A should show 17/24 HP and B should show 24/24 HP. The saved profile still has 24 maximum HP. See [practice behavior](docs/M3_PROFILES.md#practice).
+
 ### Edit a floor
 
 1. Pick a name and dimensions from 1 to 40 cells on each axis. **Create map** opens a local draft. A server save requires a nonempty name and at least one surface.
@@ -137,7 +139,7 @@ npm run test:e2e
 
 ### Live browser checks
 
-The default Playwright run starts or reuses Vite and covers the offline battlefield, tavern, library, layered editing and recovery. It skips the API handshake, shared movement and workflows that need PostgreSQL. [CI](.github/workflows/ci.yml) uses this default and runs PostgreSQL migration and library integration tests separately.
+The default Playwright run starts or reuses Vite and covers the offline battlefield, tavern, library, layered editing, recovery and portable character profiles. It skips the API handshake, shared movement and workflows that need PostgreSQL. [CI](.github/workflows/ci.yml) uses this default and runs PostgreSQL migration and library integration tests separately.
 
 For the two live room tests, start a **fresh Rust API** with `DATABASE_URL` unset. The handshake expects an unconfigured database. The movement test requires the spawn positions and leaves the Scout at `(10, 10, 0)`. Restart the API before each repeat and avoid moving the Scout in other tabs during the test.
 
@@ -154,7 +156,7 @@ $env:VTT_EXPECT_API = '1'
 try { npm --prefix apps/web run test:e2e } finally { $env:VTT_EXPECT_API = $previous }
 ```
 
-Run the database browser test separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts floors.spec.ts geometry.spec.ts portable.spec.ts template.spec.ts encounter.spec.ts profiles.spec.ts`. It creates and deletes test maps and checks stale edits, independent imports, delayed saves across tabs and encounter isolation. The [tavern test](apps/web/tests/encounter.spec.ts) writes `tavern-comparison.png` under Playwright’s test results. A later run replaces that directory.
+Run the database browser tests separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts floors.spec.ts geometry.spec.ts portable.spec.ts template.spec.ts encounter.spec.ts profiles.spec.ts`. It creates and deletes test maps and profiles. It checks stale edits, independent imports, delayed saves across tabs, encounter isolation and HP changes. The [profile test](apps/web/tests/profiles.spec.ts) attaches `profile-practice.png`. The [tavern test](apps/web/tests/encounter.spec.ts) writes `tavern-comparison.png` under Playwright’s test results. A later run replaces that directory.
 
 See the [M1 acceptance record](docs/CURSOR_HANDOFF.md) for coverage and [project status](docs/PROJECT_STATUS.md) for results.
 
@@ -177,6 +179,7 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 | --- | --- |
 | docs/PROJECT_STATUS.md | Shipped work, checks and remaining gaps |
 | docs/CURSOR_HANDOFF.md | Current Cursor priorities and M1 acceptance record |
+| [docs/M3_PROFILES.md](docs/M3_PROFILES.md) | Character profiles, portable files, revision checks and independent HP |
 | [docs/M2_MAP_EDITOR.md](docs/M2_MAP_EDITOR.md) | Approved editor decisions, template schema and API, and acceptance scenario |
 | AGENTS.md | Shared agent operating instructions |
 | .cursor/rules/ | Focused editor rules |

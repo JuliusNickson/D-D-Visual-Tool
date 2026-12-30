@@ -2,7 +2,7 @@
 
 **Current checkpoint** · [M3 character profiles](M3_PROFILES.md) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
-Maps supports layered editing, recovery, portable files and a read-only test encounter. Live movement still uses the separate demo room. Profiles provides reusable player and enemy definitions.
+Maps supports layered editing, recovery, portable files and a read-only test encounter. Live movement still uses the separate demo room. The Profiles page stores reusable player and enemy definitions and offers independent practice HP.
 
 ## M0 foundation
 
@@ -94,11 +94,20 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M3.2 — local profile library
 
-The [editor and library](M3_PROFILES.md#edit-and-save) support new profiles, editable copies, saves, reloads, duplication and confirmed deletion. Apply migration 0003 by starting the API with the [local database](../README.md#local-dm-library). Local edits remain in memory. Export a file before leaving if the API is unavailable.
+**Merged at `14ad419` via [PR #14](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/14).** The [editor and library](M3_PROFILES.md#edit-and-save) support new profiles, editable copies, saves, reloads, duplication and confirmed deletion. Apply migration 0003 by starting the API with the [local database](../README.md#local-dm-library). Local edits remain in memory. Export a file before leaving if the API is unavailable.
 
 - Rust formatting, Clippy, 27 workspace tests and four opt-in PostgreSQL tests passed. Coverage includes unauthorized requests, malformed data, two concurrent updates, stale deletion and independent copies.
 - Web lint, type checking, 68 unit tests and production build passed with the existing battlefield size warning. Browser checks covered the three existing Maps library flows and two profile flows. A stale edit with 47 HP remained available for Save as copy after a competing save set the original to 50 HP.
 
+## M3.3 — independent combatants
+
+The [practice walkthrough](M3_PROFILES.md#practice) completes the M3 acceptance check. The API owns one temporary pair, separate from the map test encounter and the live demo. It accepts a final damage amount, with no automatic combat rules. The profile stays reusable.
+
+- Saved the example hound with 24 maximum HP. After 7 damage A had 17 HP and B retained 24. Reloading the profile preserved its original maximum. Changing the source to 31 left both practice instances intact. Restarting practice created a new pair with 31 HP each.
+- Rust formatting, Clippy, 29 workspace tests and five PostgreSQL integration tests passed. Concurrent damage carrying the same revision succeeded only once. An invalid target, stale source or unauthorized request left the active pair unchanged.
+- Web lint, type checking, 69 unit tests and production build passed with the existing battlefield size warning. Browser checks included a 375-pixel view and damage beyond remaining HP.
+- The fresh API browser run passed 17 tests including shared movement and rejoin. It skipped nine PostgreSQL scenarios. The separate database run passed 21 Maps and Profiles tests including those nine. See the [reproduction steps](../README.md#live-browser-checks).
+
 ## Next task
 
-M3.3 creates two Rust-owned combatant instances from one saved profile revision. Apply manual damage to just one and verify the other instance and source remain unchanged. Preserve the read-only terrain viewer.
+Start [M4.1 — movement and elevation](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). Codex owns the logical graph and footprint checks in grid-engine. Cursor owns [picking and overlay tests](CURSOR_HANDOFF.md#next-web-work--m4-movement). Start with the Lantern Tavern stairs and balcony. Keep proposed diagonal and slope costs explicit until agreed.

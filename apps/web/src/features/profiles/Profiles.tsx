@@ -6,6 +6,7 @@ import { blank, downloadProfile, readProfile } from './profile'
 import { Emblem, Sheet } from './Sheet'
 import { ProfileForm } from './ProfileForm'
 import { profileLibrary } from './library'
+import { PracticePanel } from './PracticePanel'
 import './profiles.css'
 
 type Action = { kind: 'open'; id: string } | { kind: 'save' | 'copy' | 'delete' }
@@ -171,6 +172,7 @@ export default function Profiles() {
             {saved && <button disabled={busy} onClick={() => start({...profile, name:[...profile.name].slice(0,75).join('')+' copy'})}>Duplicate</button>}
             {saved && <button className="remove" disabled={busy || !api} onClick={() => run({kind:'delete'})}>Delete</button>}
           </div>
+          {api && saved && <PracticePanel key={saved.id} api={api} saved={saved} disabled={busy}/>}
           <Sheet profile={profile}/>
         </>}
       </div>

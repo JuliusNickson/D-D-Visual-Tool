@@ -36,6 +36,25 @@ The [Rust definition](../crates/protocol/src/profile/mod.rs) is authoritative. G
 
 These are editor bounds for custom data. The definition contains no live health, conditions, credentials or ownership claims. The local DM manages both player and enemy profiles. A player designation describes a character and grants no permissions. Player accounts and invitations belong to M8.
 
+## Practice
+
+1. Save a copy of **Cinder Hound**. Only a saved profile can start practice.
+2. Choose **Start practice** and confirm. The local API takes a snapshot of that revision and creates A and B with distinct IDs and full HP.
+3. Enter the final damage amount after adjudicating any resistances. Apply 7 to A. A falls from 24 HP to 17. B stays at 24. The source definition and revision are unchanged.
+4. Edit the saved maximum to 31. The existing practice pair still uses 24. **Restart practice** captures the new revision and gives both instances 31 HP.
+
+Rust applies whole damage amounts from 1 to 99,999, stopping at zero. This exercise has no automatic dice rolls, resistance calculation, healing or turns. It runs separately from terrain previews and the live room. The API keeps just one pair in memory per local DM session across tabs. Starting another pair replaces it. Restarting the API clears it.
+
+Reopening the saved profile in the same tab can reconnect using the IDs held in session storage. **Refresh practice** fetches current HP after another tab changes it. If browser storage is blocked the shortcut may be lost. Editing or deleting a source definition leaves the existing server snapshot untouched.
+
+| Request | Semantics |
+| --- | --- |
+| POST `/api/v1/profiles/{id}/practice` | Send `expectedRevision`. A stale source returns 409 without replacing the active pair. Success returns 201 and a new practice ID plus both combatants. |
+| GET `/api/v1/practice/{id}` | Return confirmed HP, source identity and practice revision. A replaced ID returns 404. |
+| POST `/api/v1/practice/{id}/damage` | Send `targetId` and `amount` with the practice ETag in If-Match. Competing submissions can succeed only once for a given revision. A stale request returns 412. Refresh before deciding whether to try again. |
+
+Practice requests use the same editor authorization. POST bodies are JSON limited to 1 KiB. Responses omit notes, external references and credentials.
+
 ## Acceptance
 
 - M3.1 covers player and enemy round trips, generated file drift, unknown fields, invalid numbers and references, keyboard selection and phone width.

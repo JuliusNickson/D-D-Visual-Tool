@@ -232,6 +232,12 @@ pub(crate) fn declarations() -> String {
         SavedProfile::decl(),
         ProfileSummary::decl(),
         ProfilePage::decl(),
+        PracticeId::decl(),
+        FighterId::decl(),
+        StartPractice::decl(),
+        PracticeDamage::decl(),
+        FighterView::decl(),
+        PracticeView::decl(),
     ] {
         out.push_str(&format!("export {d}\n"));
     }

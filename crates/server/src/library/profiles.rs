@@ -4,7 +4,7 @@ use protocol::profile::{
     parse_profile, CheckedProfile, ProfileError, ProfileId, SavedProfile, MAX_PROFILE_BYTES,
 };
 
-fn failure(err: StoreError) -> Error {
+pub(super) fn failure(err: StoreError) -> Error {
     match err {
         StoreError::Missing => Error::new(
             Status::NOT_FOUND,
