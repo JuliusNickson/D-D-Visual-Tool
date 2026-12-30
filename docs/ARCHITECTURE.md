@@ -96,6 +96,8 @@ DM: edit terrain, spawn, reveal, override and resolve combat. Player: assigned t
 
 ## 8. Frontend
 
+The [profile library](M3_PROFILES.md) uses the same local DM session as Maps. The server owns profile IDs, ownership and revisions. PostgreSQL row locks protect edits and deletion. A portable document contains reusable combat defaults and inert notes. Live HP is kept separately.
+
 The `/maps` view offers a [validated template](M2_MAP_EDITOR.md#template-format-v1) bundled at build time and a separate opt-in [local DM library](M2_MAP_EDITOR.md#saving-loading-and-portability). TanStack Query loads saved maps from the versioned HTTP API. The server issues an in-memory session automatically to the enabled local preview and checks it before storage access, revalidates stored documents, and locks rows for conditional updates and deletes. The viewer renders the saved terrain or bundled example. It filters surfaces, edge objects, props and spawns by level while retaining the camera. It sends no room commands.
 
 The [test encounter](../README.md#compare-a-test-encounter) takes its source revision and document from one validated PostgreSQL row. Rust deep-copies the map into one in-memory slot owned by the enabled editor session. Only a successful capture replaces the slot. The guarded GET uses the stored copy without querying the source. The viewer loads the latest source independently, compares floors by coordinates and pieces by ID, and keeps the encounter readable if the source disappears. A session-storage shortcut holds only the encounter ID. It grants no access. No tokens, private state or room messages are added by this preview.

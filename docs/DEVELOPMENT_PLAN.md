@@ -58,7 +58,7 @@ The exit check rebuilds a tavern with stairs, a balcony, walls, a door, furnitur
 
 ## M3 — character templates (week 6)
 
-**In progress.** [M3.1](M3_PROFILES.md) defines reusable profiles and imports. Add revision-checked editing and prove that two spawned instances have independent mutable HP. Keep the M2 test viewer read-only.
+**In progress.** [M3.1](M3_PROFILES.md) defines reusable profiles and imports. M3.2 adds revision-checked editing. Next prove that two spawned instances have independent mutable HP. Keep the M2 test viewer read-only.
 
 | Step | Codex | Cursor | Evidence |
 | --- | --- | --- | --- |

@@ -38,6 +38,7 @@ pub enum LibraryCode {
     InvalidRequest,
     TooLarge,
     InvalidTemplate,
+    InvalidProfile,
     NotFound,
     Conflict,
     RevisionRequired,

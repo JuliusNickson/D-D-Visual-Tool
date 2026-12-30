@@ -2,6 +2,23 @@
 
 Open **Profiles** from the sidebar. Search the two original examples and select a character to inspect its combat sheet. **Export JSON** downloads only the definition. **Import JSON** checks a local file before opening a separate preview. A failed import keeps the previous selection. These features work without a database.
 
+## Edit and save
+
+Select **New profile**, **Edit copy** on a preview, or **Edit** on a saved profile. Choose the emblem, token width, armor, maximum HP, speeds and modifiers. Add attacks or spells, pick resistances and enter notes. Use **Export JSON** to keep a valid draft offline. Profiles have no automatic browser recovery. Unsaved edits are held in memory.
+
+Enable the [local DM library](../README.md#local-dm-library) and save explicitly. **Duplicate** opens a new editable copy. **Save as copy** leaves the original untouched. Names can repeat. A UUID identifies each saved row. After another tab changes the same revision, use **Reload** to discard local work with confirmation or **Save as copy** to preserve it. Delete requires confirmation and a current revision.
+
+## Local API
+
+[Migration 0003](../migrations/0003_character_profiles.sql) adds one table. [Profile routes](../crates/server/src/library/profiles.rs) share the Maps session, same-origin checks, JSON content requirements and no-store response handling. No endpoint accepts an owner from a client. This trusted localhost prototype does not provide multi-user authentication.
+
+| Request | Result |
+| --- | --- |
+| GET `/api/v1/profiles` | At most 50 summaries and a nullable nextCursor. Pass it as `?cursor=` for the next page. |
+| POST `/api/v1/profiles` | Validate a portable definition and return a new ID at revision 1. |
+| GET `/api/v1/profiles/{id}` | Return the ID, local DM owner, revision, checked document and quoted revision ETag. |
+| PUT or DELETE `/api/v1/profiles/{id}` | Send the last ETag in If-Match. Missing preconditions return 428. Stale writes return 412. PUT increments the revision. DELETE returns 204. |
+
 ## Portable version 1
 
 The [Rust definition](../crates/protocol/src/profile/mod.rs) is authoritative. Generate [TypeScript](../shared/protocol.ts) and [examples](../shared/profiles.ts) with `cargo run --locked -p protocol --bin export-contract`. Every field is required. Empty lists and empty reference strings are valid. Unknown fields, paths in references and unsupported versions fail validation. UTF-8 files are capped at 32 KiB before decoding.

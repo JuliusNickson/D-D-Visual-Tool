@@ -408,3 +408,6 @@ async fn test_encounter_freezes_one_revision_until_successful_replacement() {
         .await
         .unwrap();
 }
+
+#[path = "library/profiles.rs"]
+mod profiles;

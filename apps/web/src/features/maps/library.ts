@@ -1,40 +1,13 @@
+import { localEditor, record, uuid as templateId } from '../../services/localEditor'
+export { LibraryFailure } from '../../services/localEditor'
 import { checkedDocument } from './portable'
 import { MAP_SCHEMA_VERSION, type MapTemplate, type SavedTemplate, type TemplatePage,
-  type CreateTestEncounter, type EncounterSource, type TestEncounter } from '../../../../../shared/protocol'
+  type EncounterSource, type TestEncounter } from '../../../../../shared/protocol'
 
 export type Api = NonNullable<Awaited<ReturnType<typeof localLibrary>>>
 
 const root = '/api/v1/map-templates'
 const tests = '/api/v1/test-encounters/'
-const templateId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-
-export async function localLibrary() {
-  // Retire the manual credential left by earlier M2.2 previews.
-  try { sessionStorage.removeItem('vtt.dm.session') } catch { /* Storage is optional. */ }
-  let response: Response
-  try {
-    response = await fetch('/api/v1/editor-session', {
-      method: 'POST', mode: 'same-origin', credentials: 'omit', redirect: 'error', cache: 'no-store',
-    })
-  } catch { throw new Error('Local API offline. Lantern Tavern is still available.') }
-  if (response.status === 404) return null
-  const key = await response.text()
-  if (!response.ok || !templateId.test(key)) throw new Error('Cannot start the local map library. Check the API.')
-  return library(key)
-}
-
-export class LibraryFailure extends Error {
-  status: number
-  constructor(status: number, message: string) {
-    super(message)
-    this.status = status
-  }
-}
-
-function record(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
 function dimension(n: unknown) {
   return typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= 40
 }
@@ -63,31 +36,10 @@ function source(v: unknown): v is EncounterSource {
     && typeof v.sourceRevision === 'number' && Number.isSafeInteger(v.sourceRevision) && v.sourceRevision > 0
 }
 
-function library(key: string) {
-  async function send(url: string, method = 'GET', document?: MapTemplate | CreateTestEncounter, revision?: number) {
-    const headers = new Headers({ Authorization: 'Bearer ' + key })
-    if (document) headers.set('Content-Type', 'application/json')
-    if (revision) headers.set('If-Match', '"' + revision + '"')
-    let response: Response
-    try {
-      response = await fetch(url, { method, headers, cache: 'no-store', redirect: 'error', mode: 'same-origin', credentials: 'omit',
-        body: document && JSON.stringify(document) })
-    } catch { throw new LibraryFailure(0, 'Cannot reach the local map service. Check the API and try again.') }
-    if (method === 'DELETE' && response.status === 204) return null
-    const data: unknown = await response.json().catch(() => null)
-    if (!response.ok) {
-      const message = record(data) && typeof data.message === 'string' ? data.message :
-        'Library unavailable. Check that the local editor is enabled and PostgreSQL is running.'
-      const issue = record(data) && Array.isArray(data.issues) ? data.issues[0] : undefined
-      const detail = record(issue) && typeof issue.path === 'string' && typeof issue.problem === 'string'
-        ? ' ' + issue.path + ' — ' + issue.problem.replaceAll('_', ' ') : ''
-      throw new LibraryFailure(response.status, message + detail)
-    }
-    if (!data || (record(data) && 'revision' in data && response.headers.get('ETag') !== '"' + data.revision + '"')) {
-      throw new Error('Unexpected map revision. Reload the library.')
-    }
-    return data
-  }
+export async function localLibrary() {
+  const request = await localEditor()
+  if (!request) return null
+  const send = request
   async function read(path: string, method?: string, document?: MapTemplate, revision?: number) {
     const data = await send(root + path, method, document, revision)
     if (!saved(data)) throw new Error('Unexpected saved map format.')
