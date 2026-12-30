@@ -297,3 +297,14 @@ test('a phone can tap a tile and confirm without sideways scrolling', async ({ p
   await expect(budget(page)).toHaveText('5 ft left')
   expect(s.moves).toBe(1)
 })
+
+test('keyboard aiming starts on the floor selected with the picker', async ({ page }) => {
+  const s = await script(page)
+  await begin(page)
+  await page.getByRole('button', { name: 'Balcony · 10 ft' }).click()
+  await map(page).focus()
+  await press(page, 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'Enter')
+  await expect(ruler(page)).toContainText('Balcony (8, 3) at 10 ft costs 25 ft')
+  await expect(confirm(page)).toHaveAttribute('aria-disabled', 'false')
+  expect(s.moves).toBe(0)
+})
