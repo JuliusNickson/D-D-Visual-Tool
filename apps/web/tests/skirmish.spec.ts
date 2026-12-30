@@ -348,6 +348,116 @@ test.describe('with saved maps and profiles', () => {
     await expect(budget(page)).toHaveText('5 ft left for ' + name)
   })
 
+  const panel = (page: Page, name: string) => page.getByRole('form', { name: 'DM override for ' + name })
+  const log = (page: Page) => page.getByRole('region', { name: 'Override log' }).getByRole('listitem')
+  const reason = (page: Page) => page.getByLabel('Reason, kept in the log')
+
+  test('a DM override needs a reason, ignores reach and is logged', async ({ page, context }) => {
+    const s = await seed(page)
+    const [hero, ogre] = ['Hero ' + s.tag, 'Ogre ' + s.tag]
+    const view = await begin(page, s, [[s.hero, landing], [s.ogre, { x: 1, y: 7, z: 0 }]])
+    const other = await context.newPage()
+    await resume(other, view)
+    await choose(other, 0)
+    await expect(budget(other)).toHaveText('30 ft left for ' + hero)
+    await expect(button(page, 'DM override')).toHaveCount(0)
+    await expect(log(page)).toHaveCount(0)
+
+    // The ogre is too wide for the stairs, so no normal move gets it up there.
+    await choose(page, 1)
+    await button(page, 'DM override').click()
+    await expect(ruler(page)).toHaveText('Choose any free tile. Distance, walls and enemies on the way do not matter.')
+    await expect(button(page, 'Choose a free tile')).toHaveAttribute('aria-disabled', 'true')
+    await map(page).focus()
+    await press(page, ...Array(7).fill('ArrowRight'), ']', 'ArrowUp')
+    await expect(ruler(page)).toHaveText(hero + ' is in the way at Landing (8, 6) at 5 ft.')
+    await press(page, 'Enter')
+    await expect(button(page, 'Choose a free tile')).toHaveAttribute('aria-disabled', 'true')
+    await press(page, ']', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp')
+    await expect(ruler(page)).toHaveText('Put ' + ogre + ' at Balcony (9, 2) at 10 ft. No movement is spent.')
+    // The keyboard goes from the tile to the reason, and nothing is sent without one.
+    await press(page, 'Enter')
+    await expect(button(page, 'Give a reason')).toHaveAttribute('aria-disabled', 'true')
+    await press(page, 'Enter')
+    await expect(reason(page)).toBeFocused()
+    await page.keyboard.type('Lifted by a spell')
+    await expect(button(page, 'Place at Balcony (9, 2) at 10 ft')).toHaveAttribute('aria-disabled', 'false')
+    await press(page, 'Enter')
+    await expect(lastMove(page)).toHaveText('Override logged. ' + ogre + ' is at Balcony (9, 2) at 10 ft with 40 ft left.')
+    await expect(button(page, 'DM override')).toBeFocused()
+    await expect(panel(page, ogre)).toHaveCount(0)
+    await expect(log(page)).toHaveText([ogre + 'Ground (1, 7) → Balcony (9, 2) at 10 ftLifted by a spell'])
+    await expect(page.locator('.token-label', { hasText: ogre })).toHaveAttribute('data-cell', '9,2,2')
+
+    // Another tab made its choice before the override. It is refused, then shows the log.
+    await button(other, 'DM override').click()
+    await other.getByLabel('Movement left').check()
+    await other.getByLabel(/^Feet left/).fill('60')
+    await reason(other).fill('Dash')
+    await button(other, 'Set to 60 ft').click()
+    await expect(other.getByRole('alert')).toHaveText('This override was rejected because the skirmish had already changed. '
+      + hero + ' is at Landing (8, 6) at 5 ft with 30 ft left.')
+    await expect(log(other)).toHaveCount(1)
+    // The form keeps what was typed, so it can be sent again.
+    await button(other, 'Set to 60 ft').click()
+    await expect(budget(other)).toHaveText('60 ft left for ' + hero)
+    await expect(log(other)).toHaveCount(2)
+    await expect(log(other).first()).toHaveText(hero + 'Movement left 30 → 60 ftDash')
+
+    // Normal movement works again from the new state, and a reload keeps the log.
+    await page.reload()
+    await expect(log(page)).toHaveCount(2)
+    await expect(creatures(page).nth(0)).toContainText('60 of 30 ft left')
+  })
+
+  test('an override that is refused or lost never counts twice', async ({ page }) => {
+    // A wall runs through (1, 8). The browser does not check walls inside a wide space, so Rust refuses it.
+    const s = await seed(page, { ...lanternTavern, mapData: { ...lanternTavern.mapData, edges: [...lanternTavern.mapData.edges,
+      { id: randomUUID(), at: { x: 1, y: 8, z: 0 }, side: 'positiveX', kind: 'wall', state: 'intact' }] } })
+    const hero = 'Hero ' + s.tag
+    await begin(page, s, [[s.ogre, { x: 3, y: 7, z: 0 }], [s.hero, foot]])
+    await choose(page, 0)
+    await button(page, 'DM override').click()
+    await map(page).focus()
+    await press(page, 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'Enter')
+    await reason(page).fill('Shoved')
+    await button(page, 'Place at Ground (1, 8)').click()
+    await expect(page.getByRole('alert')).toHaveText('Override rejected. The creature does not fit on the floor there.')
+    await expect(reason(page)).toHaveValue('Shoved')
+    await expect(creatures(page).nth(0)).toContainText('Ground (3, 7)')
+    await expect(log(page)).toHaveCount(0)
+
+    await choose(page, 1)
+    await button(page, 'DM override').click()
+    await page.getByLabel('Movement left').check()
+    await expect(ruler(page)).toHaveText('Set how far ' + hero + ' can still move.')
+    const feet = page.getByLabel(/^Feet left/)
+    for (const value of ['', '30', '1001', '-5', '7.5']) {
+      await feet.fill(value)
+      await expect(button(page, 'Enter a new amount')).toHaveAttribute('aria-disabled', 'true')
+    }
+    await feet.fill('45')
+    await reason(page).fill('Haste')
+    let reaches = false
+    await page.route('**/override', async route => {
+      if (reaches) {
+        // Playwright leaves out this browser header, and the local editor refuses requests without it.
+        const reply = await route.fetch({ headers: { ...route.request().headers(), 'sec-fetch-site': 'same-origin' } })
+        expect(reply.status()).toBe(200)
+      }
+      await route.abort()
+    })
+    await button(page, 'Set to 45 ft').click()
+    await expect(page.getByRole('alert')).toHaveText('The override was not confirmed and nothing changed. '
+      + hero + ' is at Ground (8, 8) with 30 ft left.')
+    await expect(log(page)).toHaveCount(0)
+    reaches = true
+    await button(page, 'Set to 45 ft').click()
+    await expect(page.getByRole('alert')).toHaveText('The reply was lost. ' + hero + ' is at Ground (8, 8) with 45 ft left.')
+    await expect(log(page)).toHaveCount(1)
+    await expect(button(page, 'Enter a new amount')).toHaveAttribute('aria-disabled', 'true')
+  })
+
   test('replacing the skirmish elsewhere ends it here', async ({ page, context }) => {
     const s = await seed(page)
     await begin(page, s, [[s.hero, foot]])

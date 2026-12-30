@@ -1,5 +1,6 @@
 import { LibraryFailure, localEditor, record, uuid } from '../../services/localEditor'
-import type { CombatantView, MapCell, MapTemplate, MoveAccepted, MoveRange, ProfileKind, SavedProfile, SavedTemplate,
+import type { CombatantView, LoggedChange, MapCell, MapTemplate, MoveAccepted, MoveRange, OverrideAccepted, OverrideChange,
+  OverrideEntry, OverrideIntent, ProfileKind, SavedProfile, SavedTemplate,
   SkirmishView, StartSkirmish, TokenEmblem, WalkIntent, WalkPoint } from '../../../../../shared/protocol'
 import { coord, footprint } from '../maps/geometry'
 import { localLibrary } from '../maps/library'
@@ -9,6 +10,9 @@ import { emblems, kinds } from '../profiles/profile'
 
 export type SkirmishApi = NonNullable<Awaited<ReturnType<typeof localSkirmishes>>>
 export const MAX_COMBATANTS = 32
+/** The most movement an override may give. */
+export const MAX_FEET = 1000
+export const MAX_REASON = 200
 
 /** A creature takes a square of cells. `at` is the one with the smallest x and y. */
 export type Space = { at: MapCell; sizeCells: number }
@@ -62,7 +66,7 @@ function checkedCombatant(v: unknown, floors: Set<string>): CombatantView {
   const kind = record(v) && kinds.find(k => k === v.kind)
   const emblem = record(v) && emblems.find(e => e === v.emblem)
   if (!record(v) || !kind || !emblem || !id(v.id) || typeof v.name !== 'string' || !v.name.trim() || [...v.name].length > 80
-    || !whole(v.sizeCells, 1, 4) || !whole(v.speedFeet, 0, 1000) || !whole(v.remainingFeet, 0, v.speedFeet)
+    || !whole(v.sizeCells, 1, 4) || !whole(v.speedFeet, 0, MAX_FEET) || !whole(v.remainingFeet, 0, MAX_FEET)
     || !record(v.position)) throw new Error('Unexpected creature.')
   const { x, y, z } = v.position
   if (!whole(x, 0, 39) || !whole(y, 0, 39) || !whole(z, -4, 8)) throw new Error('Unexpected creature position.')
@@ -83,18 +87,45 @@ function checkedRoster(v: unknown, { mapData }: MapTemplate): CombatantView[] {
   return combatants
 }
 
+function checkedFloor(v: unknown, floors: Set<string>): MapCell {
+  if (!record(v) || !whole(v.x, 0) || !whole(v.y, 0) || !whole(v.z, -4)) throw new Error('Unexpected override.')
+  const cell = { x: v.x, y: v.y, z: v.z }
+  if (!floors.has(coord(cell))) throw new Error('Unexpected override.')
+  return cell
+}
+
+function checkedEntry(v: unknown, combatants: readonly CombatantView[], { mapData }: MapTemplate): OverrideEntry {
+  if (!record(v) || !record(v.change) || !whole(v.revision, 2) || typeof v.reason !== 'string' || !v.reason.trim()
+    || [...v.reason].length > MAX_REASON) throw new Error('Unexpected override.')
+  const combatantId = combatants.find(c => c.id === v.combatantId)?.id
+  const { kind, from, to, fromFeet, toFeet } = v.change
+  let change: LoggedChange
+  if (kind === 'place') {
+    const floors = new Set(mapData.surfaces.map(coord))
+    change = { kind, from: checkedFloor(from, floors), to: checkedFloor(to, floors) }
+  } else if (kind === 'movement' && whole(fromFeet, 0, MAX_FEET) && whole(toFeet, 0, MAX_FEET)) change = { kind, fromFeet, toFeet }
+  else throw new Error('Unexpected override.')
+  if (!combatantId) throw new Error('Unexpected override.')
+  return { revision: v.revision, combatantId, change, reason: v.reason }
+}
+
 export function checkedSkirmish(v: unknown, expected?: string): SkirmishView {
   if (!record(v) || !id(v.id) || (expected && v.id !== expected) || !whole(v.revision, 1) || !id(v.templateId)
     || !whole(v.sourceRevision, 1)) throw new Error('Unexpected skirmish response.')
   const document = checkedDocument(v.document)
   const combatants = checkedRoster(v.combatants, document)
-  return { id: v.id, revision: v.revision, templateId: v.templateId, sourceRevision: v.sourceRevision, document, combatants }
+  if (!Array.isArray(v.overrides)) throw new Error('Unexpected override.')
+  const overrides = v.overrides.map(entry => checkedEntry(entry, combatants, document))
+  // Oldest first, and none from a revision that has not happened.
+  if (overrides.some((entry, i) => entry.revision <= (overrides[i - 1]?.revision ?? 1)) || (overrides.at(-1)?.revision ?? 1) > v.revision)
+    throw new Error('Unexpected override.')
+  return { id: v.id, revision: v.revision, templateId: v.templateId, sourceRevision: v.sourceRevision, document, combatants, overrides }
 }
 
 /** A new skirmish must hold exactly the creatures that were placed. */
 export function checkedStart(v: unknown, map: SavedTemplate, placed: readonly Placed[]): SkirmishView {
   const view = checkedSkirmish(v)
-  if (view.revision !== 1 || view.templateId !== map.id || view.sourceRevision !== map.revision
+  if (view.revision !== 1 || view.overrides.length || view.templateId !== map.id || view.sourceRevision !== map.revision
     || view.combatants.length !== placed.length || view.combatants.some((c, i) => c.kind !== placed[i].kind
       || c.sizeCells !== placed[i].sizeCells || coord(c.position) !== coord(placed[i].at) || c.remainingFeet !== c.speedFeet))
     throw new Error('Unexpected skirmish response.')
@@ -160,17 +191,38 @@ export function checkedRoute(v: unknown, view: SkirmishView, range: MoveRange, w
   return path
 }
 
-/** A move changes one creature. Everyone else must come back exactly as they were. */
-export function checkedMove(v: unknown, view: SkirmishView, range: MoveRange, who: string, to: MapCell): MoveAccepted {
-  if (!record(v) || v.revision !== view.revision + 1) throw new Error('Unexpected move response.')
-  const path = checkedRoute(v.path, view, range, who, to)
-  const combatants = checkedRoster(v.combatants, view.document)
-  const spent = path[path.length - 1].costFeet
-  const expected = view.combatants.map(c => c.id === who ? { ...c, position: to, remainingFeet: c.remainingFeet - spent } : c)
+/** Everyone must come back exactly as they were, apart from the expected change to one creature. */
+function checkedChange(v: unknown, view: SkirmishView, who: string, change: Partial<CombatantView>) {
+  const combatants = checkedRoster(v, view.document)
+  const expected = view.combatants.map(c => c.id === who ? { ...c, ...change } : c)
   const print = (c: CombatantView) => [c.id, c.name, c.kind, c.emblem, c.sizeCells, coord(c.position), c.speedFeet, c.remainingFeet].join()
   if (combatants.length !== expected.length || combatants.some((c, i) => print(c) !== print(expected[i])))
     throw new Error('Unexpected move response.')
-  return { revision: view.revision + 1, path, combatants }
+  return combatants
+}
+
+export function checkedMove(v: unknown, view: SkirmishView, range: MoveRange, who: string, to: MapCell): MoveAccepted {
+  if (!record(v) || v.revision !== view.revision + 1) throw new Error('Unexpected move response.')
+  const path = checkedRoute(v.path, view, range, who, to)
+  const remainingFeet = moverIn(view, who).remainingFeet - path[path.length - 1].costFeet
+  return { revision: view.revision + 1, path, combatants: checkedChange(v.combatants, view, who, { position: to, remainingFeet }) }
+}
+
+/** The log entry must say exactly what was asked for, from where the creature really was. */
+export function checkedOverride(v: unknown, view: SkirmishView, who: string, { change, reason }: OverrideIntent): OverrideAccepted {
+  const revision = view.revision + 1
+  if (!record(v) || v.revision !== revision) throw new Error('Unexpected override.')
+  const mover = moverIn(view, who)
+  const place = change.kind === 'place'
+  const entry = checkedEntry(v.entry, view.combatants, view.document)
+  const logged = entry.change
+  const matches = logged.kind === 'place'
+    ? place && coord(logged.from) === coord(mover.position) && coord(logged.to) === coord(change.at)
+    : !place && logged.fromFeet === mover.remainingFeet && logged.toFeet === change.remainingFeet
+  if (!matches || entry.revision !== revision || entry.combatantId !== who || entry.reason !== reason.trim())
+    throw new Error('Unexpected override.')
+  return { revision, entry,
+    combatants: checkedChange(v.combatants, view, who, place ? { position: change.at } : { remainingFeet: change.remainingFeet }) }
 }
 
 export async function localSkirmishes() {
@@ -189,6 +241,10 @@ export async function localSkirmishes() {
     async move(view: SkirmishView, range: MoveRange, who: string, destination: MapCell) {
       const body: WalkIntent = { destination }
       return checkedMove(await send(creature(view, who) + '/move', 'POST', body, view.revision), view, range, who, destination)
+    },
+    async override(view: SkirmishView, who: string, change: OverrideChange, reason: string) {
+      const body: OverrideIntent = { change, reason }
+      return checkedOverride(await send(creature(view, who) + '/override', 'POST', body, view.revision), view, who, body)
     },
     read: async (key: string) => checkedSkirmish(await send('/api/v1/skirmishes/' + key), key),
     async start(map: SavedTemplate, placed: readonly Placed[]) {

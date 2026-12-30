@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { MapCell } from '../../../../../shared/protocol'
+import type { MapCell, OverrideChange } from '../../../../../shared/protocol'
 import { FloorPicker } from '../maps/FloorPicker'
 import { tileName } from '../maps/floors'
 import { coord } from '../maps/geometry'
@@ -7,6 +7,7 @@ import { isTavern } from '../maps/tavern'
 import { Emblem } from '../profiles/Sheet'
 import { levelsOf, useTileAim } from '../walks/useTileAim'
 import { RouteOverlay } from '../walks/WalkOverlay'
+import { OverridePanel } from './OverridePanel'
 import { SkirmishBoard, type Piece } from './SkirmishBoard'
 import { canPass, covers, labels, openFloor, overlap, side, spaceOf, type SkirmishApi } from './roster'
 import { useMoves, type Confirmed } from './useMoves'
@@ -43,39 +44,65 @@ export function Overview({ api, confirmed, started, busy, error, refresh, prepar
   const { aim, level } = tile
   const [selected, setSelected] = useState<string | null>(null)
   const [choice, setChoice] = useState<Choice | null>(null)
+  const [overriding, setOverriding] = useState<OverrideChange['kind'] | null>(null)
   const mover = combatants.find(c => c.id === selected)
   // A choice belongs to one creature and revision. Any confirmed change drops it.
   const chosen = choice && choice.mover === selected && choice.revision === revision ? choice.cell : null
-  const target = chosen ?? aim
+  const size = mover?.sizeCells ?? 1
+  // An override can only use a free tile, so a refused choice gives way to the next one.
+  const target = overriding && mover && chosen && aim && inTheWay(mover.id, chosen) ? aim : chosen ?? aim
 
-  const moves = useMoves({ api, confirmed, mover, target, refreshing: busy, refreshFailed: !!error, refresh, onConfirm, onEnd,
+  const moves = useMoves({ api, confirmed, mover, target: overriding ? null : target, refreshing: busy, refreshFailed: !!error, refresh, onConfirm, onEnd,
     describe: c => nameOf(c.id) + ' is at ' + place(c.position) + ' with ' + c.remainingFeet + ' ft left.' })
   const { cost } = moves
 
   const heading = useRef<HTMLHeadingElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const reason = useRef<HTMLInputElement>(null)
   // The start button is gone, so move focus to the new screen.
   useEffect(() => { if (started) heading.current?.focus() }, [started])
 
   const under = (cell: MapCell) => pieces.find(p => covers(p, cell))
   const there = aim ? under(aim) : undefined
-  const size = mover?.sizeCells ?? 1
   const here = same(target, mover?.position)
-  const blocked = !!moves.range && !here && cost === undefined
+  const obstacle = mover && target && !here ? inTheWay(mover.id, target) : null
+  const blocked = overriding ? !!obstacle : !!moves.range && !here && cost === undefined
+
+  /** Why the creature cannot stand there, whatever its movement. */
+  function inTheWay(id: string, at: MapCell) {
+    const space = { at, sizeCells: size }
+    const met = pieces.filter(p => p.id !== id && overlap(p, space)).map(p => p.label).join(' and ')
+    if (!overriding && met && moves.range && canPass(moves.range, at))
+      return nameOf(id) + ' can pass through ' + met + ' at ' + place(at) + ' but cannot stop there.'
+    if (met) return met + (size > 1 ? ' is in the way at ' : ' is at ') + place(at) + '.'
+    if (open(space)) return null
+    return size > 1 ? nameOf(id) + ' needs clear floor under its whole space at ' + place(at) + '.'
+      : place(at) + ' has no clear floor to stand on.'
+  }
 
   function select(id: string | null) {
     if (moves.moving) return
     moves.clearNote()
     setChoice(null)
+    setOverriding(null)
     setSelected(id)
+  }
+  function override(kind: OverrideChange['kind'] | null) {
+    if (moves.moving) return
+    moves.clearNote()
+    setChoice(null)
+    setOverriding(kind)
   }
   function pick(cell: MapCell | null) {
     if (moves.moving) return
     const found = cell && under(cell)
-    if (found && found.id !== selected) select(found.id)
+    if (found && found.id !== selected && !overriding) select(found.id)
+    else if (overriding === 'movement' && cell) return
     else if (mover && cell && !same(cell, mover.position)) {
       moves.clearNote()
       setChoice({ cell, mover: mover.id, revision })
     } else if (chosen) setChoice(null)
+    else if (!cell && overriding) override(null)
     else if (!cell) select(null)
   }
   function onKey(event: KeyboardEvent) {
@@ -87,7 +114,10 @@ export function Overview({ api, confirmed, started, busy, error, refresh, prepar
     }
     if (event.key === 'Enter') {
       if (event.repeat) return true
-      if (chosen && (!aim || same(aim, chosen))) moves.confirm()
+      if (chosen && (!aim || same(aim, chosen))) {
+        if (overriding) reason.current?.focus()
+        else moves.confirm()
+      }
       else if (aim) pick(aim)
       return true
     }
@@ -98,22 +128,20 @@ export function Overview({ api, confirmed, started, busy, error, refresh, prepar
     if (!mover) return aim ? place(aim) + (there ? ' · ' + there.label + '. Choose it to move it.' : '')
       : 'Choose a creature on the map or in the list.'
     const name = nameOf(mover.id)
+    if (overriding === 'movement') return 'Set how far ' + name + ' can still move.'
+    if (overriding) return !target ? 'Choose any free tile. Distance, walls and enemies on the way do not matter.'
+      : here ? name + ' is here, at ' + place(target) + '.' : obstacle ?? 'Put ' + name + ' at ' + place(target) + '. No movement is spent.'
     if (moves.loading) return 'Checking where ' + name + ' can go…'
     if (!target) return mover.remainingFeet ? 'Point at a tile, or focus the map and use the arrow keys.' : name + ' has no movement left.'
     if (here) return name + ' is here, at ' + place(target) + '.'
     if (cost !== undefined) return place(target) + ' costs ' + cost + ' ft. ' + (mover.remainingFeet - cost) + ' ft left after moving.'
     if (!moves.range) return place(target)
-    const space = { at: target, sizeCells: size }
-    const met = pieces.filter(p => p.id !== mover.id && overlap(p, space)).map(p => p.label).join(' and ')
-    if (met) return canPass(moves.range, target) ? name + ' can pass through ' + met + ' at ' + place(target) + ' but cannot stop there.'
-      : met + (size > 1 ? ' is in the way at ' : ' is at ') + place(target) + '.'
-    if (!open(space)) return size > 1 ? name + ' needs clear floor under its whole space at ' + place(target) + '.'
-      : place(target) + ' has no clear floor to stand on.'
-    return place(target) + ' cannot be reached with ' + mover.remainingFeet + ' ft left.'
+    return obstacle ?? place(target) + ' cannot be reached with ' + mover.remainingFeet + ' ft left.'
   }
 
   // Pointing at someone else shows their space. Otherwise show where the chosen creature would stand.
-  const aimed = there && there.id !== selected ? there : aim && { at: aim, sizeCells: size }
+  const other = !!there && there.id !== selected && !overriding
+  const aimed = other ? there : aim && { at: aim, sizeCells: size }
   return <div className="map-preview skirmish">
     <header>
       <div>
@@ -124,12 +152,13 @@ export function Overview({ api, confirmed, started, busy, error, refresh, prepar
     </header>
     <div className="walk-layout">
       <SkirmishBoard document={document} level={level} pieces={pieces} selected={selected}
-        aim={aimed && !same(aimed.at, chosen) ? { ...aimed, blocked: blocked && !chosen && !(there && there.id !== selected) } : null}
-        chosen={chosen && { at: chosen, sizeCells: size, blocked }}
+        aim={aimed && !same(aimed.at, chosen) ? { ...aimed, blocked: blocked && !chosen && !other } : null}
+        chosen={chosen && { at: chosen, sizeCells: size,
+          blocked: overriding && mover ? !!inTheWay(mover.id, chosen) : blocked }}
         notice="Local skirmish" tool={{
           label: 'Skirmish map. Arrows move the cursor along the grid, brackets change floor, Enter selects a creature or chooses its destination, and Enter again confirms the move. Escape cancels.',
           hint: 'Arrows aim · [ ] floor · Enter selects, chooses, then confirms · Esc cancels',
-          overlay: moves.range && <RouteOverlay level={level} reachable={moves.range.reachable} passing={moves.range.passing}
+          overlay: moves.range && !overriding && <RouteOverlay level={level} reachable={moves.range.reachable} passing={moves.range.passing}
             path={moves.path} size={size} />,
           onHover: tile.onHover,
           onPick: cell => { tile.byPointer(); pick(cell) },
@@ -146,17 +175,26 @@ export function Overview({ api, confirmed, started, busy, error, refresh, prepar
             </li>)}
           </ol>}
           {moves.error && <p role="alert">{moves.error.message}</p>}
-          <div className="walk-actions">
+          {overriding && mover ? <OverridePanel key={mover.id} name={nameOf(mover.id)} remaining={mover.remainingFeet} reasonRef={reason}
+            kind={overriding} onKind={override}
+            place={chosen && { at: chosen, text: place(chosen), blocked: same(chosen, mover.position) || !!inTheWay(mover.id, chosen) }} ready={moves.settled} sending={moves.moving}
+            onSubmit={(change, why) => moves.override(change, why, () => {
+              setOverriding(null)
+              // The form is gone, so return to the button that opened it.
+              toggle.current?.focus()
+            })} /> : <div className="walk-actions">
             <button className="gold" aria-disabled={!chosen || !moves.ready} onClick={() => { if (chosen) moves.confirm() }}>
               {moves.moving ? 'Moving…' : chosen && cost !== undefined ? 'Confirm move · ' + cost + ' ft' : 'Choose a tile to move'}
             </button>
             <button aria-disabled={!chosen || moves.busy} onClick={() => { if (!moves.busy) setChoice(null) }}>Cancel</button>
-          </div>
+          </div>}
+          {mover && <button ref={toggle} aria-expanded={!!overriding} aria-disabled={moves.moving} onClick={() => override(overriding ? null : 'place')}>
+            {overriding ? 'Back to normal movement' : 'DM override'}</button>}
           {/* The buttons and this region stay mounted, so focus survives a move and the result is announced. */}
           <p role="status" aria-label="Last move">{moves.note?.tone === 'status' && moves.note.text}</p>
           {moves.note?.tone === 'alert' && <p role="alert">{moves.note.text}</p>}
           {error && <p role="alert">Cannot check the latest positions. {error}</p>}
-          {!!moves.range?.passing.length && <small>Outlined tiles can be passed through. A move cannot end there.</small>}
+          {!overriding && !!moves.range?.passing.length && <small>Outlined tiles can be passed through. A move cannot end there.</small>}
           {size > 1 && <small>Large creature: point where its top corner should go, as seen before turning the camera. The outline shows its whole space.</small>}
         </section>
         <section className="walk-panel" aria-label="Creatures">
@@ -172,8 +210,18 @@ export function Overview({ api, confirmed, started, busy, error, refresh, prepar
             <button disabled={moves.busy} onClick={moves.refresh}>{busy ? 'Refreshing…' : 'Refresh'}</button>
             <button disabled={moves.busy} onClick={prepare}>Set up another</button>
           </div>
-          <small>Movement does not refill yet. Another start or an API restart ends the skirmish.</small>
+          <small>Movement does not refill yet, but a DM override can set it. Another start or an API restart ends the skirmish.</small>
         </section>
+        {!!view.overrides.length && <section className="walk-panel" aria-label="Override log">
+          <h2>DM overrides · {view.overrides.length}</h2>
+          <ol className="skirmish-log">{view.overrides.map(({ revision, combatantId, change, reason }) => <li key={revision}>
+            <strong>{nameOf(combatantId)}</strong>
+            <span>{change.kind === 'place' ? place(change.from) + ' → ' + place(change.to)
+              : 'Movement left ' + change.fromFeet + ' → ' + change.toFeet + ' ft'}</span>
+            <q>{reason}</q>
+          </li>).reverse()}</ol>
+          <small>Newest first. The log ends with this skirmish.</small>
+        </section>}
       </div>
     </div>
   </div>

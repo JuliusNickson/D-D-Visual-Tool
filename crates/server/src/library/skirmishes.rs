@@ -3,14 +3,18 @@ use super::walks::{cell, input, intent, point, position, respond};
 use super::*;
 use crate::terrain::walking_graph;
 use combat_core::{
-    skirmish::{Combatant, Side, Skirmish, SkirmishError, StartError, MAX_COMBATANTS},
+    skirmish::{
+        Change, Combatant, Override, Reason, Ruling, Side, Skirmish, SkirmishError, StartError,
+        MAX_COMBATANTS,
+    },
     EntityId,
 };
 use grid_engine::surface::Footprint;
 use protocol::{
     profile::{ProfileKind, SavedProfile},
     skirmish::{
-        CombatantId, CombatantView, MoveAccepted, MovePreview, MoveRange, SkirmishId, SkirmishView,
+        CombatantId, CombatantView, LoggedChange, MoveAccepted, MovePreview, MoveRange,
+        OverrideAccepted, OverrideChange, OverrideEntry, OverrideIntent, SkirmishId, SkirmishView,
         StartSkirmish,
     },
     template::{Issue, MapTemplate},
@@ -18,6 +22,8 @@ use protocol::{
 use std::collections::{hash_map::Entry, HashMap};
 
 const MAX_START_BYTES: usize = 16 * 1024;
+/// Room for 200 characters written as JSON escapes.
+const MAX_OVERRIDE_BYTES: usize = 4 * 1024;
 
 pub(super) struct Session {
     id: SkirmishId,
@@ -64,7 +70,25 @@ impl Session {
             source_revision: self.source_revision,
             document: self.document.clone(),
             combatants: self.combatants(),
+            overrides: self.state.overrides().iter().map(entry).collect(),
         }
+    }
+}
+
+fn entry(logged: &Override) -> OverrideEntry {
+    OverrideEntry {
+        revision: logged.revision,
+        combatant_id: CombatantId(logged.combatant.0),
+        change: match logged.change {
+            Change::Place { from, to } => LoggedChange::Place {
+                from: cell(from),
+                to: cell(to),
+            },
+            Change::Movement { from_feet, to_feet } => {
+                LoggedChange::Movement { from_feet, to_feet }
+            }
+        },
+        reason: logged.reason.as_str().into(),
     }
 }
 
@@ -85,6 +109,14 @@ fn failure(e: SkirmishError) -> Error {
         SkirmishError::Occupied => unprocessable("Another creature is in that space."),
         SkirmishError::Unreachable => {
             unprocessable("That destination is unreachable with the remaining movement.")
+        }
+        SkirmishError::Unsupported => {
+            unprocessable("The creature does not fit on the floor there.")
+        }
+        SkirmishError::TooManyFeet => unprocessable("Movement left must be 0–1000 ft."),
+        SkirmishError::Unchanged => unprocessable("That would not change anything."),
+        SkirmishError::LogFull => {
+            unprocessable("The override log is full. Start a new skirmish to make more.")
         }
         SkirmishError::RevisionExhausted => Error::new(
             Status::SERVICE_UNAVAILABLE,
@@ -271,6 +303,39 @@ pub(super) async fn commit(
     let accepted = MoveAccepted {
         revision: session.state.revision(),
         path: path.into_iter().map(point).collect(),
+        combatants: session.combatants(),
+    };
+    Ok(respond(Status::OK, accepted.revision, accepted))
+}
+
+/// The DM sets the movement rules aside for one creature and says why.
+pub(super) async fn overrule(
+    State(editor): State<Editor>,
+    Path((raw, who)): Path<(String, String)>,
+    req: Request,
+) -> Result<Response, Error> {
+    if req.method() != Method::POST {
+        return Err(Error::method());
+    }
+    let who = combatant(&who)?;
+    let expected = revision(req.headers())?;
+    let OverrideIntent { change, reason } = input(req, MAX_OVERRIDE_BYTES).await?;
+    let reason = Reason::new(&reason)
+        .ok_or_else(|| unprocessable("Give a reason of 1–200 characters on one line."))?;
+    let ruling = match change {
+        OverrideChange::Place { at } => Ruling::Place(position(at)),
+        OverrideChange::Movement { remaining_feet } => Ruling::Movement(remaining_feet),
+    };
+    let mut slot = editor.skirmish.lock().await;
+    let session = current(&mut slot, &raw)?;
+    let entry = session
+        .state
+        .overrule(expected, who, ruling, reason)
+        .map(entry)
+        .map_err(failure)?;
+    let accepted = OverrideAccepted {
+        revision: entry.revision,
+        entry,
         combatants: session.combatants(),
     };
     Ok(respond(Status::OK, accepted.revision, accepted))

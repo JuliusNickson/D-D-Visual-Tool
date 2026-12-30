@@ -135,7 +135,7 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M4.3 — confirmed movement
 
-**Web animation merged at `14a45a0` via [PR #20](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/20). The skirmish API and occupancy rules merged at `eb32c70` via [PR #21](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/21). The skirmish setup screen merged at `1200c9d` via [PR #22](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/22). Movement on that screen is on `feature/m4-3-skirmish-movement`, not merged. M4.3 is not complete.**
+**Web animation merged at `14a45a0` via [PR #20](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/20). The skirmish API and occupancy rules merged at `eb32c70` via [PR #21](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/21). The skirmish setup screen merged at `1200c9d` via [PR #22](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/22). Movement on that screen merged at `1e06a3c` via [PR #23](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/23). DM overrides are on `feature/m4-3-dm-overrides`, not merged. M4.3 is not complete.**
 
 - [Walk practice](../apps/web/src/features/walks) moves the walker through each waypoint of the path returned by an accepted move, including both stair flights. A second accepted move continues from the first, even when it is confirmed mid-walk. The route is stored with the position it confirmed, so a pending or rejected move cannot cut a walk short. A rejected move adds no animation. Stale and lost replies place the walker directly. Reduced motion does the same.
 - A walk stays visible until it reaches its floor, and changing floors does not replay it. While walking, the token ignores the pointer because its cell is already the destination.
@@ -150,8 +150,10 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 - Creatures now move on the [skirmish screen](M4_MOVEMENT.md#skirmish-screen) with a range, ruler, confirmation and animation. Real API tests cover passing an ally on the stairs, an enemy blocking them, a 2×2 creature stepping onto its own space, split movement, a second tab, a lost reply and a replaced skirmish. Clicking a wide creature now reports the tile under the pointer.
 - Routes no longer zigzag. Among equally cheap routes the [search](../crates/grid-engine/src/surface/routes.rs) now takes the shortest, then the straightest. Costs, reachable squares and the contract are unchanged. Walk practice uses the same search.
 - Checks for movement and routes: formatting, Clippy and all 68 Rust tests passed, including 6 against disposable PostgreSQL 16. Web lint, typecheck, 121 unit tests and build passed. The database browser run passed 42. The live demo run passed 41 and skipped 24.
-- Not covered: movement types and overrides.
+- A [DM override](M4_MOVEMENT.md#dm-overrides) places a creature on any free square where it fits, or sets its remaining movement. It is a separate command with a required reason, and the screen lists every entry. Tests cover a creature lifted past stairs it cannot use, refused and simultaneous overrides, a full log, a second tab and a lost reply.
+- Checks for overrides: formatting, Clippy and all 72 Rust tests passed, including 6 against disposable PostgreSQL 16. Web lint, typecheck, 135 unit tests and build passed. The database browser run passed 44. The live demo run passed 41 and skipped 26. No migration or new dependency.
+- Not covered: movement types. The override log is in memory only until M5.
 
 ## Next task
 
-**Add explicit DM overrides with a logged reason** to the [skirmish](M4_MOVEMENT.md#m43-skirmish), as a command separate from a normal move. Then add other movement types. Keep the M1 demo separate and the M2 test viewer read-only.
+**Add other movement types** to the [skirmish](M4_MOVEMENT.md#m43-skirmish): teleport and forced movement as their own commands, then flight. Climbing and swimming need map surfaces that do not exist yet. Keep the M1 demo separate and the M2 test viewer read-only.

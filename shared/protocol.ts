@@ -73,7 +73,16 @@ export type CombatantId = string;
 export type Placement = { profileId: ProfileId, profileRevision: number, at: MapCell, };
 export type StartSkirmish = { expectedRevision: number, combatants: Array<Placement>, };
 export type CombatantView = { id: CombatantId, name: string, kind: ProfileKind, emblem: TokenEmblem, sizeCells: number, position: MapCell, speedFeet: number, remainingFeet: number, };
-export type SkirmishView = { id: SkirmishId, revision: number, templateId: TemplateId, sourceRevision: number, document: MapTemplate, combatants: Array<CombatantView>, };
+export type SkirmishView = { id: SkirmishId, revision: number, templateId: TemplateId, sourceRevision: number, document: MapTemplate, combatants: Array<CombatantView>, 
+/**
+ * Oldest first. For the DM only: a player projection must leave this out.
+ */
+overrides: Array<OverrideEntry>, };
 export type MoveRange = { revision: number, reachable: Array<WalkPoint>, passing: Array<WalkPoint>, };
 export type MovePreview = { revision: number, path: Array<WalkPoint>, };
 export type MoveAccepted = { revision: number, path: Array<WalkPoint>, combatants: Array<CombatantView>, };
+export type OverrideChange = { "kind": "place", at: MapCell, } | { "kind": "movement", remainingFeet: number, };
+export type OverrideIntent = { change: OverrideChange, reason: string, };
+export type LoggedChange = { "kind": "place", from: MapCell, to: MapCell, } | { "kind": "movement", fromFeet: number, toFeet: number, };
+export type OverrideEntry = { revision: number, combatantId: CombatantId, change: LoggedChange, reason: string, };
+export type OverrideAccepted = { revision: number, entry: OverrideEntry, combatants: Array<CombatantView>, };

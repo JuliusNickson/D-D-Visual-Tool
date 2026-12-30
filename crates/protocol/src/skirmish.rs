@@ -53,6 +53,8 @@ pub struct SkirmishView {
     pub source_revision: i32,
     pub document: MapTemplate,
     pub combatants: Vec<CombatantView>,
+    /// Oldest first. For the DM only: a player projection must leave this out.
+    pub overrides: Vec<OverrideEntry>,
 }
 
 /// `passing` squares can appear inside a path but are never a destination.
@@ -77,6 +79,54 @@ pub struct MoveAccepted {
     pub combatants: Vec<CombatantView>,
 }
 
+/// Placing ignores reach and spends no movement. The space must still be free floor.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum OverrideChange {
+    Place { at: MapCell },
+    Movement { remaining_feet: u32 },
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct OverrideIntent {
+    pub change: OverrideChange,
+    pub reason: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum LoggedChange {
+    Place { from: MapCell, to: MapCell },
+    Movement { from_feet: u32, to_feet: u32 },
+}
+
+/// `revision` is the one this override produced.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OverrideEntry {
+    pub revision: i32,
+    pub combatant_id: CombatantId,
+    pub change: LoggedChange,
+    pub reason: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+pub struct OverrideAccepted {
+    pub revision: i32,
+    pub entry: OverrideEntry,
+    pub combatants: Vec<CombatantView>,
+}
+
 pub(crate) fn declarations() -> String {
     [
         SkirmishId::decl(),
@@ -88,6 +138,11 @@ pub(crate) fn declarations() -> String {
         MoveRange::decl(),
         MovePreview::decl(),
         MoveAccepted::decl(),
+        OverrideChange::decl(),
+        OverrideIntent::decl(),
+        LoggedChange::decl(),
+        OverrideEntry::decl(),
+        OverrideAccepted::decl(),
     ]
     .iter()
     .map(|decl| format!("export {decl}\n"))
