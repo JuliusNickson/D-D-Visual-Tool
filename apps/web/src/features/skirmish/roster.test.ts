@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
-import type { SavedTemplate, SkirmishView } from '../../../../../shared/protocol'
-import { cellsOf, checkedSkirmish, checkedStart, labels, openFloor, overlap, rejectedIndex, type Placed } from './roster'
+import type { MoveRange, SavedTemplate, SkirmishView, WalkPoint } from '../../../../../shared/protocol'
+import { canPass, cellsOf, checkedMove, checkedRange, checkedRoute, checkedSkirmish, checkedStart, labels, openFloor, overlap, rejectedIndex, stopCost, type Placed } from './roster'
 
 const uuid = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const at = (x: number, y: number, z = 0) => ({ x, y, z })
@@ -69,5 +69,56 @@ describe('skirmish responses', () => {
       { ...view, combatants: [{ ...hero, position: at(9, 3, 2) }, ogre] },
       { ...view, combatants: [{ ...hero, remainingFeet: 5 }, ogre] },
     ]) expect(() => checkedStart(bad, map, placed)).toThrow()
+  })
+})
+
+describe('movement responses', () => {
+  const point = (x: number, y: number, z: number, costFeet: number): WalkPoint => ({ cell: at(x, y, z), costFeet })
+  const walker = { ...hero, position: at(8, 8) }
+  const friend = { ...hero, id: uuid(5), position: at(8, 6, 1) }
+  const now: SkirmishView = { ...view, combatants: [walker, friend, ogre] }
+  const range: MoveRange = { revision: 1, reachable: [point(8, 4, 2, 20), point(8, 3, 2, 25)], passing: [point(8, 6, 1, 10)] }
+  const path = [point(8, 8, 0, 0), point(8, 6, 1, 10), point(8, 4, 2, 20), point(8, 3, 2, 25)]
+  const balcony = at(8, 3, 2)
+  const moved = { revision: 2, path, combatants: [{ ...walker, position: balcony, remainingFeet: 5 }, friend, ogre] }
+
+  it('keeps stops and squares that can only be passed apart', () => {
+    expect(checkedRange(range, now, walker.id)).toEqual(range)
+    expect(stopCost(range, balcony)).toBe(25)
+    expect(stopCost(range, friend.position)).toBeUndefined()
+    expect(canPass(range, friend.position)).toBe(true)
+    expect(canPass(range, balcony)).toBe(false)
+  })
+
+  it.each([
+    ['a stop on an ally', { ...range, reachable: [point(8, 6, 1, 10)], passing: [] }],
+    ['a stop on an enemy', { ...range, reachable: [point(5, 9, 0, 15)] }],
+    ['a way through an enemy', { ...range, passing: [point(5, 9, 0, 15)] }],
+    ['a free square listed as passing', { ...range, passing: [point(7, 8, 0, 5)] }],
+    ['a tile in both lists', { ...range, passing: [point(8, 6, 1, 10), point(8, 6, 1, 10)] }],
+    ['its own square', { ...range, reachable: [point(8, 8, 0, 5)] }],
+    ['a cost above the allowance', { ...range, reachable: [point(8, 3, 2, 35)] }],
+    ['a missing floor', { ...range, reachable: [point(8, 3, 1, 25)] }],
+  ])('rejects %s', (_, value) => expect(() => checkedRange(value, now, walker.id)).toThrow('Unexpected'))
+
+  it('reports a range for another revision as stale', () => {
+    expect(() => checkedRange({ ...range, revision: 2 }, now, walker.id)).toThrow(expect.objectContaining({ status: 412 }))
+  })
+
+  it('accepts a route through an ally, but never one that ends there', () => {
+    expect(checkedRoute(path, now, range, walker.id, balcony)).toEqual(path)
+    expect(() => checkedRoute(path.slice(0, 2), now, range, walker.id, friend.position)).toThrow('Unexpected route.')
+    for (const bad of [path.slice(1), path.slice(0, -1), [path[0], point(8, 6, 1, 5), path[2], path[3]],
+      [path[0], point(7, 8, 0, 5), path[2], path[3]], [path[0], path[2], path[1], path[3]]])
+      expect(() => checkedRoute(bad, now, range, walker.id, balcony)).toThrow('Unexpected route.')
+  })
+
+  it('accepts a move only when the mover paid for it and nobody else changed', () => {
+    expect(checkedMove(moved, now, range, walker.id, balcony)).toEqual(moved)
+    const [after] = moved.combatants
+    for (const change of [{ revision: 1 }, { revision: 3 }, { combatants: [after, friend] }, { combatants: [friend, after, ogre] },
+      { combatants: [{ ...after, remainingFeet: 10 }, friend, ogre] }, { combatants: [{ ...after, position: at(9, 3, 2) }, friend, ogre] },
+      { combatants: [after, { ...friend, remainingFeet: 25 }, ogre] },
+    ]) expect(() => checkedMove({ ...moved, ...change }, now, range, walker.id, balcony)).toThrow('Unexpected move response.')
   })
 })

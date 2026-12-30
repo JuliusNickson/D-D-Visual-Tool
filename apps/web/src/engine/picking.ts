@@ -65,7 +65,10 @@ export function resolveGameplayHit(node: GameplayNode | null, instanceId: number
     if (data.gameplay === 'token') {
       const cell = readCell(data.cell)
       if (cell && typeof data.tokenId === 'string' && data.tokenId.length > 0) {
-        return { cell, tokenId: data.tokenId }
+        // A wide token covers several cells. Report the one under the pointer.
+        const last = typeof data.size === 'number' ? data.size - 1 : 0
+        const within = (value: number, start: number) => Math.min(Math.max(Math.floor(value), start), start + last)
+        return { cell: { x: within(point.x, cell.x), y: within(point.z, cell.y), z: cell.z }, tokenId: data.tokenId }
       }
     }
     if (data.gameplay === 'surface') {

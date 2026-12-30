@@ -72,7 +72,7 @@ Profiles need stable identity, ownership, typed abilities, resistances, speeds, 
 
 ## M4 — movement & elevation (weeks 7–8)
 
-**M4.1 and M4.2 complete. The M4.3 path animation is merged. The skirmish API combines saved maps, saved profiles, footprints and occupancy. A screen places creatures and shows them. Moving them there, DM overrides and other movement types remain.** See the [web acceptance check](CURSOR_HANDOFF.md#next-web-work--m4-movement). See [the walking exercise](M4_MOVEMENT.md#m42-walking-exercise). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
+**M4.1 and M4.2 complete. The M4.3 path animation is merged. The skirmish API combines saved maps, saved profiles, footprints and occupancy. A screen places creatures and moves them. DM overrides and other movement types remain.** See the [web acceptance check](CURSOR_HANDOFF.md#next-web-work--m4-movement). See [the walking exercise](M4_MOVEMENT.md#m42-walking-exercise). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
 
 | Step | Codex | Cursor | Evidence |
 | --- | --- | --- | --- |

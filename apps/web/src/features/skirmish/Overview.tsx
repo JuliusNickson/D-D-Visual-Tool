@@ -1,85 +1,180 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { MapCell, SkirmishView } from '../../../../../shared/protocol'
+import type { MapCell } from '../../../../../shared/protocol'
 import { FloorPicker } from '../maps/FloorPicker'
 import { tileName } from '../maps/floors'
+import { coord } from '../maps/geometry'
 import { isTavern } from '../maps/tavern'
 import { Emblem } from '../profiles/Sheet'
 import { levelsOf, useTileAim } from '../walks/useTileAim'
-import { SkirmishBoard } from './SkirmishBoard'
-import { covers, labels, side } from './roster'
+import { RouteOverlay } from '../walks/WalkOverlay'
+import { SkirmishBoard, type Piece } from './SkirmishBoard'
+import { canPass, covers, labels, openFloor, overlap, side, spaceOf, type SkirmishApi } from './roster'
+import { useMoves, type Confirmed } from './useMoves'
 
-/** The confirmed state of one skirmish. Movement controls come next. */
-export function Overview({ view, started, busy, error, refresh, prepare }: {
-  view: SkirmishView
+const still: readonly MapCell[] = []
+const same = (a: MapCell | null | undefined, b: MapCell | null | undefined) => !!a && !!b && coord(a) === coord(b)
+
+type Choice = { cell: MapCell; mover: string; revision: number }
+
+export function Overview({ api, confirmed, started, busy, error, refresh, prepare, onConfirm, onEnd }: {
+  api: SkirmishApi
+  confirmed: Confirmed
   started: boolean
   busy: boolean
   error?: string
-  refresh: () => void
+  refresh: (id: string) => void
   prepare: () => void
+  onConfirm: (next: Confirmed) => void
+  onEnd: (id: string) => void
 }) {
-  const { document, combatants } = view
+  const { view, routes } = confirmed
+  const { document, combatants, revision } = view
   const levels = useMemo(() => levelsOf(document.mapData), [document])
   const tavern = useMemo(() => isTavern(document), [document])
+  const open = useMemo(() => openFloor(document), [document])
   const pieces = useMemo(() => {
     const names = labels(combatants)
-    return combatants.map((c, i) => ({ id: c.id, label: names[i], kind: c.kind, at: c.position, sizeCells: c.sizeCells }))
-  }, [combatants])
+    return combatants.map((c, i): Piece => ({ ...spaceOf(c), id: c.id, label: names[i], kind: c.kind, route: routes[c.id] ?? still }))
+  }, [combatants, routes])
+  const place = (cell: MapCell) => tileName(cell, tavern)
+  const nameOf = (id: string) => pieces.find(p => p.id === id)?.label ?? 'Creature'
+
   const tile = useTileAim(document.mapData, levels)
-  const { aim } = tile
+  const { aim, level } = tile
   const [selected, setSelected] = useState<string | null>(null)
+  const [choice, setChoice] = useState<Choice | null>(null)
+  const mover = combatants.find(c => c.id === selected)
+  // A choice belongs to one creature and revision. Any confirmed change drops it.
+  const chosen = choice && choice.mover === selected && choice.revision === revision ? choice.cell : null
+  const target = chosen ?? aim
+
+  const moves = useMoves({ api, confirmed, mover, target, refreshing: busy, refreshFailed: !!error, refresh, onConfirm, onEnd,
+    describe: c => nameOf(c.id) + ' is at ' + place(c.position) + ' with ' + c.remainingFeet + ' ft left.' })
+  const { cost } = moves
+
   const heading = useRef<HTMLHeadingElement>(null)
   // The start button is gone, so move focus to the new screen.
   useEffect(() => { if (started) heading.current?.focus() }, [started])
 
   const under = (cell: MapCell) => pieces.find(p => covers(p, cell))
-  const there = aim && under(aim)
-  const pick = (cell: MapCell | null) => setSelected(cell && under(cell)?.id || null)
+  const there = aim ? under(aim) : undefined
+  const size = mover?.sizeCells ?? 1
+  const here = same(target, mover?.position)
+  const blocked = !!moves.range && !here && cost === undefined
+
+  function select(id: string | null) {
+    if (moves.moving) return
+    moves.clearNote()
+    setChoice(null)
+    setSelected(id)
+  }
+  function pick(cell: MapCell | null) {
+    if (moves.moving) return
+    const found = cell && under(cell)
+    if (found && found.id !== selected) select(found.id)
+    else if (mover && cell && !same(cell, mover.position)) {
+      moves.clearNote()
+      setChoice({ cell, mover: mover.id, revision })
+    } else if (chosen) setChoice(null)
+    else if (!cell) select(null)
+  }
   function onKey(event: KeyboardEvent) {
     if (event.ctrlKey || event.metaKey || event.altKey) return false
-    if (tile.steer(event, (pieces.find(p => p.id === selected) ?? pieces[0]).at)) return true
-    if (event.key === 'Enter' || event.key === 'Escape') {
-      pick(event.key === 'Enter' ? aim : null)
+    if (tile.steer(event, (mover ?? combatants[0]).position)) return true
+    if (event.key === 'Escape') {
+      pick(null)
+      return true
+    }
+    if (event.key === 'Enter') {
+      if (event.repeat) return true
+      if (chosen && (!aim || same(aim, chosen))) moves.confirm()
+      else if (aim) pick(aim)
       return true
     }
     return false
   }
 
+  function ruler() {
+    if (!mover) return aim ? place(aim) + (there ? ' · ' + there.label + '. Choose it to move it.' : '')
+      : 'Choose a creature on the map or in the list.'
+    const name = nameOf(mover.id)
+    if (moves.loading) return 'Checking where ' + name + ' can go…'
+    if (!target) return mover.remainingFeet ? 'Point at a tile, or focus the map and use the arrow keys.' : name + ' has no movement left.'
+    if (here) return name + ' is here, at ' + place(target) + '.'
+    if (cost !== undefined) return place(target) + ' costs ' + cost + ' ft. ' + (mover.remainingFeet - cost) + ' ft left after moving.'
+    if (!moves.range) return place(target)
+    const space = { at: target, sizeCells: size }
+    const met = pieces.filter(p => p.id !== mover.id && overlap(p, space)).map(p => p.label).join(' and ')
+    if (met) return canPass(moves.range, target) ? name + ' can pass through ' + met + ' at ' + place(target) + ' but cannot stop there.'
+      : met + (size > 1 ? ' is in the way at ' : ' is at ') + place(target) + '.'
+    if (!open(space)) return size > 1 ? name + ' needs clear floor under its whole space at ' + place(target) + '.'
+      : place(target) + ' has no clear floor to stand on.'
+    return place(target) + ' cannot be reached with ' + mover.remainingFeet + ' ft left.'
+  }
+
+  // Pointing at someone else shows their space. Otherwise show where the chosen creature would stand.
+  const aimed = there && there.id !== selected ? there : aim && { at: aim, sizeCells: size }
   return <div className="map-preview skirmish">
     <header>
       <div>
         <div className="eyebrow">SKIRMISH · MAP REVISION {view.sourceRevision}</div>
         <h1 ref={heading} tabIndex={-1}>{document.name}</h1>
       </div>
-      {levels.length > 1 && <FloorPicker levels={levels} level={tile.level} tavern={tavern} onChange={tile.changeLevel} />}
+      {levels.length > 1 && <FloorPicker levels={levels} level={level} tavern={tavern} onChange={tile.changeLevel} />}
     </header>
     <div className="walk-layout">
-      <SkirmishBoard document={document} level={tile.level} pieces={pieces} selected={selected}
-        aim={aim ? { at: there?.at ?? aim, sizeCells: there?.sizeCells ?? 1, blocked: false } : null}
+      <SkirmishBoard document={document} level={level} pieces={pieces} selected={selected}
+        aim={aimed && !same(aimed.at, chosen) ? { ...aimed, blocked: blocked && !chosen && !(there && there.id !== selected) } : null}
+        chosen={chosen && { at: chosen, sizeCells: size, blocked }}
         notice="Local skirmish" tool={{
-          label: 'Skirmish map. Arrows move the cursor along the grid, brackets change floor, Enter selects a creature and Escape clears the selection.',
-          hint: 'Arrows aim · [ ] floor · Enter selects · Esc clears',
+          label: 'Skirmish map. Arrows move the cursor along the grid, brackets change floor, Enter selects a creature or chooses its destination, and Enter again confirms the move. Escape cancels.',
+          hint: 'Arrows aim · [ ] floor · Enter selects, chooses, then confirms · Esc cancels',
+          overlay: moves.range && <RouteOverlay level={level} reachable={moves.range.reachable} passing={moves.range.passing}
+            path={moves.path} size={size} />,
           onHover: tile.onHover,
           onPick: cell => { tile.byPointer(); pick(cell) },
           onKey,
         }} />
-      <section className="walk-panel" aria-label="Creatures">
-        <h2>Creatures · {combatants.length}</h2>
-        <p className="walk-ruler" role="status" aria-label="Tile">
-          {aim ? tileName(aim, tavern) + (there ? ' · ' + there.label : '') : 'Choose a creature on the map or in this list.'}</p>
-        <ul className="skirmish-list">{combatants.map((c, i) => <li key={c.id}>
-          <button aria-pressed={selected === c.id} onClick={() => setSelected(selected === c.id ? null : c.id)}>
-            <Emblem emblem={c.emblem} />
-            <span>{pieces[i].label}<small>{side(c.kind)} · {c.sizeCells} × {c.sizeCells}</small>
-              <small>{tileName(c.position, tavern)}</small><small>{c.remainingFeet} of {c.speedFeet} ft left</small></span>
-          </button>
-        </li>)}</ul>
-        {error && <p role="alert">{error}</p>}
-        <div className="walk-actions">
-          <button disabled={busy} onClick={refresh}>{busy ? 'Refreshing…' : 'Refresh'}</button>
-          <button disabled={busy} onClick={prepare}>Set up another</button>
-        </div>
-        <small>Kept in memory. Another start or an API restart ends it.</small>
-      </section>
+      <div className="skirmish-side">
+        <section className="walk-panel" aria-label="Movement">
+          <p className="walk-budget" role="status" aria-label="Remaining movement">
+            {mover ? <><strong>{mover.remainingFeet} ft</strong> left for {nameOf(mover.id)}</> : 'No creature selected'}</p>
+          <p className="walk-ruler" role="status" aria-label="Path ruler">{ruler()}</p>
+          {moves.path && <ol className="walk-path" aria-label="Route">
+            {moves.path.map(p => <li key={coord(p.cell)}>
+              <span>{place(p.cell)}{moves.range && canPass(moves.range, p.cell) && ' · passing through'}</span><span>{p.costFeet} ft</span>
+            </li>)}
+          </ol>}
+          {moves.error && <p role="alert">{moves.error.message}</p>}
+          <div className="walk-actions">
+            <button className="gold" aria-disabled={!chosen || !moves.ready} onClick={() => { if (chosen) moves.confirm() }}>
+              {moves.moving ? 'Moving…' : chosen && cost !== undefined ? 'Confirm move · ' + cost + ' ft' : 'Choose a tile to move'}
+            </button>
+            <button aria-disabled={!chosen || moves.busy} onClick={() => { if (!moves.busy) setChoice(null) }}>Cancel</button>
+          </div>
+          {/* The buttons and this region stay mounted, so focus survives a move and the result is announced. */}
+          <p role="status" aria-label="Last move">{moves.note?.tone === 'status' && moves.note.text}</p>
+          {moves.note?.tone === 'alert' && <p role="alert">{moves.note.text}</p>}
+          {error && <p role="alert">Cannot check the latest positions. {error}</p>}
+          {!!moves.range?.passing.length && <small>Outlined tiles can be passed through. A move cannot end there.</small>}
+          {size > 1 && <small>Large creature: point where its top corner should go, as seen before turning the camera. The outline shows its whole space.</small>}
+        </section>
+        <section className="walk-panel" aria-label="Creatures">
+          <h2>Creatures · {combatants.length}</h2>
+          <ul className="skirmish-list">{combatants.map((c, i) => <li key={c.id}>
+            <button aria-pressed={selected === c.id} disabled={moves.moving} onClick={() => select(selected === c.id ? null : c.id)}>
+              <Emblem emblem={c.emblem} />
+              <span>{pieces[i].label}<small>{side(c.kind)} · {c.sizeCells} × {c.sizeCells}</small>
+                <small>{place(c.position)}</small><small>{c.remainingFeet} of {c.speedFeet} ft left</small></span>
+            </button>
+          </li>)}</ul>
+          <div className="walk-actions">
+            <button disabled={moves.busy} onClick={moves.refresh}>{busy ? 'Refreshing…' : 'Refresh'}</button>
+            <button disabled={moves.busy} onClick={prepare}>Set up another</button>
+          </div>
+          <small>Movement does not refill yet. Another start or an API restart ends the skirmish.</small>
+        </section>
+      </div>
     </div>
   </div>
 }

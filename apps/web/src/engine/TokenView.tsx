@@ -50,7 +50,7 @@ export function TokenView({
     if (!group.current) return
     group.current.userData = hidden || waiting.current.length
       ? { gameplay: 'ignore' }
-      : { gameplay: 'token', tokenId: token.id, cell: token.cell }
+      : { gameplay: 'token', tokenId: token.id, cell: token.cell, size }
   }
   useLayoutEffect(tag)
   useEffect(() => {
