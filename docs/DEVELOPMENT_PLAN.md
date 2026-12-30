@@ -72,12 +72,12 @@ Profiles need stable identity, ownership, typed abilities, resistances, speeds, 
 
 ## M4 — movement & elevation (weeks 7–8)
 
-**Next milestone.** Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
+**M4.1 implemented.** See [the terrain graph and stair checks](M4_MOVEMENT.md). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
 
 | Step | Codex | Cursor | Evidence |
 | --- | --- | --- | --- |
 | M4.1 | Build deterministic surface adjacency and footprint tests in grid-engine. Convert validated terrain outside the pure grid crate. | Review the floor selector and camera picking. Prepare overlay tests using approved fixtures. | Cardinal movement costs 5 feet. A wall or closed door blocks its edge. A void or stacked floor creates no implicit route. Stairs link their authored endpoints. |
-| M4.2 | Add weighted path costs, reachable cells and authoritative budget checks. Resolve the pending diagonal and slope cost decisions before finalizing the contract. | Render confirmed costs, reachable highlights and a ruler with keyboard feedback. | The server and overlay agree across rotated and stacked views. Invalid moves leave the remaining budget unchanged. |
+| M4.2 | Add weighted path costs, reachable cells and authoritative budget checks. Apply ADR-011 and ADR-025 to the generated contract. | Render confirmed costs, reachable highlights and a ruler with keyboard feedback. | The server and overlay agree across rotated and stacked views. Invalid moves leave the remaining budget unchanged. |
 | M4.3 | Combine terrain and combatant snapshots with occupancy, movement types and explicit overrides. | Animate only accepted paths, show remaining movement and recover after a rejected command. | Test split movement, blocked large footprints, the balcony route and a stale client. |
 
 A: weighted graph/Dijkstra reachable area, A* or Dijkstra destination routing with admissible heuristic if used; edge blockers, difficult terrain, occupied footprints, stairs, configurable diagonal rules; validated action budget, teleport, forced movement, flight layer model.

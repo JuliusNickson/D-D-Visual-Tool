@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M3 character profiles](M3_PROFILES.md) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M4 movement and elevation](M4_MOVEMENT.md) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 Maps supports layered editing, recovery, portable files and a read-only test encounter. Live movement still uses the separate demo room. The Profiles page stores reusable player and enemy definitions and offers independent practice HP.
 
@@ -101,23 +101,21 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M3.3 — independent combatants
 
-The [practice walkthrough](M3_PROFILES.md#practice) completes the M3 acceptance check. The API owns one temporary pair, separate from the map test encounter and the live demo. It accepts a final damage amount, with no automatic combat rules. The profile stays reusable.
+**Merged via [PR #15](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/15).** The [practice walkthrough](M3_PROFILES.md#practice) completes the M3 acceptance check. The API owns one temporary pair, separate from the map test encounter and the live demo. It accepts a final damage amount, with no automatic combat rules. The profile stays reusable.
 
 - Saved the example hound with 24 maximum HP. After 7 damage A had 17 HP and B retained 24. Reloading the profile preserved its original maximum. Changing the source to 31 left both practice instances intact. Restarting practice created a new pair with 31 HP each.
 - Rust formatting, Clippy, 29 workspace tests and five PostgreSQL integration tests passed. Concurrent damage carrying the same revision succeeded only once. An invalid target, stale source or unauthorized request left the active pair unchanged.
 - Web lint, type checking, 69 unit tests and production build passed with the existing battlefield size warning. Browser checks included a 375-pixel view and damage beyond remaining HP.
 - The fresh API browser run passed 17 tests including shared movement and rejoin. It skipped nine PostgreSQL scenarios. The separate database run passed 21 Maps and Profiles tests including those nine. See the [reproduction steps](../README.md#live-browser-checks).
 
-## M4.1 — picking and overlay review (web part only)
+## M4.1 — terrain and picking
 
-**On `feature/m4-1-picking-overlays`, not merged.** M4.1 stays open until the Rust movement graph and footprint checks exist. No Rust, protocol or dependency changes.
+**Web changes merged at `5130818` via [PR #16](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/16).** Cursor fixed stale hover after camera turns and wheel zoom. [Browser tests](../apps/web/tests/stacked-picking.spec.ts) cover picking and outlines at (8, 3) on the ground and balcony in both camera modes through four quarter turns. With all floors shown, the balcony covers the ground. HTML name labels can overlap outlines.
 
-- The floor selector and camera picking resolve (8,3) at 0 and 10 feet in isometric and top-down views through all four quarter turns. The selection outline lands on the picked tile each time. With All floors shown, the balcony covers that ground cell, so choose Ground to pick it.
-- Fixed a stale hover in the [battlefield](../apps/web/src/engine/Battlefield.tsx). Rotating or zooming under a still pointer left the old tile highlighted while a click selected a different one. The hover now follows the camera. Both regression tests fail without the fix.
-- Web lint, type checking, 69 unit tests and the production build passed with the existing battlefield size warning.
-- Default Playwright passed 20 tests and skipped 11. A fresh in-memory API on separate loopback ports passed 22, including the handshake and shared movement, and skipped the nine PostgreSQL scenarios. Those nine and the Rust checks were not run.
-- Known limit: map name labels are drawn above the canvas and can cover part of a neighboring tile’s outline, such as Lookout over (8,3) after one top-down turn.
+The [walking graph](M4_MOVEMENT.md) uses validated support, prop footprints, blocking edges and explicit two-way slopes. Tests cover 1–4 cell widths, corner clipping, voids, independent stacked levels, extreme coordinates and both Lantern Tavern flights. The accepted costs are 5 ft for a horizontal step including a diagonal and 5 ft per square traveled on a flight.
+
+- Local verification passed formatting, Clippy, 35 Rust tests and five additional PostgreSQL checks. Web lint, type checking, 69 unit tests and production build passed with the existing size warning.
 
 ## Next task
 
-Continue [M4.1 — movement and elevation](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). Codex owns the logical graph and footprint checks in grid-engine. Start with the Lantern Tavern stairs and balcony. Keep proposed diagonal and slope costs explicit until agreed. Cursor’s [route and reachable-cell overlays](CURSOR_HANDOFF.md#next-web-work--m4-movement) wait for the generated path contract.
+Start [M4.2](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). Codex owns weighted routing, reachable cells, budget checks and the generated preview contract. Cursor then owns [route highlights and a keyboard-accessible ruler](CURSOR_HANDOFF.md#next-web-work--m4-movement). Preserve the separate M1 demo and read-only M2 viewer.

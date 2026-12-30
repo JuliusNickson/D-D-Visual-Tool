@@ -1,5 +1,6 @@
 pub mod library;
 pub mod room;
+pub mod terrain;
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},

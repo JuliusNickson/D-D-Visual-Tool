@@ -52,6 +52,28 @@ pub enum Warning {
 pub struct ValidatedTemplate {
     pub document: MapTemplate,
     pub warnings: Vec<Warning>,
+    // Authoring geometry captured at validation time. Never serialized.
+    walkable: BTreeSet<MapCell>,
+    barriers: BTreeSet<Boundary>,
+    links: BTreeMap<MapCell, Vec<MapCell>>,
+}
+
+impl ValidatedTemplate {
+    pub fn walkable_cells(&self) -> impl Iterator<Item = MapCell> + '_ {
+        self.walkable.iter().copied()
+    }
+
+    pub fn blocking_edges(&self) -> impl Iterator<Item = (MapCell, MapCell)> + '_ {
+        self.barriers.iter().copied()
+    }
+
+    /// One pair per validated flight, ordered from the lower to the upper landing.
+    pub fn slopes(&self) -> impl Iterator<Item = (MapCell, MapCell)> + '_ {
+        self.links.iter().flat_map(|(&from, ends)| {
+            ends.iter()
+                .filter_map(move |&to| (from.z < to.z).then_some((from, to)))
+        })
+    }
 }
 
 fn clean(value: &mut String, limit: usize, path: &str) -> Result<(), Issue> {
@@ -231,22 +253,24 @@ fn validate(mut doc: MapTemplate) -> Result<ValidatedTemplate, Issue> {
             return Err(Issue::new(path, Occupied));
         }
     }
-    let warnings = connectivity(floors, &props, &starts, &barriers, &links);
+    floors.retain(|c| !props.contains(c));
+    let warnings = connectivity(floors.clone(), &starts, &barriers, &links);
     Ok(ValidatedTemplate {
         document: doc,
         warnings,
+        walkable: floors,
+        barriers,
+        links,
     })
 }
 
 // Static authoring hints only. Count regions without assuming diagonals or climbing.
 fn connectivity(
     mut remaining: BTreeSet<MapCell>,
-    props: &BTreeSet<MapCell>,
     starts: &BTreeSet<MapCell>,
     barriers: &BTreeSet<Boundary>,
     links: &BTreeMap<MapCell, Vec<MapCell>>,
 ) -> Vec<Warning> {
-    remaining.retain(|c| !props.contains(c));
     let mut areas = 0;
     let mut started = 0;
     while let Some(seed) = remaining.pop_first() {

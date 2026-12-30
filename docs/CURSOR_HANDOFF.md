@@ -4,10 +4,10 @@ Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs bef
 
 ## Next web work — M4 movement
 
-Follow the [M4 sequence](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). Codex starts with deterministic movement and footprint checks. Coordinate the Rust fixtures before implementing networked path previews.
+Follow the [M4 sequence](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). The [walking graph and confirmed costs](M4_MOVEMENT.md) are in Rust. Keep the web preview aligned with the generated contract.
 
-1. **Done on `feature/m4-1-picking-overlays`.** Reviewed [the current renderer](../apps/web/src/engine/Battlefield.tsx), [camera](../apps/web/src/engine/TacticalCamera.tsx) and active-level picking. The hover now follows camera turns and zoom under a still pointer. Preserve the current editor controls.
-2. **Done on the same branch.** [Stacked picking tests](../apps/web/tests/stacked-picking.spec.ts) select and outline (8,3) on Lantern Tavern at 0 and 10 feet in both views through four quarter turns. Selecting a floor cannot imply that it is reachable.
+1. **Merged in [PR #16](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/16).** Reviewed [the current renderer](../apps/web/src/engine/Battlefield.tsx), [camera](../apps/web/src/engine/TacticalCamera.tsx) and active-level picking. The hover now follows camera turns and zoom under a still pointer. Preserve the current editor controls.
+2. **Covered by PR #16.** [Stacked picking tests](../apps/web/tests/stacked-picking.spec.ts) select and outline (8,3) on Lantern Tavern at 0 and 10 feet in both views through four quarter turns. Selecting a floor cannot imply that it is reachable.
 3. **Waiting for Codex.** Once a generated path contract exists, draw the route and reachable cells from logical coordinates. Show cost in feet and provide text feedback for a rejected destination. Let Rust decide legality and remaining movement. Keep the M1 shared Scout demo working.
 
 ## Profiles regression checks
