@@ -1,9 +1,10 @@
-//! Infrastructure-free logical coordinates. Cardinal movement on a flat surface.
+//! Infrastructure-free logical coordinates. The M1 battlefield stays independent of layered terrain.
+pub mod surface;
 use serde::{Deserialize, Serialize};
 
 pub const FEET_PER_CELL: u32 = 5;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct GridPosition {
     pub x: i32,
     pub y: i32,

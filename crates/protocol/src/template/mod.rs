@@ -7,7 +7,7 @@ mod library;
 pub use library::*;
 mod tavern;
 mod validation;
-pub use tavern::tavern_typescript;
+pub use tavern::{lantern_tavern, tavern_typescript};
 pub use validation::{parse_template, Issue, Problem, ValidatedTemplate, Warning, MAX_BYTES};
 
 #[cfg(test)]

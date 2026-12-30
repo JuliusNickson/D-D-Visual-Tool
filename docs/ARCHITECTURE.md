@@ -58,6 +58,8 @@ Render positions in Three.js as (x+0.5, z, y+0.5) world units for cell-centered 
 
 Use bounded maps initially (e.g. 40 x 40, z from -4 to +8), signed coordinates as appropriate, and validate all imported positions and object footprints. The editor exposes layer selection. Never infer gameplay collisions from decorative mesh geometry.
 
+The [M4 movement adapter](M4_MOVEMENT.md) converts validated template geometry into a deterministic grid-engine graph. The validator supplies the same barriers and prop-free cells used by editor connectivity hints. The walking graph applies footprint and diagonal rules. The grid crate has no dependency on authoring documents or mesh data.
+
 ## 5. Domain entities and lifecycle
 | Entity | Key fields |
 | --- | --- |

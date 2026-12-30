@@ -14,7 +14,7 @@ Adopted decisions guide implementation. Prototype decisions apply only to the na
 | ADR-008 | External Aurora/Obsidian references, no assumed API | Adopted | Avoids unnecessary character/lore scope |
 | ADR-009 | Logical object state changes, no rigid-body destruction | Adopted | Deterministic combat |
 | ADR-010 | MVP is 2014/2024-neutral; choose edition/profile before automation | Pending | Rule differences must be explicit |
-| ADR-011 | Square diagonal movement default: one cell per step, selectable variants later | Proposed | Simple; confirm table preference |
+| ADR-011 | M4 horizontal diagonals cost 5 ft and require both routes around the corner clear | Adopted | Table preference confirmed 2026-12-30. Check the entire token footprint. |
 | ADR-012 | Auth provider and player invitation scheme | Pending | Decide after local prototype; never ship anonymous write access |
 | ADR-013 | Hosting, database backups and asset storage provider | Pending | Cost and region unknown |
 | ADR-014 | Asset palette and target model budget | Proposed | Validate with a sample scene |
@@ -28,6 +28,7 @@ Adopted decisions guide implementation. Prototype decisions apply only to the na
 | ADR-022 | M2 D4 · One explicitly enabled, loopback-only DM library backed by PostgreSQL | Adopted | Support local authoring while keeping editor access separate from the shared demo. |
 | ADR-023 | M2 D5 · Manual Save and Save As with revision checks, automatic browser-local draft recovery and session undo | Adopted | Recover interrupted work without silently overwriting saved templates. |
 | ADR-024 | M2 D6 · Create independent in-memory encounter copies from saved map revisions | Adopted | Prove terrain isolation before durable encounter storage. |
+| ADR-025 | Stairs and ramps cost 5 ft per horizontal square traveled in either direction | Adopted | Table preference confirmed 2026-12-30. Each current flight spans two squares, so charge 10 ft without a vertical surcharge. |
 
 The [M2 specification](M2_MAP_EDITOR.md#approved-decisions) defines the scope and acceptance checks for ADR-019–024. The [draft recovery requirements](M2_MAP_EDITOR.md#automatic-draft-recovery) apply to new, imported and previously saved maps.
 
