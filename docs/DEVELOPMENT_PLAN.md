@@ -72,7 +72,7 @@ Profiles need stable identity, ownership, typed abilities, resistances, speeds, 
 
 ## M4 — movement & elevation (weeks 7–8)
 
-**M4.1 and M4.2 complete. The M4.3 path animation is merged. The skirmish API combines saved maps, saved profiles, footprints and occupancy. A screen places creatures, moves them and logs DM overrides. The server previews and commits teleport, forced movement and flight. Cursor owns the remaining [skirmish controls](CURSOR_HANDOFF.md#special-movement-controls).** Keep the [walking exercise](M4_MOVEMENT.md#m42-walking-exercise) covered by the [web regression checks](CURSOR_HANDOFF.md#movement-regression-checks). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
+**M4 complete.** The skirmish screen combines saved maps and profiles with occupancy, walking, flight, teleport, forced movement and logged overrides. Keep the [walking exercise](M4_MOVEMENT.md#m42-walking-exercise) covered by the [web regression checks](CURSOR_HANDOFF.md#movement-regression-checks). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
 
 | Step | Codex | Cursor | Evidence |
 | --- | --- | --- | --- |
@@ -85,7 +85,9 @@ B: reachable overlay, path ruler, target highlighting, elevation marker, path an
 Gate: movement budget correct after split moves; inaccessible path rejected, stairs work; large creature can't squeeze through blocked space; camera rotation doesn't change selection. DM override explicit and audited.
 
 ## M5 — initiative & combat (weeks 9–10)
-A: encounter phases, initiative stable ties/manual order, resource reset, HP/temp HP/damage/healing/resistances, injected dice RNG, actions/bonus/reaction usage, manual adjudication, event audit and snapshots.
+1. **M5.1 — combat core.** Manual initiative and stable ties, encounter phases, round advancement, independent movement refills, action, bonus action and reaction use.
+2. **M5.2 — saved combat.** Capture a fresh roster and terrain, persist the initial snapshot and every accepted transition with an audit event, and expose revision-checked DM commands. Test restart and concurrent requests. Add the initiative ribbon and turn controls against the generated contract.
+3. **M5.3 — resolution.** HP, temporary HP, damage, healing, resistances, defeat, injected dice rolls and logged DM edits. Verify the two-round gate with the UI.
 B: encounter prep, initiative ribbon, health/status inspector, action controls, dice results, combat log, skip/end turn buttons and DM overrides.
 Gate: two-round combat can be run, including an out-of-turn reaction, healing, defeat, and DM edit. Persist every accepted transition; reject an unauthorized command.
 

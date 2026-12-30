@@ -2,15 +2,13 @@
 
 Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as a regression test.
 
+## M5 — initiative and combat
+
+Keep the local DM skirmish available as movement practice. M5 starts with Rust initiative and turn rules. When the persistence and API contract is available, add manual initiative entry, a numbered order with the active creature and round, pause, resume, end turn and end combat. Show action, bonus action and reaction separately. Use only server-confirmed balances. Test keyboard focus, phone layouts, stale tabs and reconnect before marking the screen ready.
+
 ## Special movement controls
 
-**Next task for Cursor on `/battlefield/skirmish`.** The [server contract](M4_MOVEMENT.md#special-movement) and [generated types](../shared/protocol.ts) are ready. The [browser contract test](../apps/web/tests/skirmish.spec.ts) calls the editor directly. Add visible controls and test them through the UI. Keep the existing walking, DM override and recovery flows usable.
-
-1. In [Overview](../apps/web/src/features/skirmish/Overview.tsx) show walking and flight remaining separately, including a clear state for creatures without flight. Keep **DM override** separate. Its movement adjustment changes walking alone.
-2. Extend [useMoves](../apps/web/src/features/skirmish/useMoves.ts) with explicit modes. For **Teleport**, ask for a range in feet and a destination. For **Push**, select the affected creature, a grid direction and a distance in 5 ft steps. Preview with `localEditor` using the current revision. Show the actual destination and distance, including `stoppedEarly`. Require confirmation before sending the same intent. Neither command spends movement.
-3. For **Fly**, use `/flight/range`, `/flight/preview` and `/flight/move`. Extend the [roster validators](../apps/web/src/features/skirmish/roster.ts) for each response. The walking checks assume support. Flight may use `passing` air waypoints without floor. Validate their footprint within the board and z = −4 through 8. Only `reachable` cells are legal landings. Match cumulative costs to the server range and check that only the mover’s flight balance decreases.
-4. Discard previews on a new selection, mode, intent or revision. Place a confirmed teleport directly. Animate a push only up to its actual stop and a flight along its accepted path. Respect reduced motion. A 422 keeps the previous state. Reload after 412 or a lost reply without replaying or resending a command.
-5. Add keyboard, narrow-screen and real API tests. Cover a partial push, a blocked first step, teleport range, an unsupported landing, an air waypoint, switching modes after spending, stale responses and cancellation. Verify an unchanged override log. Run the [browser checks](../README.md#live-browser-checks) and update [project status](PROJECT_STATUS.md#next-task).
+The [skirmish screen](M4_MOVEMENT.md#skirmish-screen) uses [MovementControls](../apps/web/src/features/skirmish/MovementControls.tsx), [useMoves](../apps/web/src/features/skirmish/useMoves.ts) and [runtime validation](../apps/web/src/features/skirmish/roster.ts). Preserve the [browser tests](../apps/web/tests/skirmish.spec.ts) for keyboard flight, teleport range, an interrupted push, cancellation, stale previews and lost replies. Never animate an unconfirmed path or charge walking for flight. DM overrides stay separate.
 
 ## Movement regression checks
 
