@@ -23,3 +23,50 @@ Use the [validated tavern](../crates/protocol/src/template/tavern.rs) and [stack
 | (8, 8, 0) | (8, 7, 0) | Reserved run, no landing |
 
 For the graph and real template adapter run `cargo test --locked -p grid-engine surface` and `cargo test --locked -p server terrain`. Run `npm --prefix apps/web run test:e2e -- stacked-picking.spec.ts` for the two camera modes and four quarter turns.
+
+## M4.2 walking exercise
+
+The [route finder](../crates/grid-engine/src/surface/routes.rs) uses Dijkstra search bounded by the remaining allowance. It breaks equal costs by logical (x, y, z) order and keeps the first equal predecessor. Each [walk turn](../crates/combat-core/src/walking.rs) owns the terrain, position, footprint, remaining feet, revision and current route tree. A preview reads that tree. A move validates the revision and destination, computes the next range, then replaces all affected state together. Two clients submitting the same revision can spend movement only once.
+
+Difficult terrain doubles the cost of entering a newly covered difficult square. A large token pays once per step even if it enters multiple difficult squares. Keeping a square covered does not charge it again. The Rust graph supports this overlay. The current map format has no difficulty field and the bundled tavern uses normal terrain.
+
+### Try the API
+
+Start a fresh local API from the repository root with `DATABASE_URL` unset. The exercise uses the existing [local DM session](../README.md#local-dm-library). Keep the API and Vite on loopback. PostgreSQL is optional. The web overlay is the next task.
+
+```sh
+VTT_LOCAL_EDITOR=1 cargo run --locked -p server
+```
+
+In another terminal, after installing web dependencies and Playwright Chromium, run the [browser contract test](../apps/web/tests/walking-contract.spec.ts). It starts Vite if needed. Starting a walk replaces the previous exercise in this API process.
+
+```sh
+VTT_EXPECT_WALKS=1 npm --prefix apps/web run test:e2e -- walking-contract.spec.ts
+```
+
+In PowerShell, set `$env:VTT_LOCAL_EDITOR = '1'` in the API shell and `$env:VTT_EXPECT_WALKS = '1'` in the test shell before running the same commands without their leading flags.
+
+### Contract
+
+Import the generated [walk types](../shared/protocol.ts). Use the [existing editor transport](../apps/web/src/services/localEditor.ts) for every request. These [routes](../crates/server/src/library/walks.rs) are available only to the enabled local DM. They share no state with the M1 room, read-only M2 comparison or M3 HP exercise. There is one transient walk per API process across tabs. A restart clears it. Start only on explicit user action.
+
+| Request | JSON and preconditions | Response |
+| --- | --- | --- |
+| `POST /api/v1/walks` | `{"scenario":"lantern_tavern"}` | 201 · `WalkView` for one 1×1 walker at (8, 8, 0) with 30 ft, revision 1 |
+| `GET /api/v1/walks/{id}` | No body | 200 · latest `WalkView` |
+| `POST /api/v1/walks/{id}/preview` | `{"destination":{"x":8,"y":3,"z":2}}` and current revision | 200 · `WalkPreview` with the same id and revision, no movement spent |
+| `POST /api/v1/walks/{id}/move` | Same destination body and current revision | 200 · `WalkAccepted` with the confirmed path and a new `view` |
+
+Pass the revision as the fourth argument to the editor request function. It sends a quoted `If-Match` header. The response ETag is the quoted current revision, including `view.revision` on a successful move. The body limit is 1 KiB. Clients send only the destination. Rust determines the route, cost and new allowance.
+
+- `view.reachable` contains each legal destination once with its minimum `costFeet`. It excludes the origin. At zero remaining feet it is empty.
+- Check both floors at (8, 3) from the starting position. Reaching Ground at z = 0 costs 30 ft because the ground route detours around the reserved run. Reaching Balcony at z = 2 costs 25 ft by stairs.
+- `path` includes the starting square at cost zero. Each point carries cumulative `costFeet` for that request. Use the last point for the ruler. For the balcony example above the values are **0, 10, 20, 25**. Confirmation leaves **5 ft**. A further move to (9, 3, 2) spends the remainder.
+- Validate responses at runtime. Ignore late previews for a previous destination, walk ID or revision. A camera or floor change can hide a point visually without changing its identity, route or cost.
+- A 422 rejection covers blocked, unsupported, unchanged and over-budget destinations. Keep the last confirmed view. On 412 fetch the latest view and clear pending previews. On 404 check local access or offer an explicit restart. For a dropped move response, read the current view before retrying. Missing revision returns 428. Malformed requests return 400 and oversized bodies return 413.
+
+Use `cargo test --locked -p server --test library walks::` to test real handlers without a database. Regenerate TypeScript from the workspace root with `cargo run --locked -p protocol --bin export-contract`.
+
+### Remaining scope
+
+M4.2 still needs the visible ruler, reachable highlights, keyboard interaction and browser checks across rotated and stacked views. M4.3 will integrate saved terrain and combatant snapshots, occupancy and other modes, explicit overrides and animation of confirmed movement. Keep future player projections separate from this local DM exercise.

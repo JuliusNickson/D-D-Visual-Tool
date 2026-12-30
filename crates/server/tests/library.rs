@@ -411,3 +411,6 @@ async fn test_encounter_freezes_one_revision_until_successful_replacement() {
 
 #[path = "library/profiles.rs"]
 mod profiles;
+
+#[path = "library/walks.rs"]
+mod walks;

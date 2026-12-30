@@ -1,5 +1,7 @@
 //! Walking on a sparse set of supported cells. Missing levels and holes have no edges.
+mod routes;
 use crate::{GridPosition as Cell, FEET_PER_CELL};
+pub use routes::{Routes, Waypoint};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +42,7 @@ pub struct InvalidFlight {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct SurfaceGraph {
     cells: BTreeSet<Cell>,
+    difficult: BTreeSet<Cell>,
     barriers: BTreeSet<(Cell, Cell)>,
     slopes: BTreeMap<Cell, BTreeSet<Cell>>,
 }

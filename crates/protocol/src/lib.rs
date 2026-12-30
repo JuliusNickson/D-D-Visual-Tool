@@ -1,6 +1,7 @@
 //! Public wire contracts for health, connectivity and the local demo.
 pub mod profile;
 pub mod template;
+pub mod walking;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use uuid::Uuid;
@@ -168,6 +169,7 @@ pub fn typescript() -> String {
     }
     source.push_str(&template::declarations());
     source.push_str(&profile::declarations());
+    source.push_str(&walking::declarations());
     source
 }
 

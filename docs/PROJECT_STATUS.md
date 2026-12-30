@@ -112,10 +112,18 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 **Web changes merged at `5130818` via [PR #16](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/16).** Cursor fixed stale hover after camera turns and wheel zoom. [Browser tests](../apps/web/tests/stacked-picking.spec.ts) cover picking and outlines at (8, 3) on the ground and balcony in both camera modes through four quarter turns. With all floors shown, the balcony covers the ground. HTML name labels can overlap outlines.
 
-The [walking graph](M4_MOVEMENT.md) uses validated support, prop footprints, blocking edges and explicit two-way slopes. Tests cover 1–4 cell widths, corner clipping, voids, independent stacked levels, extreme coordinates and both Lantern Tavern flights. The accepted costs are 5 ft for a horizontal step including a diagonal and 5 ft per square traveled on a flight.
+**Rust changes merged at `15f30de` via [PR #17](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/17).** The [walking graph](M4_MOVEMENT.md) uses validated support, prop footprints, blocking edges and explicit two-way slopes. Tests cover 1–4 cell widths, corner clipping, voids, independent stacked levels, extreme coordinates and both Lantern Tavern flights. The accepted costs are 5 ft for a horizontal step including a diagonal and 5 ft per square traveled on a flight.
 
 - Local verification passed formatting, Clippy, 35 Rust tests and five additional PostgreSQL checks. Web lint, type checking, 69 unit tests and production build passed with the existing size warning.
+- The fresh API run passed 22 browser checks and skipped nine database workflows. The disposable PostgreSQL run passed all 26 Maps, Profiles and picking checks including those nine.
+
+## M4.2 — walking routes and budget
+
+**Rust and generated contract implemented. Web overlay pending.** The [local DM exercise](M4_MOVEMENT.md#m42-walking-exercise) starts one 30 ft walker at the foot of the stairs. The server calculates weighted paths, reachable destinations and remaining movement. At (8, 3), the balcony costs 25 ft and the ground costs 30 ft. Stale, duplicate and invalid moves cannot spend movement. Replacing a walk leaves saved data and the shared room alone.
+
+- Formatting, Clippy, 44 Rust tests, five PostgreSQL integration tests, web lint, type checking, 69 unit tests and the production build passed. The existing battlefield bundle warning remains.
+- A [browser contract test](../apps/web/tests/walking-contract.spec.ts) used the real editor transport with the Rust API and no database. The fresh demo API run passed 22 checks and skipped the ten editor-only cases. The exercise has no visible UI yet.
 
 ## Next task
 
-Start [M4.2](DEVELOPMENT_PLAN.md#m4--movement--elevation-weeks-78). Codex owns weighted routing, reachable cells, budget checks and the generated preview contract. Cursor then owns [route highlights and a keyboard-accessible ruler](CURSOR_HANDOFF.md#next-web-work--m4-movement). Preserve the separate M1 demo and read-only M2 viewer.
+**Cursor owns the [M4.2 ruler and reachable highlights](CURSOR_HANDOFF.md#next-web-work--m4-movement).** Use the [walk API](M4_MOVEMENT.md#contract) and [generated types](../shared/protocol.ts). Keep the M1 demo separate and the M2 test viewer read-only. Codex reviews the overlay against the two-floor example before M4.3 combines saved map and combatant snapshots.

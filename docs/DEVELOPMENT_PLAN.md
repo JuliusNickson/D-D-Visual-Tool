@@ -72,7 +72,7 @@ Profiles need stable identity, ownership, typed abilities, resistances, speeds, 
 
 ## M4 — movement & elevation (weeks 7–8)
 
-**M4.1 implemented.** See [the terrain graph and stair checks](M4_MOVEMENT.md). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
+**M4.1 complete. M4.2 server and generated contract implemented.** Cursor owns the [web acceptance check](CURSOR_HANDOFF.md#next-web-work--m4-movement). See [the walking exercise](M4_MOVEMENT.md#m42-walking-exercise). Use [movement rules](GAME_RULES.md#grid-distance-and-movement) and the verified tavern layout. Keep the M1 demo protocol stable.
 
 | Step | Codex | Cursor | Evidence |
 | --- | --- | --- | --- |

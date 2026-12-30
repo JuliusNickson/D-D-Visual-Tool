@@ -60,6 +60,8 @@ Use bounded maps initially (e.g. 40 x 40, z from -4 to +8), signed coordinates a
 
 The [M4 movement adapter](M4_MOVEMENT.md) converts validated template geometry into a deterministic grid-engine graph. The validator supplies the same barriers and prop-free cells used by editor connectivity hints. The walking graph applies footprint and diagonal rules. The grid crate has no dependency on authoring documents or mesh data.
 
+The [M4.2 exercise](M4_MOVEMENT.md#m42-walking-exercise) is a separate in-memory turn behind the local editor guard. The server serializes requests to the active walk, projects only the bundled scenario and its reachable cells, and rejects stale revisions. The combat core holds the authoritative range for the current position. Preview and commit consult the same route tree. Rebuild the tree after each confirmed move and whenever movement rules or terrain eventually change.
+
 ## 5. Domain entities and lifecycle
 | Entity | Key fields |
 | --- | --- |
