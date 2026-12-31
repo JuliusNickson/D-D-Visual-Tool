@@ -210,6 +210,10 @@ Formatting, Clippy, 90 workspace tests and nine isolated PostgreSQL 16 tests pas
 
 [Typed damage and outcomes](M5_COMBAT.md#typed-damage-and-outcomes) are available in saved combat. The profile editor supports all three defense lists. The API accepts mixed hits, keeps manual final damage separate and saves zero-HP decisions. Old profiles and saves load without a migration. The [API checks](../crates/server/tests/library/combat_api.rs) include source deletion, retry, immunity and stale decisions. The [phone test](../apps/web/tests/combat.spec.ts) covers grouped damage, reload and healing a defeated creature.
 
+## M5.3c — dice, DM edits and saved combat
+
+**On `feature/m5-3c-combat-rolls` based on `8a1e084`.** The [local DM API](M5_COMBAT.md#dice-and-dm-edits) adds server rolls with optional typed damage and reasoned HP corrections. Identical retries return the original outcome with the latest view. Both existing damage paths and zero-HP decisions remain available. No migration or UI change.
+
 ## Next task
 
-**M5.3c — dice, DM edits and saved combat.** Inject server rolls, require reasons for DM overrides, extend the existing health API with roll results, and regenerate TypeScript. Verify retries cannot reroll or apply damage twice. See the [M5 plan](DEVELOPMENT_PLAN.md#m53--combat-resolution).
+**M5.3d — combat controls and log.** After integrating M5.3c, follow the [Cursor handoff](CURSOR_HANDOFF.md) for dice results, corrections and the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution). Coordinate a DM-only history projection for log recovery.

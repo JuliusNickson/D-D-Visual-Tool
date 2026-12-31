@@ -10,7 +10,7 @@ The [Combat screen](../apps/web/src/features/combat/Combat.tsx) uses the [saved 
 
 [Health](../apps/web/src/features/combat/Health.tsx) uses the inspected combatant ID. Keep final damage separate from typed damage so modifiers apply only once. Display confirmed totals and keep downed tokens selectable.
 
-[Typed damage and outcomes](M5_COMBAT.md#typed-damage-and-outcomes) use the saved combat contract. Keep the profile defense lists independent. Preserve the mixed-hit phone test, zero-HP decisions and the two-copy recovery test. Use the M5.3c contract for dice results, a combat log and overrides with a required reason when available. Keep rolls and rule calculations in Rust. Complete the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution).
+[Typed damage and outcomes](M5_COMBAT.md#typed-damage-and-outcomes) use the saved combat contract. Keep the profile defense lists independent. Preserve the mixed-hit phone test, zero-HP decisions and the two-copy recovery test. Use [the M5.3c contract](M5_COMBAT.md#dice-and-dm-edits) for rolls and HP corrections. Retain and validate `CombatReceipt.outcome` alongside the confirmed view. Deduplicate by combat ID and accepted revision. Retry an uncertain command with its original request ID, body and revision. A targeted roll already applies damage. Coordinate a filtered history endpoint with Codex for log recovery after refresh. The current GET returns only the view. Keep rolls and rule calculations in Rust. Complete the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution).
 
 ## Special movement controls
 

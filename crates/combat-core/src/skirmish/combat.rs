@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 
 mod damage;
-pub use damage::{DamageComponent, DamageKind, Defenses, MAX_DAMAGE_COMPONENTS};
+pub use damage::{DamageComponent, DamageKind, Defenses, Dice, Roll, MAX_DAMAGE_COMPONENTS};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
@@ -84,6 +84,10 @@ pub enum HealthChange {
     /// Final, already adjudicated amount.
     Damage(u32),
     TypedDamage(Vec<DamageComponent>),
+    Override {
+        hp: HitPoints,
+        reason: String,
+    },
     Heal(u32),
     ReplaceTemporary(u32),
 }
@@ -114,6 +118,13 @@ impl HitPoints {
         match change {
             Damage(amount @ 1..=MAX_HP) => next = self.damaged(amount),
             TypedDamage(parts) => next = self.damaged(defenses.resolve(&parts)?),
+            Override { hp, reason } if hp.current <= max && hp.temporary <= MAX_HP => {
+                if reason.chars().any(char::is_control) {
+                    return Err(CombatError::InvalidReason);
+                }
+                super::Reason::new(&reason).ok_or(CombatError::InvalidReason)?;
+                next = hp;
+            }
             Heal(amount @ 1..=MAX_HP) => next.current = (self.current + amount).min(max),
             ReplaceTemporary(amount @ 0..=MAX_HP) => next.temporary = amount,
             _ => return Err(CombatError::InvalidAmount),
@@ -139,6 +150,8 @@ pub enum Command {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum CombatError {
+    InvalidDice,
+    InvalidReason,
     InvalidAmount,
     InvalidDecision,
     UnchangedHp,
