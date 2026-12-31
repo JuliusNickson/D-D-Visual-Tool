@@ -92,7 +92,7 @@ Gate: movement budget correct after split moves; inaccessible path rejected, sta
 
 ### M5.3 — combat resolution
 
-[Local DM health controls](M5_COMBAT.md#hit-points) cover the HP portion of M5.3c and M5.3d. Next, implement **M5.3b** in the Rust combat core. Follow the [game rules](GAME_RULES.md) and keep [saved M5.2 fights](M5_COMBAT.md) playable throughout.
+[Local DM health controls](M5_COMBAT.md#hit-points) cover the HP portion of M5.3c and M5.3d. M5.3b is implemented on `feature/m5-3b-damage-types`. Next, implement **M5.3c** in the server and shared contract. Follow the [game rules](GAME_RULES.md) and keep [saved M5.2 fights](M5_COMBAT.md) playable throughout.
 
 | Step | Owner | Work | Acceptance checks |
 | --- | --- | --- | --- |

@@ -200,6 +200,12 @@ The [HP controls](M5_COMBAT.md#hit-points) bring the health portion of M5.3c and
 
 Formatting, Clippy, 87 Rust workspace tests, nine PostgreSQL checks, lint, type checking, 156 web unit tests and the production build passed. The [API test](../crates/server/tests/library/combat_api.rs) covers duplicate damage and stale healing. The [phone scenario](../apps/web/tests/combat.spec.ts) checks independent HP, reload and recovery from zero.
 
+## M5.3b — damage types and defeat
+
+**Implemented on `feature/m5-3b-damage-types`.** The [Rust core](M5_COMBAT.md#combatant-health-in-rust) groups damage by type, applies defenses and flags zero HP for DM review. Defeated tokens retain their space and initiative. Saved fights use captured resistances. Vulnerability and immunity are available in the core only. No migration, public API or UI change.
+
+Formatting, Clippy, 90 workspace tests and nine isolated PostgreSQL 16 tests passed. The recovery test applies resisted damage after source deletion and reconnection, then reloads a defeated combatant. Web and browser tests were not run.
+
 ## Next task
 
-**M5.3b — damage types and defeat.** Resolve resistance, vulnerability and immunity once per damage type before temporary HP. Flag zero HP for DM adjudication, retain the token and keep death saves manual. See the [M5 plan](DEVELOPMENT_PLAN.md#m53--combat-resolution).
+**M5.3c — dice, DM edits and saved combat.** Inject server rolls, require reasons for DM overrides, extend the existing health API with typed damage and roll results, and regenerate TypeScript. Verify retries cannot reroll or apply damage twice. See the [M5 plan](DEVELOPMENT_PLAN.md#m53--combat-resolution).

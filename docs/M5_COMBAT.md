@@ -92,4 +92,12 @@ Choose **Damage** for the final amount after any resistance, vulnerability or im
 
 During active combat, a health command can target any roster member without spending turn resources. Damage and healing take a final amount from 1 to 99,999. Damage consumes temporary HP first and stops at zero current HP. Healing restores current HP up to the captured maximum, including from zero. Replacing temporary HP sets a value from 0 to 99,999. Zero clears it. A stale, invalid or unchanged result leaves the revision and history intact.
 
-Turn changes preserve both values. The private snapshot omits `hp` at full health with no temporary HP, matching M5.2 saves. Otherwise it stores both `current` and `temporary`. Loading validates them against the captured maximum and temporary HP limit. The reusable profile never receives combat updates.
+## Combatant health in Rust
+
+Typed damage is internal to Rust. The HTTP API still takes final amounts. For typed damage, supply 1–32 components with amounts of 1–99,999 each. The [resolver](../crates/combat-core/src/skirmish/combat/damage.rs) adds amounts of the same type before applying defenses. Immunity reduces that type to zero. Otherwise resistance halves the subtotal, rounding down, then vulnerability doubles it. Each applies at most once. For example, two fire components of 3 against fire resistance deal 3 total. Apply the combined result to temporary HP first. A fully negated hit leaves the revision and audit history unchanged. The existing final damage command bypasses defenses.
+
+The server rebuilds resistances from the captured profile on every load. Version 1 profiles have no vulnerability or immunity fields, so those sets are empty in saved fights. The core accepts all three sets at draft and restore.
+
+At zero current HP, `HitPoints::is_defeated()` flags the creature for DM review. It still occupies its space and takes its place in initiative. Death saves remain manual. Temporary HP alone leaves the flag set. Healing above zero clears it.
+
+Turn changes preserve both HP values. The private snapshot omits `hp` at full health with no temporary HP, matching M5.2 saves. Otherwise it stores both `current` and `temporary`. Loading validates them against the captured maximum and temporary HP limit. The reusable profile never receives combat updates.
