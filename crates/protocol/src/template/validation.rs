@@ -145,7 +145,7 @@ fn edge_slot(edge: &MapEdge) -> Boundary {
 fn prop_cells(p: &MapProp) -> impl Iterator<Item = MapCell> {
     let end = match p.asset_id {
         PropAsset::DungeonCrate => None,
-        PropAsset::TablePlaceholder if p.facing % 2 == 0 => Some(offset(p.at, 1, 0)),
+        PropAsset::TablePlaceholder if p.facing.is_multiple_of(2) => Some(offset(p.at, 1, 0)),
         PropAsset::TablePlaceholder => Some(offset(p.at, 0, 1)),
     };
     std::iter::once(p.at).chain(end)
