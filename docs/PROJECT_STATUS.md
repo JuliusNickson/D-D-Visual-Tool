@@ -2,7 +2,7 @@
 
 **Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
-M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. The [saved combat API](M5_COMBAT.md) is on the M5.2b branch. Browser turn controls are next.
+M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. The [saved combat API](M5_COMBAT.md) is on main. The [Combat screen](M5_COMBAT.md#run-a-fight) is on the M5.2c branch.
 
 ## M0 foundation
 
@@ -175,12 +175,19 @@ Rust formatting, Clippy, 83 workspace tests and eight opt-in PostgreSQL 16 tests
 
 ## M5.2b — combat API
 
-**Implemented on `feature/m5-2b-combat-api` from `91eb7ff`.** The [local DM API](M5_COMBAT.md) creates and reopens saved fights by ID and accepts revision-checked commands. The [generated contract](../shared/protocol.ts) exposes turn order, resources and movement balances. Retries identify the original accepted revision and return the current view. No new migration, dependency or UI change.
+**Merged at `3709ccd` via [PR #29](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/29).** The [local DM API](M5_COMBAT.md) creates and reopens saved fights by ID and accepts revision-checked commands. The [generated contract](../shared/protocol.ts) exposes turn order, resources and movement balances. Retries identify the original accepted revision and return the current view. No new migration, dependency or UI change.
 
 - Formatting, Clippy, 84 Rust workspace tests and nine PostgreSQL 16 tests passed. [API tests](../crates/server/tests/library/combat_api.rs) cover authorization, input limits, private fields, competing commands, retries and recovery with a new session.
 - Web lint, type checking, 140 unit tests and production build passed. The live demo browser run passed 41 and skipped 29 editor and database checks. All 47 selected database browser tests passed. A separate local Playwright check using the generated contract and editor transport restored the exact paused view across two API processes, then resumed into round two.
 - Existing ts-rs attribute, Vite bundle size and WebSocket teardown warnings remain.
 
+## M5.2c — combat UI
+
+**Implemented on `feature/m5-2c-combat-ui` from `3709ccd`.** The [Combat screen](M5_COMBAT.md#run-a-fight) shares setup and rendering with Skirmish. Enter initiative, arrange ties and save the draft before starting. Numbered tokens match the initiative ribbon. Actions, bonus actions, reactions, walking and flight use server-confirmed balances. Bookmark individual fights or reopen the last one from Combat. Skirmish remains independent.
+
+- Web lint, type checking, 153 unit tests and the production build passed. The fresh in-memory API run passed 42 browser tests including shared movement and rejoin. It skipped 31 editor and database cases. The separate PostgreSQL 16 run passed all 50 selected tests, including the new [combat checks](../apps/web/tests/combat.spec.ts). Vite still warns about bundle size and logs WebSocket teardown errors.
+- Verified a lost draft reply, keyboard setup, a tied round, an out-of-turn reaction, refresh, a stale tab, a lost command reply, reconnect and a 375-pixel screen. A separate two-process browser check paused round two, restarted the API, reopened the URL and resumed play. No Rust or contract changes.
+
 ## Next task
 
-**M5.2c — combat UI (Cursor).** Follow the [handoff](CURSOR_HANDOFF.md#m5--initiative-and-combat) for manual initiative, a numbered ribbon, resource indicators and turn controls. Keep movement practice separate. Check refresh, reconnect, stale tabs, keyboard use and phone layouts against the [saved combat API](M5_COMBAT.md).
+**M5.3 — resolution.** Begin with independent combatant HP, temporary HP, damage and healing in the Rust combat core. Preserve saved M5.2 fights and reusable profiles. The [M5 plan](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) also calls for resistances, defeat, injected dice, logged DM edits and the two-round browser gate.

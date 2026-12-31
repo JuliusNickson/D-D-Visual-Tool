@@ -137,7 +137,7 @@ Run the focused tests from the repository root. They require neither PostgreSQL 
 cargo test --locked -p combat-core skirmish::combat
 ```
 
-The browser’s Skirmish screen still allows free movement practice. The [saved combat API](docs/M5_COMBAT.md) supports the local DM through PostgreSQL. M5.2c will add the initiative ribbon and turn controls.
+With the [local DM library](#local-dm-library) running, open [Combat](http://127.0.0.1:5173/battlefield/combat). Choose a saved map, place saved creatures and enter initiative scores. Use **Earlier** to break ties, **Save combat draft** to capture the encounter and **Start combat** to open round one. [Run and reopen a fight](docs/M5_COMBAT.md#run-a-fight). Skirmish remains separate for free movement practice.
 
 ### Checks
 
@@ -180,7 +180,7 @@ $env:VTT_EXPECT_API = '1'
 try { npm --prefix apps/web run test:e2e } finally { $env:VTT_EXPECT_API = $previous }
 ```
 
-Run the database browser tests separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- library.spec.ts floors.spec.ts geometry.spec.ts portable.spec.ts template.spec.ts encounter.spec.ts profiles.spec.ts stacked-picking.spec.ts walking-contract.spec.ts skirmish.spec.ts`. This also replaces the active practice walk. It creates and deletes test maps and profiles. It checks stale edits, independent imports, delayed saves across tabs, encounter isolation and HP changes. The [profile test](apps/web/tests/profiles.spec.ts) attaches `profile-practice.png`. The [tavern test](apps/web/tests/encounter.spec.ts) writes `tavern-comparison.png` under Playwright’s test results. A later run replaces that directory.
+Run the database browser tests separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- combat.spec.ts library.spec.ts floors.spec.ts geometry.spec.ts portable.spec.ts template.spec.ts encounter.spec.ts profiles.spec.ts stacked-picking.spec.ts walking-contract.spec.ts skirmish.spec.ts`. This also replaces the active practice walk. It creates and deletes test maps and profiles. It checks stale edits, independent imports, delayed saves across tabs, encounter isolation and HP changes. The [profile test](apps/web/tests/profiles.spec.ts) attaches `profile-practice.png`. The [tavern test](apps/web/tests/encounter.spec.ts) writes `tavern-comparison.png` under Playwright’s test results. A later run replaces that directory.
 
 See the [M1 acceptance record](docs/CURSOR_HANDOFF.md) for coverage and [project status](docs/PROJECT_STATUS.md) for results.
 

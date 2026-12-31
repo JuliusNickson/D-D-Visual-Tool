@@ -6,7 +6,7 @@ Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs bef
 
 M5.1 is merged. The [Rust rules](../crates/combat-core/src/skirmish/combat.rs) break initiative ties in the order the DM supplies. Only the current creature can walk, fly or spend an action or bonus action. Any creature with a reaction available can spend it during active combat. Each creature refreshes its own resources at the start of its turn.
 
-For M5.2c, keep the local DM skirmish available as movement practice. Use the [saved combat API](M5_COMBAT.md) and [generated types](../shared/protocol.ts) from M5.2b. Keep the combat ID for refresh, validate the receipt and use its current revision for the next command. On a stale tab, reload before another action. After an API restart obtain a new local editor session. Add manual initiative entry and preserve the DM’s order for ties. Show the numbered order, active creature and round. Provide controls to start, pause, resume, end a turn and end combat. Show action, bonus action and reaction separately. Use only server-confirmed balances. Test keyboard focus, phone layouts, stale tabs and reconnect before marking the screen ready.
+The [Combat screen](../apps/web/src/features/combat/Combat.tsx) uses the [saved combat API](M5_COMBAT.md) and [generated types](../shared/protocol.ts). It shares placement and rendering with Skirmish. Keep movement practice independent. The saved fight URL contains the combat ID. A new editor session can reopen it after restart. The [browser tests](../apps/web/tests/combat.spec.ts) cover ties, recovery and turn controls. Keep future HP and damage changes tied to individual combatant IDs.
 
 ## Special movement controls
 

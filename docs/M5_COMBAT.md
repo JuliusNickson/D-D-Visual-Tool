@@ -4,6 +4,16 @@ Enable the [local DM library](../README.md#local-dm-library) with PostgreSQL. Th
 
 The [generated types](../shared/protocol.ts) come from [Rust](../crates/protocol/src/combat.rs). All three routes require the local editor guard. Responses use `Cache-Control: no-store`. The demo sockets and in-memory Skirmish exercise stay separate.
 
+## Run a fight
+
+Open [Combat](http://127.0.0.1:5173/battlefield/combat) and choose a saved map. Select a creature and click a tile to place it. On the keyboard, focus the board, aim with the arrows, change floors with brackets and press Enter. You can place several copies of the same profile.
+
+1. Enter a whole initiative score for every creature. Use **Earlier** to move a row up for ties. **Save combat draft** captures the roster and map. Bookmark the resulting URL to reopen this fight later.
+2. **Start combat** opens round one. Map numbers match the initiative ribbon. The current creature has a **Current** label. Select any ribbon entry to inspect its resources or spend its reaction.
+3. Select an available resource to spend it. For movement, select the current creature, choose a destination on the board, then confirm walking or flight. The server returns final positions and balances. Use Skirmish for route previews and movement practice.
+4. **End turn** advances the current creature even when inspecting someone else. **Pause** preserves the turn. **End combat** requires confirmation and leaves a permanent read-only result.
+5. The Combat page offers **Reopen last combat** when the browser can store the last ID. Older fights need their saved URL. **Refresh combat** reads other tabs’ changes. After a lost reply or a stale command, check the refreshed turn before acting. If a read fails, use **Reconnect**.
+
 ## Routes
 
 | Request | Input | Success |

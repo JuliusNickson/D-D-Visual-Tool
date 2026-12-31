@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { lanternTavern } from '../../../../../shared/lantern-tavern'
+import type { CombatView } from '../../../../../shared/protocol'
+import { checkedCombat, checkedReceipt, validScore } from './api'
+
+const id = (n: number) => '00000000-0000-4000-8000-00000000000' + n
+const view: CombatView = {
+  id: id(1), revision: 3, templateId: id(2), sourceRevision: 1, document: lanternTavern,
+  phase: 'active', round: 1, current: id(3),
+  combatants: [3, 4].map(n => ({ id: id(n), name: 'Hawk', kind: 'player', emblem: 'hawk', sizeCells: 1,
+    speedFeet: 30, remainingFeet: 30, flightSpeedFeet: 0, remainingFlightFeet: 0, position: { x: n, y: 0, z: 0 } })),
+  order: [3, 4].map(n => ({ combatantId: id(n), initiative: 7, action: true, bonusAction: true, reaction: n === 3 })),
+}
+
+describe('saved combat', () => {
+  it('accepts signed 32-bit scores and requires an explicit whole number', () => {
+    for (const s of ['-2147483648', '2147483647', '0', '-2']) expect(validScore(s)).toBe(true)
+    for (const s of ['', ' ', '1e2', '2.5', '-2147483649', '2147483648']) expect(validScore(s)).toBe(false)
+  })
+  it('allows a retry to acknowledge an earlier revision alongside the current view', () => {
+    const receipt = { combat: view, revision: 3, acceptedRevision: 2 }
+    expect(checkedReceipt(receipt, 2, view.id)).toEqual(view)
+    expect(() => checkedReceipt(receipt, 3, view.id)).toThrow()
+    expect(() => checkedReceipt(receipt, 2, id(5))).toThrow()
+    expect(() => checkedReceipt({ ...receipt, revision: 2 }, 2)).toThrow()
+    expect(() => checkedReceipt({ ...receipt, acceptedRevision: 4 }, 4)).toThrow()
+  })
+  it.each([
+    { current: null }, { current: id(9) }, { phase: 'completed' }, { phase: 'draft' }, { round: 0 },
+    { order: view.order.slice(1) }, { order: [...view.order].reverse() }, { order: [view.order[0], view.order[0]] },
+    { order: [view.order[0], { ...view.order[1], initiative: 8 }] },
+    { order: [view.order[0], { ...view.order[1], action: 1 }] },
+    { combatants: [view.combatants[0], { ...view.combatants[1], remainingFeet: 100 }] },
+  ])('rejects inconsistent state %#', change => {
+    expect(() => checkedCombat({ ...view, ...change })).toThrow()
+  })
+})
