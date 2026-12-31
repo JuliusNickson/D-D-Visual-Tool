@@ -2,20 +2,22 @@
 use super::*;
 use combat_core::skirmish::combat as rules;
 use protocol::template::{EdgeState, MapItemId, MapTemplate};
+use std::collections::HashMap;
 
 /// Write the current states into the captured document. Returns the locked doors,
 /// which the map format can only show as closed.
 pub(super) fn project(doors: &[rules::Door], document: &mut MapTemplate) -> Vec<MapItemId> {
+    let states: HashMap<_, _> = doors.iter().map(|d| (d.id.0, d.state)).collect();
     let mut locked = Vec::new();
     for edge in &mut document.map_data.edges {
-        let Some(door) = doors.iter().find(|d| d.id.0 == edge.id.0) else {
+        let Some(&state) = states.get(&edge.id.0) else {
             continue;
         };
-        edge.state = match door.state {
+        edge.state = match state {
             rules::DoorState::Open => EdgeState::Open,
             rules::DoorState::Closed | rules::DoorState::Locked => EdgeState::Closed,
         };
-        if door.state == rules::DoorState::Locked {
+        if state == rules::DoorState::Locked {
             locked.push(edge.id);
         }
     }
