@@ -40,7 +40,7 @@ function reference(v: unknown) {
   if (/[:/\\]|\.\./.test(s)) throw new Error('Enter a note label without a URL or path.')
   return s
 }
-function ability(a: unknown, i: number): ProfileAbility {
+export function ability(a: unknown, i: number): ProfileAbility {
   const id = 'Ability ' + (i + 1)
   fields(a, ['name','kind','rangeFt','attackBonus','diceCount','dieSides','damageBonus','damageType'], id)
   return {

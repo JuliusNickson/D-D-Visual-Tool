@@ -2,7 +2,7 @@
 
 **Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) in progress · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
-M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen.
+M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen. Use [Ruler & areas](M6_TARGETING.md#m63-ruler-and-areas) to measure a creature or preview an area before choosing recipients.
 
 ## M0 foundation
 
@@ -236,6 +236,12 @@ Formatting, Clippy and 103 workspace tests passed locally. The nine PostgreSQL t
 
 Formatting, Clippy, 113 workspace tests, ten PostgreSQL 16 tests, web lint, type checking, 181 unit tests and the production build passed locally. Browser tests were not run locally. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/52974300288) passed on the pull request.
 
+## M6.3 — targeting UI
+
+The [saved combat screen](M6_TARGETING.md#m63-ruler-and-areas) uses the M6.2 API for distance, suggested cover, ability range and area cells. The DM can rotate directional templates, inspect levels and override the suggested list before confirming damage one creature at a time. Previewing never writes to the encounter. No migration, wire change or new dependency.
+
+Local verification covered Rust formatting, Clippy, 113 workspace tests, ten PostgreSQL 16 tests, web lint, type checking, 196 unit tests and the production build. The [targeting browser checks](../apps/web/tests/targeting.spec.ts) cover phone-width delayed and stale responses plus a real Lantern Tavern fight with stacked creatures, range checks, keyboard rotation, pointer picking and a confirmed HP change after reload.
+
 ## Next task
 
-**Build M6.3 — targeting UI.** Use the [targeting API](M6_TARGETING.md#targeting-api). Follow the [M6 split](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11). M6.4 can start in parallel on a separate branch from current main.
+**Build M6.4 — conditions and durations.** Start from current main. Follow the [M6 plan](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) and [condition rules](GAME_RULES.md#conditions-and-effect-lifecycle). Add stable IDs, source and target, deterministic turn boundaries, concentration removal, speed restrictions and logged revision-checked updates. Preserve old saves and verify retries, skips, round wrap and restart. M6.5 will surface the generated contract in the web UI.
