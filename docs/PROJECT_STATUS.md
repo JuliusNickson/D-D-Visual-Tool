@@ -2,7 +2,7 @@
 
 **Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
-M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. The [saved combat API](M5_COMBAT.md) is on main. The [Combat screen](M5_COMBAT.md#run-a-fight) is also on main.
+M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. M5.3a adds [combatant HP](M5_COMBAT.md#combatant-health-in-rust) in Rust. The saved combat API and screen do not yet expose HP.
 
 ## M0 foundation
 
@@ -190,10 +190,10 @@ Rust formatting, Clippy, 83 workspace tests and eight opt-in PostgreSQL 16 tests
 
 ## M5.3a — combatant HP
 
-**Implemented on `feature/m5-3a-combat-hp` from `ebd7e9d`.** The [Rust combat core](../crates/combat-core/src/skirmish/combat.rs) tracks current and temporary HP by combatant ID. Older fights start at the captured profile maximum with no temporary HP. The [internal commands](M5_COMBAT.md#combatant-health-in-rust) use the existing revision and audit transaction. No migration, public API or screen changes.
+**Merged at `499b634` via [PR #31](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/31).** The [Rust combat core](../crates/combat-core/src/skirmish/combat.rs) tracks current and temporary HP by combatant ID. Older fights start at the captured profile maximum with no temporary HP. The [internal commands](M5_COMBAT.md#combatant-health-in-rust) use the existing revision and audit transaction. No migration, public API or screen changes.
 
 Formatting, Clippy, 87 workspace tests and nine isolated PostgreSQL 16 tests passed. The recovery test uses two copies of one profile, deletes the sources, applies damage and temporary HP, then reopens the paused fight through a new pool. Web and browser tests were not run.
 
 ## Next task
 
-**M5.3b — damage types and defeat** follows M5.3a. Resolve resistance, vulnerability and immunity once per damage type before temporary HP. Flag zero HP for DM adjudication, retain the token and keep death saves manual. See the [M5 plan](DEVELOPMENT_PLAN.md#m53--combat-resolution).
+**M5.3b — damage types and defeat.** Resolve resistance, vulnerability and immunity once per damage type before temporary HP. Flag zero HP for DM adjudication, retain the token and keep death saves manual. See the [M5 plan](DEVELOPMENT_PLAN.md#m53--combat-resolution).

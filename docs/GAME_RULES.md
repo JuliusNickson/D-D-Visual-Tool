@@ -25,7 +25,7 @@ This is an implementation specification for a flexible tactical tool, not a repr
 
 ## Combat health and actions
 
-The [M3 practice panel](M3_PROFILES.md#practice) accepts a DM-adjudicated final amount. It tracks only instance HP, clamps at zero and leaves reusable definitions intact. The fuller turn, damage and healing rules below are planned for later milestones.
+The [M3 practice panel](M3_PROFILES.md#practice) accepts a DM-adjudicated final amount. It tracks only instance HP, clamps at zero and leaves reusable definitions intact. In saved combat, the [M5.3a Rust core](M5_COMBAT.md#combatant-health-in-rust) handles final damage amounts, temporary HP and healing during active play. M5.3b will add damage types and defeat.
 
 - Current HP clamped 0..max; temporary HP tracked separately; new temporary HP doesn't stack by default (DM can select replacement).
 - Damage entries have amount and type; resolve resistances, vulnerabilities, immunity once per type and chosen profile, round down when relevant. Apply final damage to temp HP first then current HP. Healing restores up to max, never temp HP.

@@ -6,7 +6,9 @@ Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs bef
 
 M5.1 is merged. The [Rust rules](../crates/combat-core/src/skirmish/combat.rs) break initiative ties in the order the DM supplies. Only the current creature can walk, fly or spend an action or bonus action. Any creature with a reaction available can spend it during active combat. Each creature refreshes its own resources at the start of its turn.
 
-The [Combat screen](../apps/web/src/features/combat/Combat.tsx) uses the [saved combat API](M5_COMBAT.md) and [generated types](../shared/protocol.ts). It shares placement and rendering with Skirmish. Keep movement practice independent. The saved fight URL contains the combat ID. A new editor session can reopen it after restart. The [browser tests](../apps/web/tests/combat.spec.ts) cover ties, recovery and turn controls. Keep future HP and damage changes tied to individual combatant IDs.
+The [Combat screen](../apps/web/src/features/combat/Combat.tsx) uses the [saved combat API](M5_COMBAT.md) and [generated types](../shared/protocol.ts). It shares placement and rendering with Skirmish. Keep movement practice independent. The saved fight URL contains the combat ID. A new editor session can reopen it after restart. The [browser tests](../apps/web/tests/combat.spec.ts) cover ties, recovery and turn controls.
+
+M5.3a is on main. Rust tracks [current and temporary HP](M5_COMBAT.md#combatant-health-in-rust) per combatant. M5.3c will expose health through the generated contract. In M5.3d, use the server-confirmed values for each combatant ID, even when several tokens share one profile.
 
 ## Special movement controls
 
