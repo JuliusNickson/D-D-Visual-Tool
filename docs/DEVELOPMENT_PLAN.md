@@ -106,18 +106,18 @@ Gate: movement budget correct after split moves; inaccessible path rejected, sta
 **M5 acceptance gate.** Run two rounds in the Combat screen with an out-of-turn reaction, damage, healing, defeat and a logged DM edit. Reopen the fight and verify that every accepted transition persisted. Confirm an unauthorized command leaves the fight unchanged.
 
 ## M6 — targeting & effects (week 11)
-Let the DM measure, preview an area, confirm its targets and track conditions that expire on time. Keep [saved M5 fights](M5_COMBAT.md) playable. Follow ADR-030 to ADR-033 in the [decision log](DECISIONS.md).
+Let the DM measure, preview an area, confirm its targets and track conditions that expire on time. Keep [saved M5 fights](M5_COMBAT.md) playable. Follow ADR-030 to ADR-035 in the [decision log](DECISIONS.md).
 
 | Step | Owner | Work | Acceptance checks |
 | --- | --- | --- | --- |
 | M6.1 — range and sight (complete) | Codex | Pure distance, line-of-sight and suggested cover functions in `grid-engine`. Walls and closed doors block sight. Open doors and broken walls do not. | Large creatures, stacked floors, corners, open and closed doors. Same result in both directions. |
-| M6.2 — areas and targeting API | Codex, after M6.1 | Sphere, cone, line and cube. A read-only preview for the local DM returns cells, distances and suggested targets without changing the combat revision. Check the one range stored per ability. Regenerate TypeScript. | Fixed shapes across two elevations, exact boundaries, all rotations, oversized input and unauthorized requests. |
+| M6.2 — areas and targeting API (complete) | Codex, after M6.1 | Sphere, cone, line and cube. A read-only preview for the local DM returns cells, distances and suggested targets without changing the combat revision. Check the one range stored per ability. Regenerate TypeScript. | Fixed shapes across two elevations, exact boundaries, all rotations, oversized input and unauthorized requests. |
 | M6.3 — targeting UI | Cursor, after M6.2 | Ruler, 3D area overlay, rotation and an editable target list that feeds the existing damage controls. | The overlay matches the server's cells. It works by keyboard and never marks targets by color alone. |
 | M6.4 — conditions and durations | Codex, alongside M6.1 | Stable condition IDs, source, target, expiry boundary and concentration links, saved with each combat revision and logged. | Expires on the right creature's turn, including skips and round wrap. Retries never apply twice. Ending concentration clears linked effects. A pre-M6 fight reopens after an API restart. |
 | M6.5 — conditions UI | Cursor, after M6.4 | Badges, effect dialog, manual edit and removal, log entries. | Keyboard use, refresh and stale-tab recovery. |
 
 - Saved combat state rejects unknown fields and is capped at 64 KB. Give new fields defaults and limit the number of effects.
-- M6.2 and M6.4 both change the combat API and generated types. Merge one before rebasing the other.
+- M6.4 changes the same combat API and generated types as M6.2. Branch it from a main that includes M6.2.
 - Out of scope: player-specific visibility (M8), changing doors or terrain during a fight (M7), automatic saving throws, separate long range, cylinders and a spell database.
 
 Gate: a 3D area preview highlights eligible visible targets using one documented geometric rule; durations expire at documented boundary; concentration removal clears linked effects. Unknown rules remain manual. In one saved fight, preview an area across two elevations, confirm targets, apply damage, watch a condition expire, end concentration, then reload with everything intact.
