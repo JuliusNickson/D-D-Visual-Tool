@@ -1,4 +1,5 @@
 import type { CombatCommand, CombatEvent, CombatHistory, CombatOutcome, CombatView, DamageKind, MapCell } from '../../../../../shared/protocol'
+import { conditionId, conditionEdit, conditionSpec, expiry, labels } from './conditions'
 import { record } from '../../services/localEditor'
 import { damageTypes, dice, signed } from '../profiles/profile'
 
@@ -28,6 +29,9 @@ function checkedCommand(v: unknown, view: CombatView): CombatCommand {
   if (!record(v)) throw new Error('Unexpected combat log entry.')
   const member = (id: unknown) => oneOf(id, view.combatants.map(c => c.id))
   switch (v.kind) {
+    case 'applyCondition': return { kind: v.kind, effect: conditionSpec(v.effect, view.combatants.map(c => c.id)) }
+    case 'editCondition': return { kind: v.kind, conditionId: conditionId(v.conditionId), ...conditionEdit(v) }
+    case 'removeCondition': return { kind: v.kind, conditionId: conditionId(v.conditionId) }
     case 'start': case 'pause': case 'resume': case 'endCombat': return { kind: v.kind }
     case 'endTurn': return { kind: v.kind, combatantId: member(v.combatantId) }
     case 'spend': return { kind: v.kind, combatantId: member(v.combatantId),
@@ -62,6 +66,15 @@ function checkedCommand(v: unknown, view: CombatView): CombatCommand {
 /** Match a server result to its command. Never fill in or recalculate a missing one. */
 export function checkedOutcome(v: unknown, command: CombatCommand | null): CombatOutcome | undefined {
   const bad = () => new Error('Unexpected combat result.')
+  if (command?.kind === 'removeCondition' || (record(v) && v.kind === 'conditionsRemoved')) {
+    if (!record(v) || v.kind !== 'conditionsRemoved' || !Array.isArray(v.conditionIds)
+      || !whole(v.conditionIds.length, 1, 64)) throw bad()
+    const conditionIds = v.conditionIds.map((id: unknown) => conditionId(id))
+    if (conditionIds.some((n, i) => i > 0 && n <= conditionIds[i - 1])
+      || !(command?.kind === 'endTurn' || (command?.kind === 'applyCondition' && command.effect.kind === 'concentrating')
+        || (command?.kind === 'removeCondition' && command.conditionId === conditionIds[0]))) throw bad()
+    return { kind: 'conditionsRemoved', conditionIds }
+  }
   if (command?.kind === 'roll') {
     if (!record(v) || v.kind !== 'roll' || !Array.isArray(v.faces) || v.faces.length !== command.diceCount) throw bad()
     const faces = v.faces.map((face: unknown) => {
@@ -104,7 +117,17 @@ export type Names = { creature: (id: string) => string; place: (at: MapCell) => 
 /** One sentence per confirmed change. Amounts come from the command or the server's result. */
 export function describe(command: CombatCommand | null, outcome: CombatOutcome | undefined, { creature, place }: Names): string {
   if (!command) return 'Combat created.'
+  const removed = outcome?.kind === 'conditionsRemoved'
+    ? ' Removed ' + outcome.conditionIds.map(id => '#' + id).join(', ') + '.' : ''
   switch (command.kind) {
+    case 'applyCondition': {
+      const e = command.effect
+      const source = e.sourceId ? ' from ' + creature(e.sourceId) : ''
+      return labels[e.kind] + ' on ' + creature(e.targetId) + source + ' · ' + expiry(e.duration)
+        + (e.concentrationId ? ' · Linked to #' + e.concentrationId : '') + (e.note ? ' · ' + e.note : '') + removed
+    }
+    case 'editCondition': return 'Edited #' + command.conditionId + ' · ' + expiry(command.duration) + (command.note ? ' · ' + command.note : '')
+    case 'removeCondition': return removed.trim() || 'Removed #' + command.conditionId + '.'
     case 'start': return 'Combat started.'
     case 'pause': return 'Combat paused.'
     case 'resume': return 'Combat resumed.'
@@ -120,7 +143,7 @@ export function describe(command: CombatCommand | null, outcome: CombatOutcome |
   }
   const who = creature(command.combatantId)
   switch (command.kind) {
-    case 'endTurn': return who + '’s turn ended.'
+    case 'endTurn': return who + '’s turn ended.' + removed
     case 'spend': return who + ' used ' + { action: 'an action', bonusAction: 'a bonus action', reaction: 'a reaction' }[command.resource] + '.'
     case 'walk': return who + ' walked to ' + place(command.destination) + '.'
     case 'fly': return who + ' flew to ' + place(command.destination) + '.'

@@ -331,6 +331,7 @@ pub async fn apply_with_dice(
     }
     let mut saved = restore(id, row)?;
     let combat = &mut saved.combat;
+    let prior_ids: Vec<_> = combat.conditions().iter().map(|c| c.id).collect();
     match action {
         Action::Roll(dice, target) => {
             let roll = combat
@@ -366,6 +367,15 @@ pub async fn apply_with_dice(
         Action::Fly(actor, to) => combat.fly(expected, actor, to).map(|_| ()),
     }
     .map_err(Error::Rejected)?;
+    // Include automatic expiry and concentration cascades in the same event.
+    let condition_ids: Vec<_> = prior_ids
+        .into_iter()
+        .filter(|id| !combat.conditions().iter().any(|c| c.id == *id))
+        .map(|id| protocol::combat::ConditionId(id.0))
+        .collect();
+    if !condition_ids.is_empty() {
+        saved.outcome = Some(CombatOutcome::ConditionsRemoved { condition_ids });
+    }
     if let Some(outcome) = &saved.outcome {
         event["outcome"] = serde_json::to_value(outcome).map_err(|_| StoreError::Unsupported)?;
     }

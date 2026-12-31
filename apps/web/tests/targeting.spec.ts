@@ -18,6 +18,7 @@ test('a delayed measurement cannot replace a new template or survive a stale res
   const id = randomUUID()
   const ids = at.map(() => randomUUID())
   const view: CombatView = {
+    conditions: [],
     id, templateId: randomUUID(), revision: 2, sourceRevision: 1, document: lanternTavern,
     round: 1, phase: 'active', current: ids[0],
     combatants: ids.map((id, i) => ({ id, kind: 'player', name: 'Mage', emblem: 'hawk', position: at[i],
@@ -63,9 +64,7 @@ test('a delayed measurement cannot replace a new template or survive a stale res
   await expect(page.getByLabel('HP amount')).toHaveCount(0)
 })
 
-test('Lantern Tavern targeting uses the saved abilities and changes HP only on confirmation', async ({ page }, info) => {
-  test.skip(process.env.VTT_EXPECT_LIBRARY !== '1', 'requires disposable PostgreSQL and local DM API')
-  test.setTimeout(90000)
+async function startFight(page: Page) {
   const name = 'Mage ' + randomUUID().slice(0, 6)
   await page.goto('/')
   const id = await page.evaluate(async ({ tavern, profile, at, moduleUrl }) => {
@@ -85,6 +84,13 @@ test('Lantern Tavern targeting uses the saved abilities and changes HP only on c
   await page.goto('/battlefield/combat/' + id)
   await button(page, 'Start combat').click()
   await expect(button(page, 'End turn')).toBeVisible()
+  return name
+}
+
+test('Lantern Tavern targeting uses the saved abilities and changes HP only on confirmation', async ({ page }, info) => {
+  test.skip(process.env.VTT_EXPECT_LIBRARY !== '1', 'requires disposable PostgreSQL and local DM API')
+  test.setTimeout(90000)
+  const name = await startFight(page)
   let writes = 0
   page.on('request', request => { if (request.url().endsWith('/commands')) writes++ })
   await button(page, 'Ruler & areas').click()
@@ -139,4 +145,103 @@ test('Lantern Tavern targeting uses the saved abilities and changes HP only on c
   await expect(button(page, 'Ruler & areas')).toBeVisible()
   await page.getByRole('button', { name: new RegExp(name + ' 3') }).first().click()
   await expect(hp).toContainText((before - 2) + ' /')
+})
+
+test('a multi-level fight keeps damage, expires a timed condition and clears only concentration links', async ({ page }, info) => {
+  test.skip(process.env.VTT_EXPECT_LIBRARY !== '1', 'requires disposable PostgreSQL and local DM API')
+  test.setTimeout(120000)
+  await page.setViewportSize({ width: 375, height: 812 })
+  const name = await startFight(page)
+  const choose = (n: number) => page.getByRole('button', { name: new RegExp(name + ' ' + n) }).first().click()
+  const list = page.getByRole('region', { name: 'Conditions' })
+  const dialog = page.getByRole('dialog')
+  const open = async (kind: string) => {
+    await button(page, 'Add condition').click()
+    await dialog.getByRole('combobox', { name: 'Condition' }).selectOption(kind)
+  }
+  const save = async () => {
+    await button(page, 'Save condition').click()
+    await expect(button(page, 'Add condition')).toBeEnabled()
+  }
+  await button(page, 'Ruler & areas').click()
+  const ball = page.waitForResponse(r => r.url().endsWith('/targeting') && r.request().postDataJSON().aim.radiusFt === 30)
+  await page.getByRole('combobox', { name: 'Template' }).selectOption('sphere')
+  await page.getByRole('combobox', { name: 'Radius' }).selectOption('30')
+  const reply = await (await ball).json()
+  expect(new Set(reply.cells.map((c: { z: number }) => c.z)).size).toBeGreaterThan(1)
+  await button(page, 'Review HP for ' + name + ' 2').click()
+  await page.getByLabel('HP amount').fill('3')
+  await button(page, 'Apply damage').click()
+  await expect(page.getByRole('status', { name: 'Hit points' })).toContainText('29 / 32')
+  await button(page, 'Close targeting').click()
+  await choose(1)
+  await button(page, 'Add condition').focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).not.toBeVisible()
+  await open('concentrating')
+  await dialog.getByLabel('DM note').fill('Hold')
+  await save()
+  await expect(list).toContainText('#4 · Concentrating')
+  await choose(2)
+  await open('grappled')
+  await dialog.getByRole('checkbox', { name: 'Link to concentration #4' }).check()
+  await save()
+  await expect(list).toContainText('Walking and flight blocked')
+  await open('poisoned')
+  await dialog.getByRole('combobox', { name: 'Expires' }).selectOption('targetStart')
+  await dialog.getByLabel('Occurrences left').fill('2')
+  await save()
+  await expect(list).toContainText('2 left')
+  await list.getByRole('button', { name: 'Edit' }).last().click()
+  await dialog.getByLabel('Occurrences left').fill('1')
+  await dialog.getByLabel('DM note').fill('Expires on entry')
+  const path = info.outputPath('condition-dialog.png')
+  await page.screenshot({ path })
+  await info.attach('condition-dialog.png', { path, contentType: 'image/png' })
+  await save()
+  await expect(list).toContainText('1 left')
+  await button(page, 'End turn').click()
+  await expect(list).not.toContainText('Poisoned')
+  await expect(list).toContainText('Grappled')
+  await expect(button(page, 'Confirm walk')).toHaveCount(0)
+  await choose(1)
+  await expect(list).toContainText('1 linked')
+  page.once('dialog', dialog => dialog.accept())
+  await button(page, 'End concentration').click()
+  await expect(list).toContainText('Conditions · 0')
+  await page.reload()
+  await expect(button(page, 'Confirm walk')).toBeVisible()
+  await expect(list).toContainText('Conditions · 0')
+  await expect(page.getByRole('status', { name: 'Hit points' })).toContainText('29 / 32')
+  const log = page.getByRole('region', { name: 'Combat log' })
+  await expect(log).toContainText('Removed #4, #5.')
+  await expect(log).toContainText('Removed #6.')
+  await expect(log).toContainText('Expires on entry')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+})
+
+test('a stale condition edit refreshes the turn without reapplying the draft', async ({ page }) => {
+  test.skip(process.env.VTT_EXPECT_LIBRARY !== '1', 'requires disposable PostgreSQL and local DM API')
+  test.setTimeout(90000)
+  await startFight(page)
+  await button(page, 'Add condition').click()
+  await page.getByRole('dialog').getByLabel('DM note').fill('Do not replay')
+  await page.evaluate(async moduleUrl => {
+    const { localEditor }: typeof import('../src/services/localEditor') = await import(moduleUrl)
+    const send = await localEditor()
+    if (!send) throw new Error('Missing second DM session')
+    const id = location.pathname.split('/').at(-1)
+    await send('/api/v1/combats/' + id + '/commands', 'POST', { requestId: crypto.randomUUID(), command: { kind: 'pause' } }, 2)
+  }, '/src/services/localEditor.ts')
+  await button(page, 'Save condition').click()
+  await expect(page.getByRole('alert')).toContainText('Another tab changed')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('status', { name: 'Turn' })).toContainText('Paused')
+  await expect(button(page, 'Add condition')).toHaveCount(0)
+  await button(page, 'Resume').click()
+  await expect(button(page, 'Add condition')).toBeEnabled()
+  await expect(page.getByRole('region', { name: 'Conditions' })).toContainText('Conditions · 0')
+  await expect(page.getByRole('region', { name: 'Combat log' })).not.toContainText('Do not replay')
 })

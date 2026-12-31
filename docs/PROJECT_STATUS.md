@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) in progress · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen. Use [Ruler & areas](M6_TARGETING.md#m63-ruler-and-areas) to measure a creature or preview an area before choosing recipients.
 
@@ -242,6 +242,12 @@ The [saved combat screen](M6_TARGETING.md#m63-ruler-and-areas) uses the M6.2 API
 
 Local verification covered Rust formatting, Clippy, 113 workspace tests, ten PostgreSQL 16 tests, web lint, type checking, 196 unit tests and the production build. The [targeting browser checks](../apps/web/tests/targeting.spec.ts) cover phone-width delayed and stale responses plus a real Lantern Tavern fight with stacked creatures, range checks, keyboard rotation, pointer picking and a confirmed HP change after reload.
 
+## M6.4 and M6.5 — conditions and durations
+
+[Saved conditions](M6_TARGETING.md#m64-saved-conditions) have stable fight-scoped IDs and optional countdowns. Turn changes expire effects and clear links in the same revision. Grappled and stunned block walking and flight without refunding spent movement. The [DM controls](M6_TARGETING.md#m65-running-conditions) support reminders, duration edits, concentration and manual removal. No migration is needed.
+
+The multi-level Lantern Tavern scenario passed at phone width. It checks area targeting, damage, a timed condition, ending concentration and reloading. A separate restart check used three server processes with the same PostgreSQL database to reopen a snapshot without conditions, replay a linked effect and verify expiry across a round wrap. Local checks passed for formatting, Clippy, 119 Rust workspace tests, 11 PostgreSQL tests, lint, type checking, 208 web unit tests and production build.
+
 ## Next task
 
-**Build M6.4 — conditions and durations.** Start from current main. Follow the [M6 plan](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) and [condition rules](GAME_RULES.md#conditions-and-effect-lifecycle). Add stable IDs, source and target, deterministic turn boundaries, concentration removal, speed restrictions and logged revision-checked updates. Preserve old saves and verify retries, skips, round wrap and restart. M6.5 will surface the generated contract in the web UI.
+**M7 — interactive terrain.** Start with a saved encounter door using the [M7 plan](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) and [terrain rules](GAME_RULES.md#terrain-interaction-engine). Verify that a DM command changes crossing and sight together, survives reload and never changes the reusable map. Preserve the existing targeting and condition tests. Then add destructible terrain and unsupported occupant handling.

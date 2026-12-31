@@ -408,3 +408,141 @@ async fn combat_api_retries_races_and_session_restart() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires isolated development PostgreSQL and DATABASE_URL"]
+async fn saved_conditions_retry_expire_and_end_concentration_across_restarts() {
+    let admin = persistence::connect(&std::env::var("DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    let schema = format!("effects_{}", Uuid::new_v4().simple());
+    let pool = isolated(&admin, &schema).await;
+    persistence::migrate(&pool).await.unwrap();
+    let c = Client::new(Some(pool.clone())).await;
+    let map = persistence::templates::create(&pool, protocol::template::lantern_tavern().unwrap())
+        .await
+        .unwrap();
+    let (_, profile) = c
+        .call(
+            "POST",
+            "/api/v1/profiles",
+            None,
+            &skirmishes::profile("Sage", "player", 1, 30),
+        )
+        .await;
+    let member = |y| json!({"profileId":profile["id"],"profileRevision":1,"initiative":8,"at":{"x":8,"y":y,"z":0}});
+    let (status,draft)=c.call("POST",&format!("{ROOT}/{}/combats",map.id.0),None,
+        &json!({"requestId":Uuid::new_v4(),"expectedRevision":1,"combatants":[member(8),member(3)]}).to_string()).await;
+    assert_eq!(status, 201);
+    let view = &draft["combat"];
+    let a = &view["combatants"][0]["id"];
+    let b = &view["combatants"][1]["id"];
+    let url = format!("/api/v1/combats/{}", view["id"].as_str().unwrap());
+    let path = format!("{url}/commands");
+    assert_eq!(
+        c.call(
+            "POST",
+            &path,
+            Some("\"1\""),
+            &intent(json!({"kind":"start"}))
+        )
+        .await
+        .0,
+        200
+    );
+    assert!(
+        sqlx::query_scalar::<_, bool>("SELECT NOT (state ? 'conditions') FROM saved_combats")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    );
+    drop(c);
+    pool.close().await;
+
+    let pool = reconnect(&schema).await;
+    let c = Client::new(Some(pool.clone())).await;
+    let post =
+        async |rev: i32, s: &str| c.call("POST", &path, Some(&format!("\"{rev}\"")), s).await;
+    let condition = |kind: &str, target: &Value, link: Option<i32>, duration: Value| {
+        intent(json!({
+        "kind":"applyCondition","effect":{"kind":kind,"targetId":target,"sourceId":a,
+        "concentrationId":link,"duration":duration,"note":"DM note"}}))
+    };
+    let root = condition("concentrating", a, None, Value::Null);
+    let (x, y) = tokio::join!(post(2, &root), post(2, &root));
+    assert_eq!(x, y);
+    assert_eq!(x.0, 200);
+    assert_eq!(x.1["combat"]["conditions"][0]["id"], 3);
+    assert_eq!(
+        post(2, &condition("prone", b, None, Value::Null)).await.0,
+        412
+    );
+    assert_eq!(
+        post(3, &condition("stunned", a, Some(9), Value::Null))
+            .await
+            .0,
+        422
+    );
+    let stun = condition("stunned", a, Some(3), Value::Null);
+    let (code, hit) = post(3, &stun).await;
+    assert_eq!(code, 200);
+    assert_eq!(hit["combat"]["combatants"][0]["speedFeet"], 0);
+    assert_eq!(hit["combat"]["combatants"][0]["remainingFeet"], 0);
+    for kind in ["walk", "fly"] {
+        assert_eq!(
+            post(
+                4,
+                &intent(json!({"kind":kind,"combatantId":a,"destination":{"x":9,"y":8,"z":0}}))
+            )
+            .await
+            .0,
+            422
+        );
+    }
+    let burn = condition(
+        "burning",
+        b,
+        None,
+        json!({"boundary":"targetEnd","remaining":2}),
+    );
+    assert_eq!(post(4, &burn).await.0, 200);
+    let edit = intent(
+        json!({"kind":"editCondition","conditionId":5,"duration":{"boundary":"targetStart","remaining":1},"note":"Revised"}),
+    );
+    let (_, edited) = post(5, &edit).await;
+    assert_eq!(edited["combat"]["conditions"][2]["id"], 5);
+    let end = intent(json!({"kind":"endTurn","combatantId":a}));
+    let (code, tick) = post(6, &end).await;
+    assert_eq!(code, 200);
+    assert_eq!(
+        tick["outcome"],
+        json!({"kind":"conditionsRemoved","conditionIds":[5]})
+    );
+    drop(c);
+    pool.close().await;
+
+    let pool = reconnect(&schema).await;
+    let c = Client::new(Some(pool.clone())).await;
+    let saved = c.call("GET", &url, None, "").await.1;
+    assert_eq!(saved, tick["combat"]);
+    let remove = intent(json!({"kind":"removeCondition","conditionId":3}));
+    let (code, done) = c.call("POST", &path, Some("\"7\""), &remove).await;
+    assert_eq!(code, 200);
+    assert_eq!(done["outcome"]["conditionIds"], json!([3, 4]));
+    assert_eq!(done["combat"]["conditions"], json!([]));
+    assert_eq!(done["combat"]["combatants"][0]["remainingFeet"], 30);
+    let (_, retry) = c.call("POST", &path, Some("\"6\""), &end).await;
+    assert_eq!(retry["outcome"], tick["outcome"]);
+    assert_eq!(retry["combat"], done["combat"]);
+    let (_, log) = c.call("GET", &format!("{url}/history"), None, "").await;
+    let events = log["events"].as_array().unwrap();
+    assert_eq!(events.len(), 8);
+    assert_eq!(events[0]["outcome"], done["outcome"]);
+    assert_eq!(events[2]["command"]["note"], "Revised");
+    assert_eq!(events[4]["command"]["effect"]["concentrationId"], 3);
+    pool.close().await;
+    sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
+        .execute(&admin)
+        .await
+        .unwrap();
+}

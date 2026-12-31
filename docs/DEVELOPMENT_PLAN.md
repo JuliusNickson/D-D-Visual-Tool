@@ -113,16 +113,19 @@ Let the DM measure, preview an area, confirm its targets and track conditions th
 | M6.1 — range and sight (complete) | Codex | Pure distance, line-of-sight and suggested cover functions in `grid-engine`. Walls and closed doors block sight. Open doors and broken walls do not. | Large creatures, stacked floors, corners, open and closed doors. Same result in both directions. |
 | M6.2 — areas and targeting API (complete) | Codex, after M6.1 | Sphere, cone, line and cube. A read-only preview for the local DM returns cells, distances and suggested targets without changing the combat revision. Check the one range stored per ability. Regenerate TypeScript. | Fixed shapes across two elevations, exact boundaries, all rotations, oversized input and unauthorized requests. |
 | [M6.3 — targeting UI](M6_TARGETING.md#m63-ruler-and-areas) (complete) | Codex, after M6.2 | Ruler, 3D area overlay, rotation and an editable target list that feeds the existing damage controls. | The overlay matches the server's cells. It works by keyboard and never marks targets by color alone. |
-| M6.4 — conditions and durations | Codex, after M6.2 | Stable condition IDs, source, target, expiry boundary and concentration links, saved with each combat revision and logged. | Expires on the right creature's turn, including skips and round wrap. Retries never apply twice. Ending concentration clears linked effects. A pre-M6 fight reopens after an API restart. |
-| M6.5 — conditions UI | Cursor, after M6.4 | Badges, effect dialog, manual edit and removal, log entries. | Keyboard use, refresh and stale-tab recovery. |
+| [M6.4 — conditions and durations](M6_TARGETING.md#m64-saved-conditions) (complete) | Codex, after M6.2 | Stable condition IDs, source, target, expiry boundary and concentration links, saved with each combat revision and logged. | Expires on the right creature's turn, including skips and round wrap. Retries never apply twice. Ending concentration clears linked effects. A pre-M6 fight reopens after an API restart. |
+| [M6.5 — conditions UI](M6_TARGETING.md#m65-running-conditions) (complete) | Codex, after M6.4 | Badges, effect dialog, manual edit and removal, log entries. | Keyboard use, refresh and stale-tab recovery. |
 
 - Saved combat state rejects unknown fields and is capped at 64 KB. Give new fields defaults and limit the number of effects.
-- M6.4 changes the same combat API and generated types as M6.2. Branch it from a main that includes M6.2.
+- The [saved-fight browser test](../apps/web/tests/targeting.spec.ts) covers the M6 gate across elevations and a stale condition submission.
 - Out of scope: player-specific visibility (M8), changing doors or terrain during a fight (M7), automatic saving throws, separate long range, cylinders and a spell database.
 
 Gate: a 3D area preview highlights eligible visible targets using one documented geometric rule; durations expire at documented boundary; concentration removal clears linked effects. Unknown rules remain manual. In one saved fight, preview an area across two elevations, confirm targets, apply damage, watch a condition expire, end concentration, then reload with everything intact.
 
 ## M7 — interactive terrain (week 12)
+
+Start with one saved door. Keep map templates immutable, update sight and movement together and verify save, reopen and replay before adding destructible surfaces.
+
 A: object definitions and state machine, damage/HP, edge changes, finite typed triggers and effects, bounded cascade, fall resolution prompts.
 B: interactive property panel, state meshes (closed/open/broken door, intact/collapsed bridge), VFX, DM interaction controls.
 Gate: opening a door enables crossing and visibility; breaking bridge removes surfaces, updates paths, flags unsupported occupants for DM resolution. Save/resume preserves damaged state.

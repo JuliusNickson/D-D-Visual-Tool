@@ -147,6 +147,8 @@ To test dice and the [combat log](docs/M5_COMBAT.md#combat-log), roll 2d6 with *
 
 To [preview targets](docs/M6_TARGETING.md#m63-ruler-and-areas), open **Ruler & areas** in a saved fight. Select an ability, choose a sphere and pick a tile. Check the suggested targets below the board. Choose **Review HP** for one checked creature to open its damage controls. The preview itself spends nothing.
 
+To [track conditions](docs/M6_TARGETING.md#m65-running-conditions), select a creature in an active fight and choose **Add condition**. For example, give it **Stunned** until the end of its next turn. Check the initiative badge and zero movement. Advance past that turn, then reload and check the combat log.
+
 ### Checks
 
 Run from the repository root. Stop any running Vite process in this checkout before reinstalling dependencies with `npm ci`.

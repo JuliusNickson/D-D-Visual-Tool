@@ -88,3 +88,53 @@ Only the confirmed commands persist. The template and manual choices are local t
 ### Verify targeting
 
 Run `npm --prefix apps/web run test:e2e -- targeting.spec.ts` for delayed and stale replies at phone width. With the [disposable library](../README.md#local-dm-library) and `VTT_EXPECT_LIBRARY=1`, the same command runs the Lantern Tavern scenario. A 10 ft sphere on the ground at (8, 3) includes the creature there. The balcony shelters the creature 10 ft above. Override the list, damage only the upstairs creature and reload to verify the saved total.
+
+## M6.4 saved conditions
+
+The [Rust rules](../crates/combat-core/src/skirmish/combat/conditions.rs) run inside the existing [local DM command transaction](M5_COMBAT.md#routes). Every combat view includes a `conditions` array. Each item has an `id` and an `effect`. The ID is the applying revision within that fight. It survives edits, never repeats in the fight and has no meaning in another fight.
+
+Use the same session, request ID and quoted `If-Match` as damage commands. Supply one of the following as the `command` field. Replace example combatant IDs with IDs from your fight.
+
+```json
+{
+  "kind": "applyCondition",
+  "effect": {
+    "kind": "grappled",
+    "targetId": "ed121fc2-73b8-456e-ae88-f1c727409bf9",
+    "sourceId": "f379d74a-f976-46c2-9bda-ca73514221dd",
+    "concentrationId": null,
+    "duration": { "boundary": "sourceEnd", "remaining": 2 },
+    "note": "Held by the vines"
+  }
+}
+```
+
+- `applyCondition` accepts `grappled`, `stunned`, `poisoned`, `prone`, `burning`, `concentrating` and `custom`. The target and any source must belong to this fight. Use null for no source. A note is one line of up to 120 UTF-8 bytes. Custom reminders require a nonblank note.
+- `{"kind":"editCondition","conditionId":7,"duration":null,"note":"Until released"}` replaces the countdown and note together. Identity, target, source, kind and concentration link stay fixed.
+- `{"kind":"removeCondition","conditionId":7}` ends one effect. Removing a concentration root also ends every effect linked to it.
+- Commands are available during active play. A duplicate effect from the same source on the same target is rejected. Distinct sources coexist. Trimmed note text distinguishes custom reminders. The fight holds at most 64 conditions.
+- A concentration root targets its own source and has no parent. A new root for the same source replaces its old root and clears its links. A linked effect specifies the same source and the root’s ID. It may expire earlier. No chains or cycles are allowed.
+- Grappled and stunned each prevent walking and flight. The view shows zero speed and remaining movement while either applies. The server retains the actual balances, including turn refreshes. Ending the last restriction reveals only the available balances. Saving throws, concentration checks, other modifiers and damage are DM decisions.
+
+### Timing and history
+
+A null duration has no countdown. Otherwise supply 1–999 occurrences. Each accepted turn advance, including **Skip turn**, processes the following boundaries in one revision.
+
+| Boundary | When one occurrence is consumed |
+| --- | --- |
+| `targetEnd`, `sourceEnd` | The named creature leaves its turn |
+| `roundStart` | The order wraps to the first creature |
+| `targetStart`, `sourceStart` | The named creature enters its turn |
+
+A source boundary requires a source. Each effect counts one boundary only. Applying during a turn can count that turn’s end. A round countdown counts wraps, even if applied late in a round. Pausing, refreshing and replaying a request never consume time.
+
+Expired effects and linked removals are resolved together. A command that removes effects includes `{"kind":"conditionsRemoved","conditionIds":[3,4]}` in the receipt and history, ordered by applying revision. No extra log entries or revisions are created. The browser reads the server results. On a stale response it refreshes the fight and discards the edit.
+
+## M6.5 running conditions
+
+1. Start a saved fight, inspect a creature and choose **Add condition**. Pick a condition, optional source and expiry. Use **Occurrences left** to count matching boundaries. Choose **Save condition**. Escape cancels the dialog.
+2. For a concentration effect, first add **Concentrating** to the caster. Inspect a recipient and choose the caster as **Source**. Check **Link to concentration**. The number identifies the exact casting.
+3. Check the initiative badges. Inspect a creature to see its notes, links and time remaining. Choose **Edit** to change duration or note. Choose **Remove** for an individual effect. **End concentration** prompts before removing linked effects.
+4. End a turn and review the combat log. Reload the fight to verify the remaining effects and HP. Outside active play the saved list is read-only.
+
+Run `VTT_EXPECT_LIBRARY=1 npm --prefix apps/web run test:e2e -- targeting.spec.ts` with the disposable library. The [multi-level test](../apps/web/tests/targeting.spec.ts) previews a sphere across floors, applies damage, edits an expiry, advances a turn, ends concentration and reloads. A second session tests a stale submission. The tests use a private local DM fight. No condition data enters the live room.

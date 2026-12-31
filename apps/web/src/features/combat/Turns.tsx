@@ -5,6 +5,8 @@ import { downLabels } from './api'
 import { useTargeting } from './useTargeting'
 import { TargetOverlay } from './TargetOverlay'
 import { TargetList, TargetingPanel } from './TargetingPanel'
+import { Conditions } from './Conditions'
+import { labels as conditionNames, stopsMovement } from './conditions'
 import { Dice } from './Dice'
 import { Health } from './Health'
 import { Log } from './Log'
@@ -53,8 +55,10 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   const details = useRef<HTMLHeadingElement>(null)
   const targeting = !!aim.tool
   const acting = phase === 'active' && current === selected
+  const immobilized = view.conditions.some(c => c.effect.targetId === selected && stopsMovement(c.effect.kind))
+  const moving = acting && !targeting && !immobilized
   const canAdjust = phase === 'active' && (!targeting || !!aim.recipient)
-  const destination = !targeting && acting && choice?.revision === revision ? choice.at : null
+  const destination = moving && choice?.revision === revision ? choice.at : null
   const status = useRef<HTMLDivElement>(null)
   const previousBusy = useRef(false)
   useEffect(() => {
@@ -85,7 +89,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
     if (targeting) return aim.pick(at)
     const piece = at && pieces.find(p => covers(p, at))
     if (piece && (piece.id !== current || !acting)) select(piece.id)
-    else setChoice(acting && at ? { at, revision } : null)
+    else setChoice(moving && at ? { at, revision } : null)
   }
 
   function toggleTargeting() {
@@ -139,7 +143,10 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
             <span className="initiative-rank">{i + 1}</span>
             <Emblem emblem={combatants[n].emblem} />
             <span><b>{names[n]}</b><small>{active ? 'Current · ' : ''}Initiative {t.initiative}</small>
-              <small className={t.currentHp === 0 ? 'down' : ''}>{t.currentHp} / {t.maximumHp} HP{t.temporaryHp > 0 && ' · +' + t.temporaryHp + ' temp'}{t.downStatus && ' · ' + downLabels[t.downStatus]}</small></span>
+              <small className={t.currentHp === 0 ? 'down' : ''}>{t.currentHp} / {t.maximumHp} HP{t.temporaryHp > 0 && ' · +' + t.temporaryHp + ' temp'}{t.downStatus && ' · ' + downLabels[t.downStatus]}</small>
+              {view.conditions.filter(c => c.effect.targetId === t.combatantId).map(({ id, effect }) =>
+                <small key={id} className="condition-badge">{conditionNames[effect.kind]}{effect.duration && ' · ' + effect.duration.remaining}</small>)}
+            </span>
           </button>
         </li>
       })}
@@ -152,7 +159,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
         {levels.length > 1 && <FloorPicker levels={levels} level={tile.level} tavern={tavern}
           onChange={z => { setChoice(null); tile.changeLevel(z) }} />}
         <SkirmishBoard document={document} level={tile.level} pieces={pieces} selected={selected} notice={phaseLabel}
-          aim={tile.aim && (acting || targeting) ? { at: tile.aim, sizeCells: targeting ? 1 : creature.sizeCells, blocked: false } : null}
+          aim={tile.aim && (moving || targeting) ? { at: tile.aim, sizeCells: targeting ? 1 : creature.sizeCells, blocked: false } : null}
           chosen={destination && { at: destination, sizeCells: creature.sizeCells, blocked: false }}
           tool={{
             overlay: targeting && <TargetOverlay aim={aim} roster={combatants} level={tile.level} />,
@@ -192,6 +199,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
         <Health key={selected + ':' + revision} turn={turn} name={names[index]} active={canAdjust} locked={locked} send={send} />
         {canAdjust && <Dice turn={turn} name={names[index]} revision={revision} locked={locked} send={send}
           result={last?.command.kind === 'roll' ? describe(last.command, last.outcome, say) : ''} />}
+        <Conditions key={'effects:' + selected + ':' + revision} view={view} target={selected} name={say.creature} locked={locked} send={send} />
         <div className="combat-resources" aria-live="polite">
           {resources.map(([resource, label]) => <button key={resource}
             disabled={locked || !turn[resource] || phase !== 'active' || (!acting && resource !== 'reaction')}
@@ -205,7 +213,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
           <span>Walk <b>{creature.remainingFeet} / {creature.speedFeet} ft</b></span>
           <span>Flight <b>{creature.remainingFlightFeet} / {creature.flightSpeedFeet} ft</b></span>
         </div>
-        {acting && !targeting && <>
+        {moving && <>
           {creature.flightSpeedFeet > 0 && <div className="travel-modes">
             <button aria-pressed={move === 'walk'} onClick={() => setFlier(null)}>Walk</button>
             <button aria-pressed={move === 'fly'} onClick={() => setFlier(selected)}>Fly</button>

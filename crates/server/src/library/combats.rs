@@ -19,6 +19,8 @@ use protocol::{
     skirmish::{CombatantId, CombatantView},
 };
 
+mod conditions;
+
 fn down_status(decision: Decision) -> DownStatus {
     match decision {
         Decision::Pending => DownStatus::Pending,
@@ -41,6 +43,7 @@ fn view(saved: Saved) -> CombatView {
         .zip(sources.roster)
         .map(|(c, m)| {
             let profile = m.profile.document;
+            let blocked = combat.immobilized(c.id);
             CombatantView {
                 id: CombatantId(c.id.0),
                 name: profile.name,
@@ -48,10 +51,18 @@ fn view(saved: Saved) -> CombatView {
                 emblem: profile.emblem,
                 size_cells: profile.size_cells,
                 position: cell(c.position),
-                speed_feet: profile.speeds.walk.into(),
-                remaining_feet: c.remaining_feet,
-                flight_speed_feet: profile.speeds.fly.into(),
-                remaining_flight_feet: c.remaining_flight_feet,
+                speed_feet: if blocked {
+                    0
+                } else {
+                    profile.speeds.walk.into()
+                },
+                remaining_feet: if blocked { 0 } else { c.remaining_feet },
+                flight_speed_feet: if blocked {
+                    0
+                } else {
+                    profile.speeds.fly.into()
+                },
+                remaining_flight_feet: if blocked { 0 } else { c.remaining_flight_feet },
             }
         })
         .collect();
@@ -71,6 +82,7 @@ fn view(saved: Saved) -> CombatView {
         })
         .collect();
     CombatView {
+        conditions: combat.conditions().iter().map(conditions::active).collect(),
         id: CombatId(id.0),
         revision: combat.revision(),
         template_id: sources.map.id,
@@ -136,6 +148,8 @@ pub(super) fn failure(e: Failure) -> Error {
         Failure::Storage(StoreError::Unavailable | StoreError::Unsupported) => unavailable(),
         Failure::Placement(e) => skirmishes::misplaced(e),
         Failure::Rejected(e) => match e {
+            CombatError::InvalidCondition => rejected("Check condition, source, concentration, duration, note or duplicate. Limit 64 per fight."),
+            CombatError::Immobilized => rejected("Grappled or stunned creatures cannot walk or fly."),
             CombatError::InvalidDecision => {
                 rejected("Choose a different outcome for a creature at zero HP.")
             }
@@ -239,8 +253,20 @@ pub(super) async fn read(
 }
 
 fn action(cmd: CombatCommand) -> Action {
+    use combat_core::skirmish::combat::{ConditionChange as Change, ConditionId as Id};
     use CombatCommand::*;
     Action::Turn(match cmd {
+        ApplyCondition { effect } => Command::Condition(Change::Apply(conditions::effect(effect))),
+        EditCondition {
+            condition_id,
+            duration,
+            note,
+        } => Command::Condition(Change::Edit(
+            Id(condition_id.0),
+            duration.map(conditions::duration),
+            note,
+        )),
+        RemoveCondition { condition_id } => Command::Condition(Change::Remove(Id(condition_id.0))),
         Roll {
             dice_count,
             die_sides,
@@ -367,6 +393,7 @@ fn command_of(action: Action) -> CombatCommand {
             destination: cell(to),
         },
         Action::Turn(command) => match command {
+            Command::Condition(change) => conditions::command(change),
             Command::Start => C::Start {},
             Command::Pause => C::Pause {},
             Command::Resume => C::Resume {},
