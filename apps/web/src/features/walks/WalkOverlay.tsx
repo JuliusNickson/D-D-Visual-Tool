@@ -17,7 +17,7 @@ const raised = (cell: MapCell, size: number): [number, number, number] => {
 }
 
 /** Filled tiles are stops. Hollow ones can only be crossed. */
-function Tiles({ cells, hollow = false }: { cells: MapCell[]; hollow?: boolean }) {
+export function Tiles({ cells, hollow = false }: { cells: MapCell[]; hollow?: boolean }) {
   const ref = useRef<InstancedMesh>(null)
   const invalidate = useThree(state => state.invalidate)
   useLayoutEffect(() => {

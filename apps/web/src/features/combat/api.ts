@@ -59,7 +59,7 @@ export function checkedReceipt(data: unknown, accepted: number, id?: string) {
   return view
 }
 
-async function connect() {
+export async function connect() {
   const send = await localEditor()
   if (!send) throw new Error('Saved combat needs the local editor API and PostgreSQL.')
   return send

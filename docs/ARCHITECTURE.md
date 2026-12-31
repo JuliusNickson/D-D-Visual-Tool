@@ -126,6 +126,10 @@ Creation writes revision 1. Later commands lock the encounter row, check the req
 
 This is internal storage for the single local DM. The API must authorize access before calling it and project responses explicitly. Copied profiles can contain private notes. Existing movement practice, profile practice and demo rooms remain in memory.
 
+### M6 saved combat targeting
+
+The local DM's [targeting reads](M6_TARGETING.md#targeting-api) use captured abilities and the current saved board. The web client validates both responses against the roster and revision. Each measurement query also includes the actor, optional ability and aim, so a delayed reply cannot replace a different preview. The board draws instanced tiles from the returned cells and filters by the visible floor. The DM can change the marked creatures independently. Only the existing explicit combat commands write changes.
+
 ## 10. Testing and deployment
 The [M1 acceptance record](CURSOR_HANDOFF.md) separates browser, client state and Rust socket checks. CI runs the preview tests. The live browser suite requires a fresh API and `VTT_EXPECT_API=1`. Follow the [development plan](DEVELOPMENT_PLAN.md) for M2 map editing and later milestones.
 

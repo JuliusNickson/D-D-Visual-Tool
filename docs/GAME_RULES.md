@@ -35,7 +35,7 @@ The [M3 practice panel](M3_PROFILES.md#practice) accepts a DM-adjudicated final 
 - Store attack/cast request, confirmed results and effects distinctly. All random outcomes and manual overrides are logged.
 
 ## Targeting and cover
-- Single target: minimum permitted distance between footprints plus line of sight and ability filter. Distinguish melee reach, normal range and long range.
+- The [M6 ruler](M6_TARGETING.md#m63-ruler-and-areas) uses the nearest footprint cells including elevation, checks one captured ability range and reports suggested cover. Out-of-range and fully covered targets stay visible to the DM. Separate long range comes later.
 - AoE: sphere, cone, line, cube, cylinder, single target; A cell is affected when its center is inside the shape, and a creature when any of its cells is affected (ADR-031). Define shape origin/direction once, apply shared geometry to preview and server. Cylinders come after M6. Include target elevation. DM may correct eligible targets.
 - Walls/closed doors may block vision and attacks. Use logical obstacle edges/volumes, not mesh pixels. Cover may produce a suggested category; DM confirms exact effect.
 - Player sees only permitted targets; no hidden tokens highlighted or returned through result counts or rejected command hints.

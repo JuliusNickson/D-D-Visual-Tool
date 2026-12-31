@@ -2,6 +2,12 @@
 
 Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as a regression test.
 
+## M6 — targeting and effects
+
+The [ruler and area preview](M6_TARGETING.md#m63-ruler-and-areas) use the generated contract and the captured abilities. Keep [preview queries](../apps/web/src/features/combat/useTargeting.ts) scoped to the fight, revision and request. Render the server cells and keep target overrides local. Preserve keyboard aiming, the floor filter, a separate damage confirmation and the [stacked tavern test](../apps/web/tests/targeting.spec.ts).
+
+Next, Codex handles M6.4 condition rules, persistence, log and generated contract. For M6.5 use confirmed condition IDs and expiry boundaries from Rust. Coordinate changes to the combat view, log validation and turn controls. Keep reminders distinct from automated speed restrictions and give the DM explicit edit, removal and concentration controls.
+
 ## M5 — initiative and combat
 
 M5.1 is merged. The [Rust rules](../crates/combat-core/src/skirmish/combat.rs) break initiative ties in the order the DM supplies. Only the current creature can walk, fly or spend an action or bonus action. Any creature with a reaction available can spend it during active combat. Each creature refreshes its own resources at the start of its turn.

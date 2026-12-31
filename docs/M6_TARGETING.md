@@ -30,7 +30,7 @@ Run `cargo test --locked -p grid-engine sight` and `cargo test --locked -p serve
 
 ## M6.2 areas and targeting API
 
-The [area module](../crates/grid-engine/src/surface/area.rs) finds the affected cells and the [targeting rules](../crates/combat-core/src/skirmish/targeting.rs) turn them into suggested targets. No screen uses them yet. M6.3 adds the overlay.
+The [area module](../crates/grid-engine/src/surface/area.rs) finds the affected cells and the [targeting rules](../crates/combat-core/src/skirmish/targeting.rs) turn them into suggested targets. The [saved combat overlay](#m63-ruler-and-areas) displays their results.
 
 ### Shapes
 
@@ -72,3 +72,19 @@ Both routes need the [local DM session](../README.md#local-dm-library). Import t
 - A stale revision returns 412. An origin outside the map, a bad size or facing, or an unknown ability returns 422. An unknown fight or creature returns 404.
 
 Run `cargo test --locked -p grid-engine area`, `cargo test --locked -p combat-core targeting` and the [API tests](../crates/server/tests/library/targeting.rs) with `cargo test --locked -p server --test library targeting`. Add `-- --include-ignored` and `DATABASE_URL` for the saved-fight test.
+
+## M6.3 ruler and areas
+
+Open a [saved fight](M5_COMBAT.md#run-a-fight) and choose **Ruler & areas**. The DM can preview in any phase. While targeting is open, board input aims the template and movement confirmation is hidden.
+
+1. Choose **From** and optionally an **Ability**. The ruler starts from the current turn when available. Choose **To** or pick a creature to see distance and suggested cover. An ability adds the range check from its captured profile.
+2. For an area choose **Sphere**, **Cone**, **Line** or **Cube** and set its size. Click the origin or focus the map, aim with the arrow keys, change floors with brackets and press Enter. Rotate a line or cone with F and Shift+F or the rotation buttons. The direction follows the grid as the camera rotates.
+3. Filled squares show affected floor cells. A dashed ruler connects the actor and destination when both are visible. The distance label uses the server’s nearest footprint measurement. Filter floors to inspect stacked tiles. The total count and target list include all floors.
+4. Diamonds mark checked creatures. Review the list below the map, uncheck an ally or manually add a creature. The DM decides how cover and range affect the outcome. Changing the aim resets manual choices.
+5. In active combat choose **Review HP** for a checked creature. Apply damage or roll with the existing controls. Repeat for each recipient. Each accepted command gets its own revision. Choose **Close targeting** or press Escape on the board to return to movement.
+
+Only the confirmed commands persist. The template and manual choices are local to the current turn. Reloading clears them. A stale preview offers **Refresh fight**. Checking a box never writes HP, spends an action or adds a log entry.
+
+### Verify targeting
+
+Run `npm --prefix apps/web run test:e2e -- targeting.spec.ts` for delayed and stale replies at phone width. With the [disposable library](../README.md#local-dm-library) and `VTT_EXPECT_LIBRARY=1`, the same command runs the Lantern Tavern scenario. A 10 ft sphere on the ground at (8, 3) includes the creature there. The balcony shelters the creature 10 ft above. Override the list, damage only the upstairs creature and reload to verify the saved total.

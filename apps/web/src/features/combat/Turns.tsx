@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { CombatCommand, CombatOutcome, CombatResource, CombatView, MapCell } from '../../../../../shared/protocol'
 import { downLabels } from './api'
+import { useTargeting } from './useTargeting'
+import { TargetOverlay } from './TargetOverlay'
+import { TargetList, TargetingPanel } from './TargetingPanel'
 import { Dice } from './Dice'
 import { Health } from './Health'
 import { Log } from './Log'
@@ -46,8 +49,12 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   const turn = order.find(t => t.combatantId === selected)
   const activeName = names[pieces.findIndex(p => p.id === current)]
   const locked = busy || offline
+  const aim = useTargeting(view, selected, locked)
+  const details = useRef<HTMLHeadingElement>(null)
+  const targeting = !!aim.tool
   const acting = phase === 'active' && current === selected
-  const destination = acting && choice?.revision === revision ? choice.at : null
+  const canAdjust = phase === 'active' && (!targeting || !!aim.recipient)
+  const destination = !targeting && acting && choice?.revision === revision ? choice.at : null
   const status = useRef<HTMLDivElement>(null)
   const previousBusy = useRef(false)
   useEffect(() => {
@@ -75,11 +82,16 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   }
   function pick(at: MapCell | null) {
     if (locked) return
+    if (targeting) return aim.pick(at)
     const piece = at && pieces.find(p => covers(p, at))
     if (piece && (piece.id !== current || !acting)) select(piece.id)
     else setChoice(acting && at ? { at, revision } : null)
   }
 
+  function toggleTargeting() {
+    setChoice(null)
+    aim.toggle()
+  }
   const move = creature.flightSpeedFeet && flier === selected ? 'fly' : 'walk'
   const position = (at: MapCell) => tileName(at, tavern)
   const say = { creature: (id: string) => names[combatants.findIndex(c => c.id === id)], place: position }
@@ -92,6 +104,9 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
         <h1 ref={heading} tabIndex={-1}>{document.name}</h1>
       </div>
       <div className="walk-actions">
+        <button disabled={locked && !targeting} aria-pressed={targeting} onClick={toggleTargeting}>
+          {targeting ? 'Close targeting' : 'Ruler & areas'}
+        </button>
         {busy && <small role="status">Updating…</small>}
         <button disabled={busy} onClick={refresh}>{offline ? 'Reconnect' : 'Refresh combat'}</button>
         {!busy && <Link to="/battlefield/combat">New combat</Link>}
@@ -132,33 +147,50 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
     {error && <p role="alert">{error}</p>}
     <div className="walk-layout">
       <div className="combat-field">
+        <TargetingPanel aim={aim} view={view} names={names} position={position} cursor={tile.aim} locked={locked}
+          refresh={refresh} />
         {levels.length > 1 && <FloorPicker levels={levels} level={tile.level} tavern={tavern}
           onChange={z => { setChoice(null); tile.changeLevel(z) }} />}
         <SkirmishBoard document={document} level={tile.level} pieces={pieces} selected={selected} notice={phaseLabel}
-          aim={tile.aim && acting ? { at: tile.aim, sizeCells: creature.sizeCells, blocked: false } : null}
+          aim={tile.aim && (acting || targeting) ? { at: tile.aim, sizeCells: targeting ? 1 : creature.sizeCells, blocked: false } : null}
           chosen={destination && { at: destination, sizeCells: creature.sizeCells, blocked: false }}
           tool={{
-            label: 'Combat map. Arrows aim, brackets change floor, Enter selects a creature or destination. Escape clears the destination.',
-            hint: 'Arrows aim · [ ] floor · Enter selects · Esc clears',
+            overlay: targeting && <TargetOverlay aim={aim} roster={combatants} level={tile.level} />,
+            label: targeting ? 'Combat map. Arrows aim, brackets change floor, Enter targets, F and Shift+F rotate the template, Escape closes targeting.' : 'Combat map. Arrows aim, brackets change floor, Enter selects a creature or destination. Escape clears the destination.',
+            hint: targeting ? 'Arrows aim · [ ] floor · Enter targets · Esc closes' : 'Arrows aim · [ ] floor · Enter selects · Esc clears',
             onHover: tile.onHover, onPick: cell => { tile.byPointer(); pick(cell) },
             onKey: e => {
               if (e.ctrlKey || e.metaKey || e.altKey) return false
-              if (tile.steer(e, creature.position)) {
+              if (targeting && aim.directional && e.key.toLowerCase() === 'f') {
+                aim.rotate(e.shiftKey ? 1 : -1)
+                return true
+              }
+              if (tile.steer(e, aim.actor?.position ?? creature.position)) {
                 if (e.key === '[' || e.key === ']') setChoice(null)
                 return true
               }
               if (e.key === 'Enter') { if (!e.repeat) pick(tile.aim); return true }
-              if (e.key === 'Escape') { setChoice(null); return true }
+              if (e.key === 'Escape') {
+                if (targeting) toggleTargeting()
+                else setChoice(null)
+                return true
+              }
               return false
             },
           }} />
+        <TargetList aim={aim} view={view} names={names} inspect={id => {
+          aim.inspect(id)
+          select(id)
+          requestAnimationFrame(() => details.current?.focus())
+        }} />
       </div>
       {turn && <section className="walk-panel combat-details" aria-label="Combatant details">
         <div className="eyebrow">{side(creature.kind).toUpperCase()} · {current === selected ? 'CURRENT TURN' : 'INSPECTING'}</div>
-        <h2>{names[index]}</h2>
+        <h2 ref={details} tabIndex={-1}>{names[index]}</h2>
         <small>{position(creature.position)}</small>
-        <Health key={selected + ':' + revision} turn={turn} name={names[index]} active={phase === 'active'} locked={locked} send={send} />
-        {phase === 'active' && <Dice turn={turn} name={names[index]} revision={revision} locked={locked} send={send}
+        {targeting && !aim.recipient && <small>Choose a checked target in the list to review its HP.</small>}
+        <Health key={selected + ':' + revision} turn={turn} name={names[index]} active={canAdjust} locked={locked} send={send} />
+        {canAdjust && <Dice turn={turn} name={names[index]} revision={revision} locked={locked} send={send}
           result={last?.command.kind === 'roll' ? describe(last.command, last.outcome, say) : ''} />}
         <div className="combat-resources" aria-live="polite">
           {resources.map(([resource, label]) => <button key={resource}
@@ -173,7 +205,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
           <span>Walk <b>{creature.remainingFeet} / {creature.speedFeet} ft</b></span>
           <span>Flight <b>{creature.remainingFlightFeet} / {creature.flightSpeedFeet} ft</b></span>
         </div>
-        {acting && <>
+        {acting && !targeting && <>
           {creature.flightSpeedFeet > 0 && <div className="travel-modes">
             <button aria-pressed={move === 'walk'} onClick={() => setFlier(null)}>Walk</button>
             <button aria-pressed={move === 'fly'} onClick={() => setFlier(selected)}>Fly</button>
