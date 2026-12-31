@@ -1,5 +1,7 @@
-//! Several creatures on one immutable terrain snapshot. There is no turn order yet, so each
+//! Several creatures on one immutable terrain snapshot. In practice, each
 //! creature spends its own allowance and the DM chooses who moves.
+pub mod combat;
+
 use crate::EntityId;
 use grid_engine::{
     surface::{Footprint, Occupants, Routes, SurfaceGraph, Waypoint},

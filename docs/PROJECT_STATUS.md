@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M4 movement and elevation](M4_MOVEMENT.md) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 Maps supports layered editing, recovery, portable files and a read-only test encounter. Live movement still uses the separate demo room. The Profiles page stores reusable player and enemy definitions and offers independent practice HP.
 
@@ -157,6 +157,16 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 - The [movement controls](M4_MOVEMENT.md#skirmish-screen) show both balances, confirm actual push distance and handle teleport and flight. The browser checks the selected creature, revision, route and balances before updating. A stale or lost reply triggers a read without automatic replay.
 - Web lint, typecheck, 140 unit tests, production build and both new real API browser scenarios passed. The scenarios cover keyboard flight, teleport range, partial and blocked pushes, cancellation on a phone and recovery after a lost reply.
 
+## M5.1 — initiative and turns
+
+On `feature/m5-1-combat-core`, based on main at `0b9fe5d`. The [Rust combat core](../crates/combat-core/src/skirmish/combat.rs) takes fresh terrain and 1–32 combatants with full movement balances and manual initiative scores. Highest score goes first. Supply the roster in the DM’s preferred order for ties.
+
+Start opens round 1. Only the current creature can walk, fly, spend an action or bonus action, or end its turn. Anyone can spend a reaction, including before their first turn. Each turn starts with both movement allowances and all three resources restored for that creature alone. Passing the last creature advances the round. Pause preserves the turn and balances. End combat is final from either active or paused play.
+
+Movement and turn commands share a revision. The [core tests](../crates/combat-core/src/skirmish/combat/tests.rs) exercise split movement, out-of-turn reactions, ties, solo rounds, stale commands and rejected transitions. M4 practice stays separate. No new screen, API, protocol or database changes.
+
+Rust formatting, Clippy and 81 workspace tests passed, including six new combat tests. Seven isolated PostgreSQL tests were ignored. Web and browser checks were not run for this Rust-only change.
+
 ## Next task
 
-**M5.1 — initiative and turns.** Begin with the deterministic Rust rules for manual initiative, stable ties, round wrap, pause, resume, explicit end and resource refresh. Keep the M4 practice screen usable until persistent combat commands are ready. See the [M5 plan](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910).
+**M5.2 — saved combat.** Capture saved terrain and profiles in a new encounter. Persist the initial snapshot and each accepted transition with its audit event in one transaction. Add revision-checked DM commands and test restart, authorization and competing requests. Generate the shared contract for Cursor’s initiative ribbon and turn controls. See the [M5 plan](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910).
