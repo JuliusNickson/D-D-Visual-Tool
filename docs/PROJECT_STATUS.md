@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) in progress · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen. Use [Ruler & areas](M6_TARGETING.md#m63-ruler-and-areas) to measure a creature or preview an area before choosing recipients.
 
@@ -250,10 +250,10 @@ The multi-level Lantern Tavern scenario passed at phone width. It checks area ta
 
 ## M7.1 — doors in a saved fight
 
-**On branch `feature/m7-1-doors`, not merged.** A creature can [open or close a bordering door](M7_TERRAIN.md#m71-doors-in-a-saved-fight) once per turn for free and keep walking. Another use costs its action. The DM can open, close or lock any door. Movement, sight and areas change in the same revision. Fights saved before M7 reopen unchanged. The web client validates and logs door changes, and has no door controls yet. No migration or new dependency.
+**Merged at `23714b6` via [PR #41](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/41).** A creature can [open or close a bordering door](M7_TERRAIN.md#m71-doors-in-a-saved-fight) once per turn for free and keep walking. Another use costs its action. The DM can open, close or lock any door. Movement, sight and areas change in the same revision. Fights saved before M7 reopen unchanged. The web client validates and logs door changes, and has no door controls yet. No migration or new dependency.
 
-Formatting, Clippy, 126 workspace tests, 12 PostgreSQL 16 tests, web lint, type checking, 223 unit tests and the production build passed locally. All 11 saved combat and targeting browser tests passed against a fresh API and database. They do not use doors. Other browser tests were not run. `Conditions.tsx` became `ConditionControls.tsx` because it clashed with `conditions.ts` and broke the Windows build.
+Formatting, Clippy, 126 workspace tests, 12 PostgreSQL 16 tests, web lint, type checking, 223 unit tests and the production build passed locally. All 11 saved combat and targeting browser tests passed against a fresh API and database. They do not use doors. Other browser tests were not run. `Conditions.tsx` became `ConditionControls.tsx` because it clashed with `conditions.ts` and broke the Windows build. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/53025232737) passed on the pull request.
 
 ## Next task
 
-**Review and merge M7.1, then build M7.2 — door controls.** Follow the [M7 rules and steps](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12). Use the [door commands](M7_TERRAIN.md#m71-doors-in-a-saved-fight). Select a door by pointer or keyboard, show its state in text and keep the DM override separate. Preserve the existing targeting and condition tests. M7.3 adds destructible terrain and unsupported occupant handling.
+**Build M7.2 — door controls.** Follow the [M7 rules and steps](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12). Use the [door commands](M7_TERRAIN.md#m71-doors-in-a-saved-fight). Select a door by pointer or keyboard, show its state in text and keep the DM override separate. Preserve the existing targeting and condition tests. M7.3, breakable objects and floors, can start in parallel on a separate branch from current main.
