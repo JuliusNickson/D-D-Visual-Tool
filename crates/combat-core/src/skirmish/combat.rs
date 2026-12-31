@@ -1,0 +1,230 @@
+//! M5 turns over a fresh skirmish. Only this aggregate can mutate its board.
+use super::{Combatant, Skirmish, SkirmishError, StartError, MAX_COMBATANTS, MAX_FEET};
+use crate::EntityId;
+use grid_engine::{
+    surface::{SurfaceGraph, Waypoint},
+    GridPosition,
+};
+use std::cmp::Reverse;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    Draft,
+    Active,
+    Paused,
+    Completed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Resource {
+    Action,
+    BonusAction,
+    Reaction,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Resources {
+    pub action: bool,
+    pub bonus_action: bool,
+    pub reaction: bool,
+}
+
+impl Resources {
+    const FULL: Self = Self {
+        action: true,
+        bonus_action: true,
+        reaction: true,
+    };
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Turn {
+    pub id: EntityId,
+    pub initiative: i32,
+    pub resources: Resources,
+    walk_feet: u32,
+    flight_feet: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Command {
+    Start,
+    Pause,
+    Resume,
+    EndCombat,
+    EndTurn(EntityId),
+    Spend(EntityId, Resource),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum CombatError {
+    WrongPhase,
+    NotCurrentTurn,
+    AlreadySpent,
+    RoundExhausted,
+    Board(SkirmishError),
+}
+
+impl From<SkirmishError> for CombatError {
+    fn from(error: SkirmishError) -> Self {
+        Self::Board(error)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Combat {
+    board: Skirmish,
+    order: Vec<Turn>,
+    phase: Phase,
+    round: u32,
+    current: usize,
+}
+
+impl Combat {
+    /// Supply full profile speeds as the initial balances. Input order breaks ties.
+    pub fn draft(terrain: SurfaceGraph, roster: Vec<(Combatant, i32)>) -> Result<Self, StartError> {
+        if !(1..=MAX_COMBATANTS).contains(&roster.len())
+            || roster
+                .iter()
+                .any(|(c, _)| c.remaining_feet > MAX_FEET || c.remaining_flight_feet > MAX_FEET)
+        {
+            return Err(StartError::InvalidRoster);
+        }
+        let board = Skirmish::start(terrain, roster.iter().map(|(c, _)| *c).collect())?;
+        let mut order: Vec<_> = roster
+            .into_iter()
+            .map(|(c, initiative)| Turn {
+                id: c.id,
+                initiative,
+                resources: Resources::FULL,
+                walk_feet: c.remaining_feet,
+                flight_feet: c.remaining_flight_feet,
+            })
+            .collect();
+        order.sort_by_key(|turn| Reverse(turn.initiative));
+        Ok(Self {
+            board,
+            order,
+            phase: Phase::Draft,
+            round: 0,
+            current: 0,
+        })
+    }
+
+    pub fn board(&self) -> &Skirmish {
+        &self.board
+    }
+    pub fn order(&self) -> &[Turn] {
+        &self.order
+    }
+    pub fn phase(&self) -> Phase {
+        self.phase
+    }
+    pub fn round(&self) -> u32 {
+        self.round
+    }
+    pub fn revision(&self) -> i32 {
+        self.board.revision()
+    }
+
+    /// Pausing retains the current creature but prevents it from acting.
+    pub fn current(&self) -> Option<EntityId> {
+        match self.phase {
+            Phase::Active | Phase::Paused => Some(self.order[self.current].id),
+            Phase::Draft | Phase::Completed => None,
+        }
+    }
+
+    fn require_turn(&self, id: EntityId) -> Result<(), CombatError> {
+        if self.phase != Phase::Active {
+            return Err(CombatError::WrongPhase);
+        }
+        if self.current() != Some(id) {
+            return Err(CombatError::NotCurrentTurn);
+        }
+        Ok(())
+    }
+
+    pub fn apply(&mut self, expected: i32, command: Command) -> Result<(), CombatError> {
+        if expected != self.revision() {
+            return Err(SkirmishError::Stale.into());
+        }
+        let revision = self.board.next_revision()?;
+        match (self.phase, command) {
+            (Phase::Draft, Command::Start) => {
+                self.phase = Phase::Active;
+                self.round = 1;
+            }
+            (Phase::Active, Command::Pause) => self.phase = Phase::Paused,
+            (Phase::Paused, Command::Resume) => self.phase = Phase::Active,
+            (Phase::Active | Phase::Paused, Command::EndCombat) => self.phase = Phase::Completed,
+            (Phase::Active, Command::EndTurn(id)) => {
+                self.require_turn(id)?;
+                self.advance()?;
+            }
+            (Phase::Active, Command::Spend(id, resource)) => {
+                if resource != Resource::Reaction {
+                    self.require_turn(id)?;
+                }
+                let turn = self
+                    .order
+                    .iter_mut()
+                    .find(|t| t.id == id)
+                    .ok_or(SkirmishError::UnknownCombatant)?;
+                let available = match resource {
+                    Resource::Action => &mut turn.resources.action,
+                    Resource::BonusAction => &mut turn.resources.bonus_action,
+                    Resource::Reaction => &mut turn.resources.reaction,
+                };
+                if !*available {
+                    return Err(CombatError::AlreadySpent);
+                }
+                *available = false;
+            }
+            _ => return Err(CombatError::WrongPhase),
+        }
+        self.board.revision = revision;
+        Ok(())
+    }
+
+    fn advance(&mut self) -> Result<(), CombatError> {
+        let next = (self.current + 1) % self.order.len();
+        let turn = &mut self.order[next];
+        let index = self.board.index(turn.id)?;
+        if next == 0 {
+            self.round = self
+                .round
+                .checked_add(1)
+                .ok_or(CombatError::RoundExhausted)?;
+        }
+        self.current = next;
+        turn.resources = Resources::FULL;
+        let mover = &mut self.board.combatants[index];
+        mover.remaining_feet = turn.walk_feet;
+        mover.remaining_flight_feet = turn.flight_feet;
+        Ok(())
+    }
+
+    pub fn walk(
+        &mut self,
+        expected: i32,
+        id: EntityId,
+        to: GridPosition,
+    ) -> Result<Vec<Waypoint>, CombatError> {
+        self.require_turn(id)?;
+        Ok(self.board.walk(expected, id, to)?)
+    }
+
+    pub fn fly(
+        &mut self,
+        expected: i32,
+        id: EntityId,
+        to: GridPosition,
+    ) -> Result<Vec<Waypoint>, CombatError> {
+        self.require_turn(id)?;
+        Ok(self.board.fly(expected, id, to)?)
+    }
+}
+
+#[cfg(test)]
+mod tests;
