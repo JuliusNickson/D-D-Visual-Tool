@@ -67,7 +67,50 @@ pub enum DownStatus {
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+pub enum CombatOutcome {
+    Roll {
+        faces: Vec<u8>,
+        total: i32,
+        damage: Option<u32>,
+    },
+    OverrideHp {
+        previous_hp: u32,
+        previous_temporary_hp: u32,
+        current_hp: u32,
+        temporary_hp: u32,
+    },
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DamageTarget {
+    pub combatant_id: CombatantId,
+    pub damage_type: DamageKind,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
 pub enum CombatCommand {
+    Roll {
+        dice_count: u8,
+        die_sides: u8,
+        bonus: i16,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        target: Option<DamageTarget>,
+    },
+    OverrideHp {
+        combatant_id: CombatantId,
+        current_hp: u32,
+        temporary_hp: u32,
+        reason: String,
+    },
+
     Start {},
     Pause {},
     Resume {},
@@ -150,6 +193,9 @@ pub struct CombatView {
 pub struct CombatReceipt {
     pub revision: i32,
     pub accepted_revision: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub outcome: Option<CombatOutcome>,
     pub combat: CombatView,
 }
 
@@ -162,6 +208,8 @@ pub(crate) fn declarations() -> String {
         CombatResource::decl(),
         DamagePart::decl(),
         DownStatus::decl(),
+        DamageTarget::decl(),
+        CombatOutcome::decl(),
         CombatCommand::decl(),
         CombatIntent::decl(),
         CombatTurn::decl(),

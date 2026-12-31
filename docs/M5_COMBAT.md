@@ -62,6 +62,8 @@ Render `combat.order` in server order, highest first with ties in placement orde
 | `damage`, `heal`, `setTemporaryHp` | `combatantId`, integer `amount` | Adjust the selected creature during active combat. |
 | `typedDamage` | `combatantId`, `parts` | Apply one hit using the target’s captured defenses. |
 | `adjudicate` | `combatantId`, `status` | Set `pending`, `unconscious` or `defeated` at zero HP during active combat. |
+| `roll` | `diceCount`, `dieSides`, `bonus`, optional `target` | Record a check or roll and apply typed damage together. |
+| `overrideHp` | `combatantId`, `currentHp`, `temporaryHp`, `reason` | Correct both totals and record the previous values. |
 | `endCombat` | None | Finish active or paused play permanently. |
 
 The active and paused phases have a `current` combatant ID. Draft and completed phases have `current: null`. Saved combat returns confirmed positions without route previews.
@@ -114,6 +116,29 @@ Select **Typed damage**, enter the first type and amount and use **+ Add part** 
 Send this object as `command` inside the usual request envelope. A fully prevented hit returns 422 and leaves HP, history and revision unchanged. Keep the same request ID when retrying an uncertain write.
 
 At zero HP, `downStatus` starts as `pending`. Select **Unconscious** or **Defeated** to record the DM decision, or **Pending** to reopen it. Decisions are saved annotations. They leave movement, actions and initiative under DM control. Healing above zero resets `downStatus` to null. Death saves are manual.
+
+## Dice and DM edits
+
+These commands use the same local DM session, request ID and revision as final damage. They require active combat and spend no turn resources. The browser inspector supports both final and typed amounts.
+
+For a check, send `{"kind":"roll","diceCount":1,"dieSides":20,"bonus":3}` as the command. For damage, include a target as in this example.
+
+```json
+{
+  "requestId": "149b7b1c-33fd-43ce-b086-48d850902378",
+  "command": {
+    "kind": "roll",
+    "diceCount": 2,
+    "dieSides": 6,
+    "bonus": 1,
+    "target": { "combatantId": "ed121fc2-73b8-456e-ae88-f1c727409bf9", "damageType": "fire" }
+  }
+}
+```
+
+Roll 1–100 dice with 4, 6, 8, 10, 12, 20 or 100 sides and a bonus from −100 to 100. The server supplies each face. The receipt’s `outcome` contains `kind: "roll"`, `faces`, the signed `total` including the bonus and `damage`. Damage is null for a check. A targeted roll floors the total at zero and reports damage after defenses, before HP limits. Even a zero-damage roll records a revision. Retrying the original request returns the original outcome with the latest view. Never apply the returned damage again.
+
+Use `overrideHp` for corrections. Set current HP between zero and the captured maximum and temporary HP between zero and 99,999. Supply a one-line reason of 1–200 characters after trimming. The receipt’s `outcome` reports `previousHp`, `previousTemporaryHp`, `currentHp` and `temporaryHp`. The private event retains the reason. An unchanged correction returns 422.
 
 ## Combatant health in Rust
 

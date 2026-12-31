@@ -32,6 +32,8 @@ async fn combat_requires_local_dm_and_bounded_typed_requests() {
         json!({"kind":"typedDamage","combatantId":id,"parts":[{"amount":3,"damageType":"bogus"}]}),
         json!({"kind":"typedDamage","combatantId":id,"parts":[{"amount":3,"damageType":"fire","immune":true}]}),
         json!({"kind":"adjudicate","combatantId":id,"status":"removed"}),
+        json!({"kind":"roll","diceCount":1,"dieSides":20,"bonus":0,"faces":[20]}),
+        json!({"kind":"overrideHp","combatantId":id,"currentHp":1,"temporaryHp":0}),
         json!({"kind":"move"}),
         json!({"kind":"endTurn"}),
         json!({"kind":"spend","resource":"spell","combatantId":id}),
@@ -141,6 +143,9 @@ async fn combat_api_retries_races_and_session_restart() {
     assert_eq!(paused["combat"]["order"][1]["maximumHp"], 24);
     assert_eq!(paused["combat"]["order"][1]["currentHp"], 24);
     assert_eq!(paused["combat"]["order"][1]["temporaryHp"], 0);
+    // The original M5.2 representation omits HP from every balance.
+    assert!(sqlx::query_scalar::<_,bool>("SELECT NOT EXISTS (SELECT FROM saved_combats, jsonb_array_elements(state->'turns') t WHERE t ? 'hp')")
+        .fetch_one(&pool).await.unwrap());
     let old = c.key;
     drop(c);
     pool.close().await;
@@ -239,18 +244,82 @@ async fn combat_api_retries_races_and_session_restart() {
     assert_eq!(saved["order"][1]["downStatus"], "defeated");
     assert_eq!(saved["combatants"].as_array().unwrap().len(), 2);
     assert_eq!(saved["current"], *a);
+    let revive = intent(
+        json!({"kind":"overrideHp","combatantId":b,"currentHp":24,"temporaryHp":0,"reason":"Restore after ruling"}),
+    );
+    let restored = post(15, &revive).await;
+    assert_eq!(restored.0, 200);
+    assert!(restored.1["combat"]["order"][1]["downStatus"].is_null());
+    let roll = intent(json!({"kind":"roll","diceCount":2,"dieSides":6,"bonus":1,
+        "target":{"combatantId":b,"damageType":"cold"}}));
+    assert_eq!(post(15, &roll).await.0, 412);
+    let mut denied = c
+        .request("POST", &cmd)
+        .header("content-type", "application/json")
+        .header("if-match", "\"16\"")
+        .body(Body::from(roll.clone()))
+        .unwrap();
+    denied.headers_mut().remove("authorization");
     assert_eq!(
-        post(15, &intent(json!({"kind":"endCombat"}))).await.1["combat"]["phase"],
+        c.router.clone().oneshot(denied).await.unwrap().status(),
+        404
+    );
+    let (first, retry) = tokio::join!(post(16, &roll), post(16, &roll));
+    assert_eq!(first, retry);
+    assert_eq!(first.0, 200);
+    let outcome = &first.1["outcome"];
+    let faces = outcome["faces"].as_array().unwrap();
+    assert_eq!(faces.len(), 2);
+    let total = 1 + faces.iter().map(|v| v.as_i64().unwrap()).sum::<i64>();
+    assert_eq!(outcome["total"], total);
+    assert_eq!(outcome["damage"], total / 2);
+    assert_eq!(first.1["combat"]["order"][1]["currentHp"], 24 - total / 2);
+    assert_eq!(post(16, &roll.replace("cold", "fire")).await.0, 409);
+    let edit = |reason| {
+        intent(
+            json!({"kind":"overrideHp","combatantId":b,"currentHp":7,"temporaryHp":2,"reason":reason}),
+        )
+    };
+    assert_eq!(post(17, &edit(" ")).await.0, 422);
+    let correction = edit("Correct transcription");
+    let changed = post(17, &correction).await;
+    assert_eq!(
+        changed.1["outcome"],
+        json!({"kind":"overrideHp","previousHp":24-total/2,
+        "previousTemporaryHp":0,"currentHp":7,"temporaryHp":2})
+    );
+    let audit: String = sqlx::query_scalar(
+        "SELECT payload::text FROM combat_events WHERE revision=18 AND actor='local_dm'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(audit.contains("Correct transcription"));
+    assert!(!changed.1["combat"]
+        .to_string()
+        .contains("Correct transcription"));
+    drop(c);
+    pool.close().await;
+    let pool = reconnect(&schema).await;
+    let c = Client::new(Some(pool.clone())).await;
+    let post = async |rev: i32, s: &str| c.call("POST", &cmd, Some(&format!("\"{rev}\"")), s).await;
+    assert_eq!(post(17, &correction).await, changed);
+    let replay = post(16, &roll).await.1;
+    assert_eq!(replay["acceptedRevision"], 17);
+    assert_eq!(&replay["outcome"], outcome);
+    assert_eq!(replay["combat"], changed.1["combat"]);
+    assert_eq!(
+        post(18, &intent(json!({"kind":"endCombat"}))).await.1["combat"]["phase"],
         "completed"
     );
-    assert_eq!(post(16, &resume).await.0, 409);
-    assert_eq!(post(16, &intent(json!({"kind":"resume"}))).await.0, 422);
+    assert_eq!(post(19, &resume).await.0, 409);
+    assert_eq!(post(19, &intent(json!({"kind":"resume"}))).await.0, 422);
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM combat_events")
             .fetch_one(&pool)
             .await
             .unwrap(),
-        16
+        19
     );
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))

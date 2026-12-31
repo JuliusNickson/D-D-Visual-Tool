@@ -555,3 +555,139 @@ fn only_downed_creatures_accept_outcomes_and_healing_clears_them() {
     accept(&mut restored, Health(id, HealthChange::Heal(1)));
     assert_eq!(restored.order()[1].decision, Decision::Pending);
 }
+
+#[test]
+fn fixed_rolls_resolve_damage_and_record_even_zero() {
+    let mut c = pair();
+    accept(&mut c, Start);
+    let id = c.order[0].id;
+    c.order[0].defenses.resistances.insert(DamageKind::Fire);
+    let target = Some((id, DamageKind::Fire));
+    let dice = Dice {
+        count: 2,
+        sides: 6,
+        bonus: -1,
+    };
+    let mut fixed = [2, 6].into_iter();
+    let hit = c
+        .roll(2, dice, target, |sides| {
+            assert_eq!(sides, 6);
+            fixed.next().unwrap()
+        })
+        .unwrap();
+    assert_eq!(
+        hit,
+        Roll {
+            faces: vec![2, 6],
+            total: 7,
+            damage: Some(3)
+        }
+    );
+    assert_eq!(c.order[0].hp.current, 21);
+    assert_eq!(c.order[1].hp.current, 24);
+    assert_eq!(c.roll(3, dice, target, |_| 1).unwrap().damage, Some(0));
+    assert_eq!(
+        c.roll(
+            4,
+            Dice {
+                bonus: -100,
+                ..dice
+            },
+            target,
+            |_| 1
+        )
+        .unwrap()
+        .damage,
+        Some(0)
+    );
+    let check = c
+        .roll(
+            5,
+            Dice {
+                count: 100,
+                sides: 100,
+                bonus: 100,
+            },
+            None,
+            |_| 100,
+        )
+        .unwrap();
+    assert_eq!((check.total, check.damage), (10100, None));
+    assert_eq!(c.revision(), 6);
+    assert_eq!(c.order[0].hp.current, 21);
+}
+
+#[test]
+fn rejected_rolls_preserve_state_and_validate_before_drawing() {
+    let mut c = pair();
+    let dice = Dice {
+        count: 1,
+        sides: 20,
+        bonus: 0,
+    };
+    let unexpected = |_| panic!("unexpected draw");
+    assert_eq!(
+        c.roll(1, dice, None, unexpected),
+        Err(CombatError::WrongPhase)
+    );
+    accept(&mut c, Start);
+    let before = c.snapshot();
+    assert!(c.roll(1, dice, None, unexpected).is_err());
+    assert!(c
+        .roll(
+            2,
+            dice,
+            Some((creature(7).id, DamageKind::Fire)),
+            unexpected
+        )
+        .is_err());
+    for bad in [
+        Dice { count: 0, ..dice },
+        Dice { count: 101, ..dice },
+        Dice { sides: 3, ..dice },
+        Dice { bonus: 101, ..dice },
+    ] {
+        assert_eq!(
+            c.roll(2, bad, None, unexpected),
+            Err(CombatError::InvalidDice)
+        );
+    }
+    for face in [0, 21] {
+        assert_eq!(
+            c.roll(2, dice, None, |_| face),
+            Err(CombatError::InvalidDice)
+        );
+    }
+    assert_eq!(c.snapshot(), before);
+    assert_eq!(c.revision(), 2);
+}
+
+#[test]
+fn dm_corrections_require_a_reason_and_valid_totals() {
+    let mut c = pair();
+    accept(&mut c, Start);
+    let id = c.order[0].id;
+    let edit = |current, temporary, reason: &str| {
+        Health(
+            id,
+            HealthChange::Override {
+                hp: HitPoints { current, temporary },
+                reason: reason.into(),
+            },
+        )
+    };
+    for reason in ["  ", "two\nlines", "trailing\n", &"a".repeat(201)] {
+        reject(&mut c, edit(0, 0, reason), CombatError::InvalidReason);
+    }
+    reject(&mut c, edit(25, 0, "fix"), CombatError::InvalidAmount);
+    reject(&mut c, edit(0, 100000, "fix"), CombatError::InvalidAmount);
+    reject(&mut c, edit(24, 0, "fix"), CombatError::UnchangedHp);
+    accept(&mut c, edit(0, 99999, &"a".repeat(200)));
+    assert_eq!(
+        c.order[0].hp,
+        HitPoints {
+            current: 0,
+            temporary: 99999
+        }
+    );
+}

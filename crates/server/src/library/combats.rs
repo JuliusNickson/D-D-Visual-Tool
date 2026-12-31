@@ -6,7 +6,10 @@ use super::{
 use crate::combats::{self, Action, Error as Failure, Saved};
 use combat_core::{
     skirmish::{
-        combat::{CombatError, Command, DamageComponent, Decision, HealthChange, Phase, Resource},
+        combat::{
+            CombatError, Command, DamageComponent, Decision, Dice, HealthChange, HitPoints, Phase,
+            Resource,
+        },
         MAX_COMBATANTS,
     },
     EncounterId, EntityId,
@@ -21,6 +24,7 @@ fn view(saved: Saved) -> CombatView {
         id,
         combat,
         sources,
+        ..
     } = saved;
     let combatants = combat
         .board()
@@ -81,7 +85,8 @@ fn view(saved: Saved) -> CombatView {
     }
 }
 
-fn receipt(status: Status, accepted_revision: i32, saved: Saved) -> Response {
+fn receipt(status: Status, accepted_revision: i32, mut saved: Saved) -> Response {
+    let outcome = saved.outcome.take();
     let combat = view(saved);
     respond(
         status,
@@ -89,6 +94,7 @@ fn receipt(status: Status, accepted_revision: i32, saved: Saved) -> Response {
         CombatReceipt {
             revision: combat.revision,
             accepted_revision,
+            outcome,
             combat,
         },
     )
@@ -129,6 +135,8 @@ fn failure(e: Failure) -> Error {
             CombatError::InvalidDecision => {
                 rejected("Choose a different outcome for a creature at zero HP.")
             }
+            CombatError::InvalidReason => rejected("Give a one-line reason of 1–200 characters."),
+            CombatError::InvalidDice => rejected("Invalid dice count, sides or bonus."),
             CombatError::InvalidAmount => rejected("Invalid hit point amount."),
             CombatError::UnchangedHp => rejected("Hit points would be unchanged."),
             CombatError::WrongPhase => {
@@ -139,7 +147,7 @@ fn failure(e: Failure) -> Error {
             CombatError::RoundExhausted => unavailable(),
             CombatError::Board(e) => skirmishes::failure(e),
         },
-        Failure::RequestConflict | Failure::AlreadyAccepted(_) | Failure::AlreadyCreated(_) => {
+        Failure::RequestConflict | Failure::AlreadyAccepted(..) | Failure::AlreadyCreated(_) => {
             conflict()
         }
     }
@@ -229,6 +237,26 @@ pub(super) async fn read(
 fn action(cmd: CombatCommand) -> Action {
     use CombatCommand::*;
     Action::Turn(match cmd {
+        Roll {
+            dice_count,
+            die_sides,
+            bonus,
+            target,
+        } => {
+            return Action::Roll(
+                Dice {
+                    count: dice_count,
+                    sides: die_sides,
+                    bonus,
+                },
+                target.map(|t| {
+                    (
+                        EntityId(t.combatant_id.0),
+                        combats::damage_kind(t.damage_type),
+                    )
+                }),
+            )
+        }
         TypedDamage {
             combatant_id,
             parts,
@@ -253,6 +281,21 @@ fn action(cmd: CombatCommand) -> Action {
                 DownStatus::Pending => Decision::Pending,
                 DownStatus::Unconscious => Decision::Unconscious,
                 DownStatus::Defeated => Decision::Defeated,
+            },
+        ),
+        OverrideHp {
+            combatant_id,
+            current_hp,
+            temporary_hp,
+            reason,
+        } => Command::Health(
+            EntityId(combatant_id.0),
+            HealthChange::Override {
+                hp: HitPoints {
+                    current: current_hp,
+                    temporary: temporary_hp,
+                },
+                reason,
             },
         ),
         Damage {
@@ -318,8 +361,9 @@ pub(super) async fn command(
         Err(Failure::Rejected(CombatError::UnchangedHp)) if typed => Err(rejected(
             "No damage applied. Check the target’s defenses and remaining HP.",
         )),
-        Err(Failure::AlreadyAccepted(original)) => {
-            let saved = combats::load(pool, id).await.map_err(failure)?;
+        Err(Failure::AlreadyAccepted(original, outcome)) => {
+            let mut saved = combats::load(pool, id).await.map_err(failure)?;
+            saved.outcome = outcome;
             Ok(receipt(Status::OK, original, saved))
         }
         Err(e) => Err(failure(e)),

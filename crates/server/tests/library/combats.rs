@@ -1,6 +1,6 @@
 use super::*;
 use combat_core::skirmish::combat::{
-    Command::*, DamageComponent, DamageKind, HealthChange::*, Phase, Resource::*,
+    Command::*, DamageComponent, DamageKind, Dice, HealthChange::*, Phase, Resource::*,
 };
 use grid_engine::GridPosition;
 use persistence::{
@@ -8,7 +8,7 @@ use persistence::{
     templates::{self, StoreError},
 };
 use protocol::{profile::parse_profile, template::lantern_tavern};
-use server::combats::{apply, create, load, Action::*, Error, Placement};
+use server::combats::{apply, apply_with_dice, create, load, Action::*, Error, Placement};
 
 #[tokio::test]
 #[ignore = "requires isolated development PostgreSQL and DATABASE_URL"]
@@ -124,7 +124,7 @@ async fn saved_combat_is_atomic_and_resumes_without_the_library() {
     assert_eq!(started.combat.current(), Some(a));
     assert!(matches!(
         apply(&pool, id, start, 1, Turn(Start)).await,
-        Err(Error::AlreadyAccepted(2))
+        Err(Error::AlreadyAccepted(2, None))
     ));
     assert!(matches!(
         apply(&pool, id, Uuid::new_v4(), 2, Turn(EndTurn(b))).await,
@@ -208,7 +208,39 @@ async fn saved_combat_is_atomic_and_resumes_without_the_library() {
     let defeated = load(&pool, id).await.unwrap();
     assert!(defeated.combat.order()[1].hp.is_defeated());
     assert_eq!(defeated.combat.order()[0].hp.current, max);
-    step(14, EndCombat).await.unwrap();
+    let request = Uuid::new_v4();
+    let check = Roll(
+        Dice {
+            count: 1,
+            sides: 20,
+            bonus: 2,
+        },
+        None,
+    );
+    let rolled = apply_with_dice(&pool, id, request, 14, check.clone(), |_| 17)
+        .await
+        .unwrap();
+    assert!(matches!(
+        rolled.outcome,
+        Some(protocol::combat::CombatOutcome::Roll {
+            total: 19,
+            damage: None,
+            ..
+        })
+    ));
+    let never = |_| panic!("a retry or stale write drew dice");
+    assert!(matches!(
+        apply_with_dice(&pool, id, request, 14, check.clone(), never).await,
+        Err(Error::AlreadyAccepted(
+            15,
+            Some(protocol::combat::CombatOutcome::Roll { total: 19, .. })
+        ))
+    ));
+    assert!(matches!(
+        apply_with_dice(&pool, id, Uuid::new_v4(), 14, check, never).await,
+        Err(Error::Storage(StoreError::Stale))
+    ));
+    step(15, EndCombat).await.unwrap();
     assert_eq!(
         load(&pool, id).await.unwrap().combat.phase(),
         Phase::Completed
@@ -217,7 +249,7 @@ async fn saved_combat_is_atomic_and_resumes_without_the_library() {
         .bind(id.0).fetch_all(&pool).await.unwrap();
     assert_eq!(
         history.iter().map(|e| e.0).collect::<Vec<_>>(),
-        (1..=15).collect::<Vec<_>>()
+        (1..=16).collect::<Vec<_>>()
     );
     assert!(history[2].1.contains("Reaction"));
     assert!(history[3].1.contains("Walk"));

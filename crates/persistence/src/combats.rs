@@ -34,14 +34,12 @@ pub async fn accepted(
     tx: &mut Transaction<'_, Postgres>,
     id: Uuid,
     request: Uuid,
-    payload: &str,
-) -> Result<Option<(i32, bool)>, StoreError> {
+) -> Result<Option<(i32, String)>, StoreError> {
     Ok(sqlx::query_as(
-        "SELECT revision,payload=$3::jsonb FROM combat_events WHERE combat_id=$1 AND request_id=$2",
+        "SELECT revision,payload::text FROM combat_events WHERE combat_id=$1 AND request_id=$2",
     )
     .bind(id)
     .bind(request)
-    .bind(payload)
     .fetch_optional(&mut **tx)
     .await?)
 }

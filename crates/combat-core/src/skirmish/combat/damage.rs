@@ -1,4 +1,5 @@
-use super::{CombatError, MAX_HP};
+use super::{Combat, CombatError, Phase, SkirmishError, MAX_HP};
+use crate::EntityId;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -63,5 +64,83 @@ impl Defenses {
             damage += amount;
         }
         Ok(damage)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct Dice {
+    pub count: u8,
+    pub sides: u8,
+    pub bonus: i16,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Roll {
+    pub faces: Vec<u8>,
+    pub total: i32,
+    pub damage: Option<u32>,
+}
+
+impl Combat {
+    /// A zero-damage roll still consumes a revision so retries cannot fish for a better result.
+    pub fn roll(
+        &mut self,
+        expected: i32,
+        dice: Dice,
+        target: Option<(EntityId, DamageKind)>,
+        mut draw: impl FnMut(u8) -> u8,
+    ) -> Result<Roll, CombatError> {
+        if expected != self.revision() {
+            return Err(SkirmishError::Stale.into());
+        }
+        if self.phase != Phase::Active {
+            return Err(CombatError::WrongPhase);
+        }
+        let revision = self.board.next_revision()?;
+        if !(1..=100).contains(&dice.count)
+            || !matches!(dice.sides, 4 | 6 | 8 | 10 | 12 | 20 | 100)
+            || !(-100..=100).contains(&dice.bonus)
+        {
+            return Err(CombatError::InvalidDice);
+        }
+        let target = target
+            .map(|(id, kind)| {
+                self.order
+                    .iter_mut()
+                    .find(|t| t.id == id)
+                    .map(|t| (t, kind))
+                    .ok_or(SkirmishError::UnknownCombatant)
+            })
+            .transpose()?;
+        let mut faces = Vec::with_capacity(dice.count.into());
+        let mut total = i32::from(dice.bonus);
+        for _ in 0..dice.count {
+            let face = draw(dice.sides);
+            if !(1..=dice.sides).contains(&face) {
+                return Err(CombatError::InvalidDice);
+            }
+            faces.push(face);
+            total += i32::from(face);
+        }
+        let damage = if let Some((turn, kind)) = target {
+            let amount = if total <= 0 {
+                0
+            } else {
+                turn.defenses.resolve(&[DamageComponent {
+                    kind,
+                    amount: total as u32,
+                }])?
+            };
+            turn.hp = turn.hp.damaged(amount);
+            Some(amount)
+        } else {
+            None
+        };
+        self.board.revision = revision;
+        Ok(Roll {
+            faces,
+            total,
+            damage,
+        })
     }
 }

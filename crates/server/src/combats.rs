@@ -2,7 +2,10 @@
 use crate::terrain::walking_graph;
 use combat_core::{
     skirmish::{
-        combat::{Combat, CombatError, Command, DamageKind, Defenses, Participant, Snapshot},
+        combat::{
+            Combat, CombatError, Command, DamageKind, Defenses, Dice, HealthChange, Participant,
+            Snapshot,
+        },
         Combatant, Side, StartError, MAX_COMBATANTS,
     },
     EncounterId, EntityId,
@@ -14,6 +17,7 @@ use persistence::{
     templates::{self, StoreError},
 };
 use protocol::{
+    combat::CombatOutcome,
     profile::{parse_profile, ProfileId, ProfileKind, SavedProfile},
     template::{parse_template, SavedTemplate, TemplateId},
 };
@@ -27,7 +31,7 @@ pub enum Error {
     Placement(StartError),
     Rejected(CombatError),
     RequestConflict,
-    AlreadyAccepted(i32),
+    AlreadyAccepted(i32, Option<CombatOutcome>),
     AlreadyCreated(EncounterId),
 }
 
@@ -65,10 +69,12 @@ pub struct Saved {
     pub id: EncounterId,
     pub sources: Sources,
     pub combat: Combat,
+    pub outcome: Option<CombatOutcome>,
 }
 
 #[derive(Debug, Serialize, Clone)]
 pub enum Action {
+    Roll(Dice, Option<(EntityId, DamageKind)>),
     Turn(Command),
     Walk(EntityId, GridPosition),
     Fly(EntityId, GridPosition),
@@ -192,6 +198,7 @@ pub async fn create(
         id,
         sources,
         combat,
+        outcome: None,
     })
 }
 
@@ -204,6 +211,7 @@ fn restore(id: EncounterId, row: combats::Stored) -> Result<Saved, Error> {
         id,
         sources,
         combat,
+        outcome: None,
     })
 }
 
@@ -218,14 +226,40 @@ pub async fn apply(
     expected: i32,
     action: Action,
 ) -> Result<Saved, Error> {
+    apply_with_dice(pool, id, request, expected, action, |sides| {
+        rand::random_range(1..=sides)
+    })
+    .await
+}
+
+/// The server supplies the draw function. Only invoke it after checking the locked history.
+pub async fn apply_with_dice(
+    pool: &PgPool,
+    id: EncounterId,
+    request: Uuid,
+    expected: i32,
+    action: Action,
+    draw: impl FnMut(u8) -> u8,
+) -> Result<Saved, Error> {
     let mut tx = pool.begin().await.map_err(StoreError::from)?;
     let row = combats::lock(&mut tx, id.0).await?;
-    let event = encode(&action)?;
-    if let Some((rev, same)) = combats::accepted(&mut tx, id.0, request, &event).await? {
-        if !same || expected != rev - 1 {
+    let mut event = serde_json::to_value(&action).map_err(|_| StoreError::Unsupported)?;
+    if let Some((rev, prior)) = combats::accepted(&mut tx, id.0, request).await? {
+        let mut prior: serde_json::Value =
+            serde_json::from_str(&prior).map_err(|_| StoreError::Unsupported)?;
+        // Older events contain only the action. Never compare generated output as input.
+        let outcome = prior
+            .as_object_mut()
+            .ok_or(StoreError::Unsupported)?
+            .remove("outcome");
+        if prior != event || expected != rev - 1 {
             return Err(Error::RequestConflict);
         }
-        return Err(Error::AlreadyAccepted(rev));
+        let outcome = outcome
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|_| StoreError::Unsupported)?;
+        return Err(Error::AlreadyAccepted(rev, outcome));
     }
     if row.revision != expected {
         return Err(StoreError::Stale.into());
@@ -233,16 +267,48 @@ pub async fn apply(
     let mut saved = restore(id, row)?;
     let combat = &mut saved.combat;
     match action {
+        Action::Roll(dice, target) => {
+            let roll = combat
+                .roll(expected, dice, target, draw)
+                .map_err(Error::Rejected)?;
+            saved.outcome = Some(CombatOutcome::Roll {
+                faces: roll.faces,
+                total: roll.total,
+                damage: roll.damage,
+            });
+            Ok(())
+        }
+        Action::Turn(cmd @ Command::Health(who, HealthChange::Override { hp, .. })) => {
+            let before = combat
+                .order()
+                .iter()
+                .find(|t| t.id == who)
+                .ok_or(Error::Rejected(CombatError::Board(
+                    combat_core::skirmish::SkirmishError::UnknownCombatant,
+                )))?
+                .hp;
+            combat.apply(expected, cmd).map_err(Error::Rejected)?;
+            saved.outcome = Some(CombatOutcome::OverrideHp {
+                previous_hp: before.current,
+                previous_temporary_hp: before.temporary,
+                current_hp: hp.current,
+                temporary_hp: hp.temporary,
+            });
+            Ok(())
+        }
         Action::Turn(cmd) => combat.apply(expected, cmd),
         Action::Walk(actor, to) => combat.walk(expected, actor, to).map(|_| ()),
         Action::Fly(actor, to) => combat.fly(expected, actor, to).map(|_| ()),
     }
     .map_err(Error::Rejected)?;
+    if let Some(outcome) = &saved.outcome {
+        event["outcome"] = serde_json::to_value(outcome).map_err(|_| StoreError::Unsupported)?;
+    }
     Write {
         id: id.0,
         request,
         state: encode(&combat.snapshot())?,
-        event,
+        event: encode(&event)?,
     }
     .advance(tx, expected)
     .await?;
