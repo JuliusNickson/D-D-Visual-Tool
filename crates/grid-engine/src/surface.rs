@@ -2,9 +2,11 @@
 mod air;
 mod occupants;
 mod routes;
+mod sight;
 use crate::{GridPosition as Cell, FEET_PER_CELL};
 pub use occupants::Occupants;
 pub use routes::{Routes, Waypoint};
+pub use sight::{distance_feet, Cover};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +56,8 @@ pub struct SurfaceGraph {
     difficult: BTreeSet<Cell>,
     air_bounds: Option<crate::GridBounds>,
     solids: BTreeSet<Cell>,
+    /// The solids that stand on a floor, unlike the open run above a stair.
+    props: BTreeSet<Cell>,
     barriers: BTreeSet<(Cell, Cell)>,
     slopes: BTreeMap<Cell, BTreeSet<Cell>>,
 }

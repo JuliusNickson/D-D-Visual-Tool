@@ -224,6 +224,10 @@ Checks on main at `2da6422` passed: formatting, Clippy, 95 workspace tests, nine
 - The [two-round gate](../apps/web/tests/combat.spec.ts) passed in the browser by keyboard with an out-of-turn reaction, dice, healing, defeat, a skipped turn and a logged correction. Reopening showed the same log, and unauthorized requests changed nothing. A phone test covers a lost roll, a failed log read and paging.
 - All selected database and live-room browser tests passed on isolated APIs. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/52969438273) passed on the pull request. It skips the database browser tests, including the two-round gate, so run them locally after combat changes.
 
+## M6.1 — range and sight
+
+**On branch `feature/m6-1-range-sight`, not merged.** The grid engine measures [combat distance, line of sight and suggested cover](M6_TARGETING.md#m61-range-and-sight). Tests cover large creatures, stacked floors, corners, doors, props and both directions, including the real tavern map. No API, migration, dependency or UI change.
+
 ## Next task
 
-**Build M6.1 — range and sight.** Follow the [M6 split](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11). M6.4 can start in parallel on a separate branch.
+**Review and merge M6.1, then build M6.2 — areas and targeting API.** Follow the [M6 split](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11). M6.4 can start in parallel on a separate branch.

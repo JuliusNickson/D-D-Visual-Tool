@@ -11,8 +11,9 @@ impl SurfaceGraph {
         floors: impl IntoIterator<Item = Cell>,
     ) -> Self {
         self.air_bounds = Some(bounds);
-        self.solids
+        self.props
             .extend(floors.into_iter().filter(|p| !self.cells.contains(p)));
+        self.solids.extend(&self.props);
         self
     }
 
