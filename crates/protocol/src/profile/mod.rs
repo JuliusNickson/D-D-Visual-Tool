@@ -100,6 +100,10 @@ pub struct CharacterProfile {
     pub modifiers: Modifiers,
     pub abilities: Vec<ProfileAbility>,
     pub resistances: Vec<DamageKind>,
+    #[serde(default)]
+    pub vulnerabilities: Vec<DamageKind>,
+    #[serde(default)]
+    pub immunities: Vec<DamageKind>,
     pub notes: String,
     pub aurora: String,
     pub obsidian: String,
@@ -129,7 +133,7 @@ impl ProfileError {
             Self::Stats => "Check armor class, maximum HP, footprint and modifiers.",
             Self::Movement => "Each speed must be 0–1000 feet.",
             Self::Abilities => "Check ability names, bonuses, ranges and damage dice.",
-            Self::Resistances => "Select each resistance only once.",
+            Self::Resistances => "Choose each damage type only once per defense list.",
             Self::Notes => "Notes allow up to 2,000 characters and line breaks.",
             Self::Reference => "Use a short reference label without a path or URL.",
         }
@@ -198,9 +202,11 @@ pub fn parse_profile(bytes: &[u8]) -> Result<CheckedProfile, ProfileError> {
         }
         a.name = a.name.trim().to_owned();
     }
-    let mut kinds = std::collections::HashSet::new();
-    if p.resistances.iter().any(|k| !kinds.insert(k)) {
-        return Err(Resistances);
+    for list in [&p.resistances, &p.vulnerabilities, &p.immunities] {
+        let mut kinds = std::collections::HashSet::new();
+        if list.iter().any(|k| !kinds.insert(k)) {
+            return Err(Resistances);
+        }
     }
     if p.notes.chars().count() > 2000 || p.notes.chars().any(|c| c.is_control() && c != '\n') {
         return Err(Notes);

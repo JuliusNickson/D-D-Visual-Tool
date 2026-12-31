@@ -26,6 +26,8 @@ struct Balance {
         deserialize_with = "read_hp"
     )]
     hp: Option<HitPoints>,
+    #[serde(default)]
+    decision: Decision,
 }
 
 // Missing is valid, explicit null is not.
@@ -50,6 +52,7 @@ impl Combat {
                     walk: c.remaining_feet,
                     flight: c.remaining_flight_feet,
                     resources: turn.resources,
+                    decision: turn.decision,
                     hp: (turn.hp.current != turn.max_hp || turn.hp.temporary != 0)
                         .then_some(turn.hp),
                 }
@@ -109,6 +112,10 @@ impl Combat {
                 }
                 turn.hp = hp;
             }
+            if b.decision != Decision::Pending && turn.hp.current > 0 {
+                return Err(InvalidSnapshot);
+            }
+            turn.decision = b.decision;
             turn.resources = b.resources;
         }
         // Validate all final footprints together, including moves through vacated spaces.

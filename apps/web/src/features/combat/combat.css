@@ -44,7 +44,13 @@
 .combat-health progress { width: 100%; height: 8px; accent-color: #86d6ac; }
 .combat small.down { color: #ffba9a; }
 .combat-health form { display: grid; grid-template-columns: 1.15fr 1fr; gap: 7px; }
-.combat-health form :is(small, button) { grid-column: 1 / -1; }
+.combat-health form > :is(small, button[type=submit], .damage-part) { grid-column: 1 / -1; }
 .combat-health :is(select, input, button) { min-width: 0; padding: 9px 7px; border-radius: 5px; background: #151b19; color: #f0eadc; border: 1px solid #62776b; }
 .combat-health button { color: #17221d; background: #dbbd82; font-weight: 700; }
 .combat-health button:disabled { opacity: .55; }
+.combat-health .damage-part { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) 40px; gap: 6px; }
+.combat-health .damage-part select { text-transform: capitalize; }
+.combat-health :is(.add-part, .damage-part button, .down-choices button) { background: #24332c; color: #dbecdf; }
+.down-choices { display: flex; flex-wrap: wrap; gap: 5px; }
+.combat-health .down-choices button { font-size: 12px; flex: 1; }
+.combat-health .down-choices button[aria-pressed=true] { opacity: 1; color: #ffcfaf; border-color: #dc9874; }

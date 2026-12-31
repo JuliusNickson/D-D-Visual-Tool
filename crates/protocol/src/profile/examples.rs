@@ -13,6 +13,8 @@ fn examples() -> [CharacterProfile; 2] {
             ProfileAbility { name: "Lantern spark".into(), kind: AbilityKind::Spell, range_ft: 30, attack_bonus: 5, dice_count: 2, die_sides: 4, damage_bonus: 0, damage_type: Radiant }
         ],
         resistances: vec![Cold],
+        vulnerabilities: vec![],
+        immunities: vec![],
         notes: "A courier who guides travelers through the winter passes. Carries a brass lantern from the last watchtower.".into(),
         aurora: "Mira — scout".into(), obsidian: "Winter pass journals".into(),
     };
@@ -50,6 +52,8 @@ fn examples() -> [CharacterProfile; 2] {
             damage_type: Fire,
         }],
         resistances: vec![Fire, Poison],
+        vulnerabilities: vec![],
+        immunities: vec![],
         notes: "Guards the old kiln. Its tracks glow briefly when it runs.".into(),
         aurora: String::new(),
         obsidian: "Creatures of the kiln".into(),
@@ -78,6 +82,21 @@ mod tests {
         );
     }
     #[test]
+    fn legacy_profile_defaults_only_the_new_defenses() {
+        let original = &examples()[0];
+        let mut legacy = serde_json::to_value(original).unwrap();
+        let fields = legacy.as_object_mut().unwrap();
+        fields.remove("vulnerabilities");
+        fields.remove("immunities");
+        assert_eq!(
+            parse_profile(&serde_json::to_vec(&legacy).unwrap())
+                .unwrap()
+                .document(),
+            original
+        );
+    }
+
+    #[test]
     fn rejects_unknown_state_versions_and_invalid_values() {
         let input = serde_json::to_value(&examples()[0]).unwrap();
         for (key, value) in [
@@ -89,6 +108,9 @@ mod tests {
             ("owner", json!("admin")),
             ("armorClass", json!(1.5)),
             ("resistances", json!(["cold", "cold"])),
+            ("immunities", json!(["cold", "cold"])),
+            ("vulnerabilities", json!(["fire", "fire"])),
+            ("immunities", json!(["unknown"])),
             ("notes", json!("a".repeat(2001))),
             ("obsidian", json!("../../notes")),
             ("aurora", json!("https://example.invalid")),

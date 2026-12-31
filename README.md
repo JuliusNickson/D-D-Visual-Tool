@@ -139,7 +139,9 @@ cargo test --locked -p combat-core skirmish::combat
 
 With the [local DM library](#local-dm-library) running, open [Combat](http://127.0.0.1:5173/battlefield/combat). Choose a saved map, place saved creatures and enter initiative scores. Use **Earlier** to break ties, **Save combat draft** to capture the encounter and **Start combat** to open round one. [Run and reopen a fight](docs/M5_COMBAT.md#run-a-fight). Skirmish remains separate for free movement practice.
 
-To [check combat HP](docs/M5_COMBAT.md#hit-points), place two copies of one creature. During active combat, select the second copy in initiative, set **Temp HP** to 7, then apply 10 **Damage**. Only the second copy should lose 3 HP. Reload, check both totals, then use **Healing** to restore the lost HP.
+To [check combat HP](docs/M5_COMBAT.md#hit-points), place two copies of one creature. During active combat, select the second copy in initiative, set **Temp HP** to 7, then apply 10 **Final damage**. Only the second copy should lose 3 HP. Reload, check both totals, then use **Healing** to restore the lost HP.
+
+To test [typed damage](docs/M5_COMBAT.md#typed-damage-and-outcomes), use a saved copy of Mira Ashfall with cold resistance. Choose **Typed damage**, enter 3 cold, add another 3 cold and apply the hit. Expect 3 damage total. At zero HP, choose **Unconscious** or **Defeated** and reopen the fight to check the decision.
 
 ### Checks
 

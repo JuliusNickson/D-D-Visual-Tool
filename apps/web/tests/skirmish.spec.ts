@@ -44,7 +44,7 @@ test.describe('with saved maps and profiles', () => {
   const profile = (name: string, change: Partial<CharacterProfile>): CharacterProfile => ({
     schemaVersion: 1, name, kind: 'player', emblem: 'hawk', sizeCells: 1, armorClass: 14, maxHp: 20,
     speeds: { walk: 30, fly: 0, swim: 0, climb: 0, burrow: 0 }, modifiers: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
-    abilities: [], resistances: [], notes: 'private', aurora: '', obsidian: '', ...change,
+    abilities: [], resistances: [], vulnerabilities: [], immunities: [], notes: 'private', aurora: '', obsidian: '', ...change,
   })
   async function seed(page: Page, document: MapTemplate = lanternTavern) {
     const tag = randomUUID().slice(0, 8)

@@ -78,7 +78,7 @@ fn encode(value: &impl Serialize) -> Result<String, StoreError> {
     serde_json::to_string(value).map_err(|_| StoreError::Unsupported)
 }
 
-fn damage_kind(kind: protocol::profile::DamageKind) -> DamageKind {
+pub(crate) fn damage_kind(kind: protocol::profile::DamageKind) -> DamageKind {
     use protocol::profile::DamageKind as Wire;
     match kind {
         Wire::Acid => DamageKind::Acid,
@@ -129,7 +129,8 @@ impl Sources {
                 max_hp: p.max_hp,
                 defenses: Defenses {
                     resistances: p.resistances.iter().copied().map(damage_kind).collect(),
-                    ..Defenses::default()
+                    immunities: p.immunities.iter().copied().map(damage_kind).collect(),
+                    vulnerabilities: p.vulnerabilities.iter().copied().map(damage_kind).collect(),
                 },
             });
         }

@@ -38,6 +38,8 @@ export function Sheet({ profile: p }: { profile: CharacterProfile }) {
         <span>{a.diceCount}d{a.dieSides}{a.damageBonus ? signed(a.damageBonus) : ''} {a.damageType}</span>
       </div>)}
     </section>
+    <section><h3>Vulnerabilities</h3><p>{p.vulnerabilities.join(' · ') || 'None'}</p></section>
+    <section><h3>Immunities</h3><p>{p.immunities.join(' · ') || 'None'}</p></section>
     <section><h3>Resistances</h3><p>{p.resistances.join(' · ') || 'None'}</p></section>
     <section><h3>Notes &amp; references</h3><p>{p.notes || 'No notes yet.'}</p>
       {p.aurora && <small>Aurora · {p.aurora}</small>}

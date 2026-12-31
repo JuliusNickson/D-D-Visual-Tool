@@ -1,6 +1,6 @@
 //! Saved combat for the local DM. Never expose the private snapshot or audit rows.
 use crate::{
-    profile::ProfileId,
+    profile::{DamageKind, ProfileId},
     skirmish::{CombatantId, CombatantView},
     template::{MapCell, MapTemplate, TemplateId},
 };
@@ -45,6 +45,21 @@ pub enum CombatResource {
     Reaction,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DamagePart {
+    pub damage_type: DamageKind,
+    pub amount: u32,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum DownStatus {
+    Pending,
+    Unconscious,
+    Defeated,
+}
+
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(
     tag = "kind",
@@ -63,6 +78,14 @@ pub enum CombatCommand {
     Spend {
         combatant_id: CombatantId,
         resource: CombatResource,
+    },
+    TypedDamage {
+        combatant_id: CombatantId,
+        parts: Vec<DamagePart>,
+    },
+    Adjudicate {
+        combatant_id: CombatantId,
+        status: DownStatus,
     },
     Damage {
         combatant_id: CombatantId,
@@ -104,6 +127,7 @@ pub struct CombatTurn {
     pub current_hp: u32,
     pub maximum_hp: u32,
     pub temporary_hp: u32,
+    pub down_status: Option<DownStatus>,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
@@ -136,6 +160,8 @@ pub(crate) fn declarations() -> String {
         CreateCombat::decl(),
         CombatPhase::decl(),
         CombatResource::decl(),
+        DamagePart::decl(),
+        DownStatus::decl(),
         CombatCommand::decl(),
         CombatIntent::decl(),
         CombatTurn::decl(),

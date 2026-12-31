@@ -52,16 +52,27 @@ function ability(a: unknown, i: number): ProfileAbility {
   }
 }
 export function checkedProfile(value: unknown): CharacterProfile {
+  // Older v1 profiles only defined resistances.
+  if (value && typeof value === 'object' && !Array.isArray(value))
+    value = { vulnerabilities: [], immunities: [], ...value }
   fields(value, ['schemaVersion','name','kind','emblem','sizeCells','armorClass','maxHp','speeds','modifiers',
-    'abilities','resistances','notes','aurora','obsidian'], 'Profile')
+    'abilities','resistances','vulnerabilities','immunities','notes','aurora','obsidian'], 'Profile')
   if (value.schemaVersion !== PROFILE_VERSION) throw new Error('Unsupported profile version.')
-  const { speeds, modifiers, resistances, notes } = value
+  const { speeds, modifiers, notes } = value
   fields(speeds, [...modes], 'Speeds')
   fields(modifiers, [...stats], 'Modifiers')
   if (!Array.isArray(value.abilities) || value.abilities.length > 16)
     throw new Error('Provide up to 16 abilities.')
-  if (!Array.isArray(resistances) || resistances.length > damageTypes.length || new Set(resistances).size !== resistances.length)
-    throw new Error('Choose each resistance only once.')
+  const defenses = (types: unknown) => {
+    const chosen = new Set<DamageKind>()
+    if (!Array.isArray(types) || types.length > damageTypes.length) throw new Error('Invalid damage defenses.')
+    return types.map((r: unknown) => {
+      const type = option(r, damageTypes, 'damage type')
+      if (chosen.has(type)) throw new Error('Choose each damage type only once per defense list.')
+      chosen.add(type)
+      return type
+    })
+  }
   if (typeof notes !== 'string' || [...notes].length > 2000 || /[\p{Cc}\p{Cs}]/u.test(notes.replaceAll('\n','')))
     throw new Error('Notes allow up to 2,000 characters and line breaks.')
   const speed = (key: string) => integer(speeds[key],0,1000,key + ' speed')
@@ -73,7 +84,8 @@ export function checkedProfile(value: unknown): CharacterProfile {
     speeds: { walk:speed('walk'), fly:speed('fly'), swim:speed('swim'), climb:speed('climb'), burrow:speed('burrow') },
     modifiers: { str:mod('str'), dex:mod('dex'), con:mod('con'), int:mod('int'), wis:mod('wis'), cha:mod('cha') },
     abilities: value.abilities.map(ability),
-    resistances: resistances.map((r: unknown) => option(r, damageTypes, 'resistance')),
+    resistances: defenses(value.resistances), vulnerabilities: defenses(value.vulnerabilities),
+    immunities: defenses(value.immunities),
     notes, aurora: reference(value.aurora), obsidian: reference(value.obsidian),
   }
 }
@@ -102,6 +114,6 @@ export function blank(): CharacterProfile {
     sizeCells: 1, armorClass: 10, maxHp: 10,
     modifiers: { str:0, dex:0, con:0, int:0, wis:0, cha:0 },
     speeds: { walk:30, climb:0, swim:0, fly:0, burrow:0 },
-    abilities: [], resistances: [], notes: '', aurora: '', obsidian: '',
+    abilities: [], resistances: [], vulnerabilities: [], immunities: [], notes: '', aurora: '', obsidian: '',
   }
 }

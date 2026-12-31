@@ -50,6 +50,8 @@ export const exampleProfiles: CharacterProfile[] = [
     "resistances": [
       "cold"
     ],
+    "vulnerabilities": [],
+    "immunities": [],
     "notes": "A courier who guides travelers through the winter passes. Carries a brass lantern from the last watchtower.",
     "aurora": "Mira — scout",
     "obsidian": "Winter pass journals"
@@ -93,6 +95,8 @@ export const exampleProfiles: CharacterProfile[] = [
       "fire",
       "poison"
     ],
+    "vulnerabilities": [],
+    "immunities": [],
     "notes": "Guards the old kiln. Its tracks glow briefly when it runs.",
     "aurora": "",
     "obsidian": "Creatures of the kiln"
