@@ -208,12 +208,14 @@ Formatting, Clippy, 90 workspace tests and nine isolated PostgreSQL 16 tests pas
 
 ## M5.3b — profile and combat integration
 
-[Typed damage and outcomes](M5_COMBAT.md#typed-damage-and-outcomes) are available in saved combat. The profile editor supports all three defense lists. The API accepts mixed hits, keeps manual final damage separate and saves zero-HP decisions. Old profiles and saves load without a migration. The [API checks](../crates/server/tests/library/combat_api.rs) include source deletion, retry, immunity and stale decisions. The [phone test](../apps/web/tests/combat.spec.ts) covers grouped damage, reload and healing a defeated creature.
+**Merged at `8a1e084` via [PR #34](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/34).** [Typed damage and outcomes](M5_COMBAT.md#typed-damage-and-outcomes) are available in saved combat. The profile editor supports all three defense lists. The API accepts mixed hits, keeps manual final damage separate and saves zero-HP decisions. Old profiles and saves load without a migration. The [API checks](../crates/server/tests/library/combat_api.rs) include source deletion, retry, immunity and stale decisions. The [phone test](../apps/web/tests/combat.spec.ts) covers grouped damage, reload and healing a defeated creature.
 
 ## M5.3c — dice, DM edits and saved combat
 
-**On `feature/m5-3c-combat-rolls` based on `8a1e084`.** The [local DM API](M5_COMBAT.md#dice-and-dm-edits) adds server rolls with optional typed damage and reasoned HP corrections. Identical retries return the original outcome with the latest view. Both existing damage paths and zero-HP decisions remain available. No migration or UI change.
+**Merged at `2da6422` via [PR #35](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/35).** The [local DM API](M5_COMBAT.md#dice-and-dm-edits) adds server rolls with optional typed damage and reasoned HP corrections. Identical retries return the original outcome with the latest view. Both existing damage paths and zero-HP decisions remain available. No migration or UI change.
+
+Checks on main at `2da6422` passed: formatting, Clippy, 95 workspace tests, nine PostgreSQL 16 tests, web lint, type checking, 160 unit tests and the production build. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/52963261523) passed 40 browser tests and skipped 35. Those 35 passed locally against fresh APIs, with disposable PostgreSQL for the library tests. A fight saved by a pre-M5.3 server also reopened on main, played through two rounds over the API and survived a restart. A retried roll returned its original outcome. The two-round gate in the Combat screen is still open.
 
 ## Next task
 
-**M5.3d — combat controls and log.** After integrating M5.3c, follow the [Cursor handoff](CURSOR_HANDOFF.md) for dice results, corrections and the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution). Coordinate a DM-only history projection for log recovery.
+**M5.3d — combat controls and log.** M5.3a through M5.3c are merged. Follow the [Cursor handoff](CURSOR_HANDOFF.md) for dice results, corrections and the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution). Coordinate a DM-only history projection for log recovery.
