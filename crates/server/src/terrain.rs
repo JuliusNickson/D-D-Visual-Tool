@@ -34,7 +34,7 @@ pub fn walking_graph(template: &ValidatedTemplate) -> Result<SurfaceGraph, Inval
 #[cfg(test)]
 mod tests {
     use super::*;
-    use grid_engine::surface::{Crossing, Footprint};
+    use grid_engine::surface::{Cover, Crossing, Footprint};
     use protocol::template::{
         lantern_tavern, parse_template, ConnectionKind, EdgeKind, EdgeSide, EdgeState,
     };
@@ -75,6 +75,19 @@ mod tests {
     }
 
     #[test]
+    fn tavern_sight_uses_balcony_floors_open_stairs_and_tables() {
+        let g = walking_graph(&lantern_tavern().unwrap()).unwrap();
+        let cover = |a, b| g.cover(a, ONE, b, ONE).unwrap();
+        // The balcony floor hides the square below it.
+        assert_eq!(cover(at(8, 3, 0), at(8, 3, 2)), Cover::Total);
+        // Stair runs are open, so both landings of a flight see each other.
+        assert_eq!(cover(at(8, 8, 0), at(8, 6, 1)), Cover::None);
+        assert_eq!(cover(at(8, 6, 1), at(8, 4, 2)), Cover::None);
+        // A table covers (3, 5) and (4, 5) without hiding the far side.
+        assert_eq!(cover(at(2, 5, 0), at(5, 5, 0)), Cover::ThreeQuarters);
+    }
+
+    #[test]
     fn interior_door_and_wall_states_apply_to_both_directions_on_one_level() {
         let mut doc = lantern_tavern().unwrap().document;
         let (a, b) = (at(8, 3, 0), at(9, 3, 0));
@@ -98,6 +111,11 @@ mod tests {
             assert_eq!(graph.neighbors(a, ONE).contains_key(&b), can_cross);
             assert_eq!(graph.neighbors(b, ONE).contains_key(&a), can_cross);
             assert!(graph.neighbors(at(8, 3, 2), ONE).contains_key(&at(9, 3, 2)));
+            let seen = if can_cross { Cover::None } else { Cover::Total };
+            assert_eq!(graph.cover(a, ONE, b, ONE), Some(seen));
+            assert_eq!(graph.cover(b, ONE, a, ONE), Some(seen));
+            let above = graph.cover(at(8, 3, 2), ONE, at(9, 3, 2), ONE);
+            assert_eq!(above, Some(Cover::None));
         }
     }
 }

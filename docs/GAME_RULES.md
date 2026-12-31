@@ -12,7 +12,7 @@ This is an implementation specification for a flexible tactical tool, not a repr
 - Movement paths use a graph of surfaces and edges. Elevation changes require stairs/ramp/ladder or permitted movement type. In the [skirmish](M4_MOVEMENT.md#special-movement), walking and flight use independent allowances. Each horizontal or vertical flight step costs 5 ft. Air can be crossed, but landing requires free floor beneath the entire footprint. Climbing and swimming await map support.
 - The server calculates allowable path and cost; player previews are tentative. A successful move spends budget atomically. A forced move or teleport spends neither allowance. A push stops at the last clear square before a blocker, including an ally or drop. Teleport checks the largest coordinate change against the range supplied by the DM. The DM decides whether the destination is known or visible. Both effects require a legal landing.
 - Movement can be split across actions. Dash adds the relevant movement allowance; difficult terrain charging still applies. DM override may reposition or modify movement allowing intentional exceptions; record the reason. In [M4](M4_MOVEMENT.md#dm-overrides) the creature must still fit on free floor.
-- Measure separation via selected profile (e.g. Chebyshev for 5-ft diagonal), distinguish geometric distance from path cost. Define vertical distance metric in campaign profile; default proposed Chebyshev over 3D cell coordinates for grid range. For large creatures use minimum distance between permitted occupied cells.
+- Combat distance is the largest coordinate change, including height, times 5 ft (ADR-030). It is separate from path cost. Measure between the nearest cells of the two footprints.
 
 ## Initiative and turns
 1. DM creates encounter and assigns combatants, visibility and owners.
@@ -36,7 +36,7 @@ The [M3 practice panel](M3_PROFILES.md#practice) accepts a DM-adjudicated final 
 
 ## Targeting and cover
 - Single target: minimum permitted distance between footprints plus line of sight and ability filter. Distinguish melee reach, normal range and long range.
-- AoE: sphere, cone, line, cube, cylinder, single target; MVP can use sampled center of cell/volume intersection rules. Define inclusion tolerance and shape origin/direction once, apply shared geometry to preview and server. Include target elevation. DM may correct eligible targets.
+- AoE: sphere, cone, line, cube, cylinder, single target; A cell is affected when its center is inside the shape, and a creature when any of its cells is affected (ADR-031). Define shape origin/direction once, apply shared geometry to preview and server. Cylinders come after M6. Include target elevation. DM may correct eligible targets.
 - Walls/closed doors may block vision and attacks. Use logical obstacle edges/volumes, not mesh pixels. Cover may produce a suggested category; DM confirms exact effect.
 - Player sees only permitted targets; no hidden tokens highlighted or returned through result counts or rejected command hints.
 - Spell definitions include range, shape, duration, concentration, effect list, resource type and notes. Use homebrew/authorized data, not a complete proprietary spell database.
@@ -51,6 +51,7 @@ A condition instance has stable ID, source ID (optional), target ID, definition 
 | Stunned | UI warning/action restriction; movement zero consistent with profile |
 | Burning (custom) | Typed damage prompt on configured boundary |
 | Concentrating | Link effect IDs; remove linked effects when ended |
+M6 automates expiry, concentration links and zero speed for grappled and stunned (ADR-033). Other conditions are reminders.
 Do not assume all effects stack. Concentration loss prompts DM when a check is required; selecting new concentration ends prior linked effects according to profile. Support manual remove/edit and custom durations, source tags and notes.
 
 ## Terrain interaction engine
