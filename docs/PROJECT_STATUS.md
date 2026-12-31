@@ -2,7 +2,7 @@
 
 **Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
-M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. M5.3a adds [combatant HP](M5_COMBAT.md#combatant-health-in-rust) in Rust. The saved combat API and screen do not yet expose HP.
+M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for final damage, healing and temporary HP.
 
 ## M0 foundation
 
@@ -190,9 +190,15 @@ Rust formatting, Clippy, 83 workspace tests and eight opt-in PostgreSQL 16 tests
 
 ## M5.3a — combatant HP
 
-**Merged at `499b634` via [PR #31](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/31).** The [Rust combat core](../crates/combat-core/src/skirmish/combat.rs) tracks current and temporary HP by combatant ID. Older fights start at the captured profile maximum with no temporary HP. The [internal commands](M5_COMBAT.md#combatant-health-in-rust) use the existing revision and audit transaction. No migration, public API or screen changes.
+**Merged at `499b634` via [PR #31](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/31).** The [Rust combat core](../crates/combat-core/src/skirmish/combat.rs) tracks current and temporary HP by combatant ID. Older fights start at the captured profile maximum with no temporary HP. The [internal commands](M5_COMBAT.md#hit-points) use the existing revision and audit transaction. No migration, public API or screen changes.
 
 Formatting, Clippy, 87 workspace tests and nine isolated PostgreSQL 16 tests passed. The recovery test uses two copies of one profile, deletes the sources, applies damage and temporary HP, then reopens the paused fight through a new pool. Web and browser tests were not run.
+
+## M5.3 — local DM health controls
+
+The [HP controls](M5_COMBAT.md#hit-points) bring the health portion of M5.3c and M5.3d forward. The generated contract exposes per-creature totals and revision-checked commands. Select any combatant to apply final damage, heal or replace temporary HP. At zero HP, **Down** prompts the DM and preserves the turn. No automated modifiers or dice yet.
+
+Formatting, Clippy, 87 Rust workspace tests, nine PostgreSQL checks, lint, type checking, 156 web unit tests and the production build passed. The [API test](../crates/server/tests/library/combat_api.rs) covers duplicate damage and stale healing. The [phone scenario](../apps/web/tests/combat.spec.ts) checks independent HP, reload and recovery from zero.
 
 ## Next task
 

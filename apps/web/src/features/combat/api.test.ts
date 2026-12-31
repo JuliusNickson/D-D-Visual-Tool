@@ -9,7 +9,7 @@ const view: CombatView = {
   phase: 'active', round: 1, current: id(3),
   combatants: [3, 4].map(n => ({ id: id(n), name: 'Hawk', kind: 'player', emblem: 'hawk', sizeCells: 1,
     speedFeet: 30, remainingFeet: 30, flightSpeedFeet: 0, remainingFlightFeet: 0, position: { x: n, y: 0, z: 0 } })),
-  order: [3, 4].map(n => ({ combatantId: id(n), initiative: 7, action: true, bonusAction: true, reaction: n === 3 })),
+  order: [3, 4].map(n => ({ combatantId: id(n), initiative: 7, currentHp: 20, maximumHp: 20, temporaryHp: 0, action: true, bonusAction: true, reaction: n === 3 })),
 }
 
 describe('saved combat', () => {
@@ -26,6 +26,9 @@ describe('saved combat', () => {
     expect(() => checkedReceipt({ ...receipt, acceptedRevision: 4 }, 4)).toThrow()
   })
   it.each([
+    { order: [view.order[0], { ...view.order[1], currentHp: 21 }] },
+    { order: [view.order[0], { ...view.order[1], temporaryHp: -1 }] },
+    { order: [view.order[0], { ...view.order[1], maximumHp: 0 }] },
     { current: null }, { current: id(9) }, { phase: 'completed' }, { phase: 'draft' }, { round: 0 },
     { order: view.order.slice(1) }, { order: [...view.order].reverse() }, { order: [view.order[0], view.order[0]] },
     { order: [view.order[0], { ...view.order[1], initiative: 8 }] },

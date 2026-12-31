@@ -9,7 +9,7 @@ The [generated types](../shared/protocol.ts) come from [Rust](../crates/protocol
 Open [Combat](http://127.0.0.1:5173/battlefield/combat) and choose a saved map. Select a creature and click a tile to place it. On the keyboard, focus the board, aim with the arrows, change floors with brackets and press Enter. You can place several copies of the same profile.
 
 1. Enter a whole initiative score for every creature. Use **Earlier** to move a row up for ties. **Save combat draft** captures the roster and map. Bookmark the resulting URL to reopen this fight later.
-2. **Start combat** opens round one. Map numbers match the initiative ribbon. The current creature has a **Current** label. Select any ribbon entry to inspect its resources or spend its reaction.
+2. **Start combat** opens round one. Map numbers match the initiative ribbon. The current creature has a **Current** label. Select any ribbon entry to inspect its resources, spend its reaction or [adjust its HP](#hit-points).
 3. Select an available resource to spend it. For movement, select the current creature, choose a destination on the board, then confirm walking or flight. The server returns final positions and balances. Use Skirmish for route previews and movement practice.
 4. **End turn** advances the current creature even when inspecting someone else. **Pause** preserves the turn. **End combat** requires confirmation and leaves a permanent read-only result.
 5. The Combat page offers **Reopen last combat** when the browser can store the last ID. Older fights need their saved URL. **Refresh combat** reads other tabs’ changes. After a lost reply or a stale command, check the refreshed turn before acting. If a read fails, use **Reconnect**.
@@ -59,9 +59,10 @@ Render `combat.order` in server order, highest first with ties in placement orde
 | `endTurn` | `combatantId` | Advance from the current creature and refresh the incoming creature. Wrapping advances the round. |
 | `spend` | `combatantId`, `resource` | Spend an available action or bonusAction on the current turn. Any creature can spend its reaction during active combat. |
 | `walk`, `fly` | `combatantId`, `destination` with integer x, y, z | Move the current creature to a legal destination and charge the selected allowance. |
+| `damage`, `heal`, `setTemporaryHp` | `combatantId`, integer `amount` | Adjust the selected creature during active combat. |
 | `endCombat` | None | Finish active or paused play permanently. |
 
-The active and paused phases have a `current` combatant ID. Draft and completed phases have `current: null`. Saved combat returns confirmed positions without route previews. The HTTP contract does not yet expose health changes or dice.
+The active and paused phases have a `current` combatant ID. Draft and completed phases have `current: null`. Saved combat returns confirmed positions without route previews.
 
 ## Recovery
 
@@ -76,8 +77,19 @@ The quoted ETag matches the top-level `revision`. For a write, `combat.revision`
 
 With `DATABASE_URL` pointing to disposable PostgreSQL, run `cargo test --locked -p server --test library combat_api -- --include-ignored`. The [tests](../crates/server/tests/library/combat_api.rs) rebuild the router, editor session and pool. For a process restart check, start combat, spend a reaction, move and pause. Save the ID and view, restart the API on the same database and read with a new editor session. Verify the view matches, resume and advance through round two.
 
-## Combatant health in Rust
+## Hit points
 
-During active combat, an internal health command can target any roster member without spending turn resources. Damage and healing take a final amount from 1 to 99,999. Damage consumes temporary HP first and stops at zero current HP. Healing restores current HP up to the captured maximum, including from zero. Replacing temporary HP sets a value from 0 to 99,999. Zero clears it. A stale, invalid or unchanged result leaves the revision and history intact.
+Each entry in `combat.order` includes `currentHp`, `maximumHp` and `temporaryHp`. Select a creature by its initiative entry or token. The inspector follows that creature across edits. When the turn advances it returns to the creature taking the new turn. At zero HP, **Down** flags a DM decision. The token stays in place and keeps its turn. Track death saves manually.
+
+Choose **Damage** for the final amount after any resistance, vulnerability or immunity. The DM still resolves those modifiers and rolls. Choose **Healing** to restore HP or **Temp HP** to replace the current temporary total. For example, to apply ten final damage, send the following command with the current revision and a fresh request ID. Substitute the target combatant ID from the initiative order.
+
+```json
+{
+  "requestId": "120db984-20f2-4f54-9fbc-3a1f9a05d57d",
+  "command": { "kind": "damage", "combatantId": "ed121fc2-73b8-456e-ae88-f1c727409bf9", "amount": 10 }
+}
+```
+
+During active combat, a health command can target any roster member without spending turn resources. Damage and healing take a final amount from 1 to 99,999. Damage consumes temporary HP first and stops at zero current HP. Healing restores current HP up to the captured maximum, including from zero. Replacing temporary HP sets a value from 0 to 99,999. Zero clears it. A stale, invalid or unchanged result leaves the revision and history intact.
 
 Turn changes preserve both values. The private snapshot omits `hp` at full health with no temporary HP, matching M5.2 saves. Otherwise it stores both `current` and `temporary`. Loading validates them against the captured maximum and temporary HP limit. The reusable profile never receives combat updates.

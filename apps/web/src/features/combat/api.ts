@@ -11,9 +11,12 @@ export const validScore = (s: string) => /^-?\d+$/.test(s) && integer(Number(s),
 
 function turn(t: unknown): CombatTurn {
   if (!record(t) || typeof t.combatantId !== 'string' || !integer(t.initiative, -2147483648)
+    || !integer(t.maximumHp) || t.maximumHp > 99999 || !integer(t.currentHp, 0) || t.currentHp > t.maximumHp
+    || !integer(t.temporaryHp, 0) || t.temporaryHp > 99999
     || typeof t.action !== 'boolean' || typeof t.bonusAction !== 'boolean' || typeof t.reaction !== 'boolean')
     throw new Error('Invalid turn resources.')
-  return { combatantId: t.combatantId, initiative: t.initiative, action: t.action, bonusAction: t.bonusAction, reaction: t.reaction }
+  return { combatantId: t.combatantId, initiative: t.initiative, currentHp: t.currentHp, maximumHp: t.maximumHp,
+    temporaryHp: t.temporaryHp, action: t.action, bonusAction: t.bonusAction, reaction: t.reaction }
 }
 
 export function checkedCombat(v: unknown, expected?: string): CombatView {
@@ -36,7 +39,7 @@ export function checkedCombat(v: unknown, expected?: string): CombatView {
     || ((phase === 'active' || phase === 'paused') !== (current !== null))
     || (phase === 'draft') !== (round === 0) || (phase === 'draft') !== (revision === 1)
     || combatants.some(c => c.remainingFeet > c.speedFeet)
-    || (phase === 'draft' && (order.some(t => !t.action || !t.bonusAction || !t.reaction)
+    || (phase === 'draft' && (order.some(t => t.currentHp !== t.maximumHp || t.temporaryHp !== 0 || !t.action || !t.bonusAction || !t.reaction)
       || combatants.some(c => c.remainingFeet !== c.speedFeet || c.remainingFlightFeet !== c.flightSpeedFeet))))
     throw new Error('Invalid combat state.')
   return { id, templateId, sourceRevision, revision, round, phase, current, document, combatants, order }
@@ -94,7 +97,7 @@ export async function command(view: CombatView, action: CombatCommand) {
   const next = checkedReceipt(data, view.revision + 1, view.id)
   if (next.templateId !== view.templateId || next.sourceRevision !== view.sourceRevision
     || next.order.length !== view.order.length || next.order.some((t, i) =>
-      t.combatantId !== view.order[i].combatantId || t.initiative !== view.order[i].initiative))
+      t.combatantId !== view.order[i].combatantId || t.initiative !== view.order[i].initiative || t.maximumHp !== view.order[i].maximumHp))
     throw new Error('The saved roster changed unexpectedly.')
   return next
 }

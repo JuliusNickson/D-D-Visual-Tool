@@ -92,14 +92,14 @@ Gate: movement budget correct after split moves; inaccessible path rejected, sta
 
 ### M5.3 — combat resolution
 
-Next, implement **M5.3b** in the Rust combat core. Follow the [game rules](GAME_RULES.md) and keep [saved M5.2 fights](M5_COMBAT.md) playable throughout.
+[Local DM health controls](M5_COMBAT.md#hit-points) cover the HP portion of M5.3c and M5.3d. Next, implement **M5.3b** in the Rust combat core. Follow the [game rules](GAME_RULES.md) and keep [saved M5.2 fights](M5_COMBAT.md) playable throughout.
 
 | Step | Owner | Work | Acceptance checks |
 | --- | --- | --- | --- |
 | M5.3a — HP, damage and healing (complete) | Codex | Track current and temporary HP by combatant ID. Spend temporary HP first. Let the DM replace temporary HP without stacking it. | Damage one of two creatures from the same profile. Verify the other creature and the profile stay unchanged. Test overflow damage, zero HP and healing up to maximum HP without restoring temporary HP. |
 | M5.3b — damage types and defeat | Codex | Resolve resistance, vulnerability and immunity once per damage type before applying damage. Flag creatures at zero HP for DM adjudication. | Test mixed damage types, rounding down and immunity. Verify a defeated token stays on the map and death saves remain manual. |
 | M5.3c — dice, DM edits and saved combat | Codex | Inject server dice rolls into the rules. Require a reason for DM overrides. Extend the revision-checked API, persist each change with its audit event and regenerate the TypeScript contract. | Use fixed rolls in tests. Reopen a pre-M5.3 fight, save changes and restart the API. Verify retries never reroll or apply damage twice. Reject stale and unauthorized writes without changing state. |
-| M5.3d — combat controls and log | Cursor | Add a health and status inspector, damage and healing controls, temporary HP replacement, dice results, a combat log and DM overrides. Keep turn controls accessible, including skip and end turn. | Verify keyboard operation, server-confirmed values and recovery after refresh or a stale response. Run the two-round browser scenario below. |
+| M5.3d — combat controls and log | Cursor | Extend the health inspector with status decisions, dice results, a combat log and DM overrides. Keep turn controls accessible, including skip and end turn. | Verify keyboard operation, server-confirmed values and recovery after refresh or a stale response. Run the two-round browser scenario below. |
 
 **M5 acceptance gate.** Run two rounds in the Combat screen with an out-of-turn reaction, damage, healing, defeat and a logged DM edit. Reopen the fight and verify that every accepted transition persisted. Confirm an unauthorized command leaves the fight unchanged.
 
