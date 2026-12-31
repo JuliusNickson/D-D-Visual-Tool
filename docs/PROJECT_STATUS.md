@@ -250,4 +250,4 @@ The multi-level Lantern Tavern scenario passed at phone width. It checks area ta
 
 ## Next task
 
-**M7 — interactive terrain.** Start with a saved encounter door using the [M7 plan](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) and [terrain rules](GAME_RULES.md#terrain-interaction-engine). Verify that a DM command changes crossing and sight together, survives reload and never changes the reusable map. Preserve the existing targeting and condition tests. Then add destructible terrain and unsupported occupant handling.
+**Build M7.1 — doors in a saved fight.** Follow the [M7 rules and steps](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12). A creature opens a door beside it as a free interaction on its turn, and the DM can override any door. Verify that crossing and sight change together, survive reload and never change the reusable map. Preserve the existing targeting and condition tests. M7.3 adds destructible terrain and unsupported occupant handling.

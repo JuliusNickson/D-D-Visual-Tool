@@ -124,11 +124,35 @@ Gate: a 3D area preview highlights eligible visible targets using one documented
 
 ## M7 — interactive terrain (week 12)
 
-Start with one saved door. Keep map templates immutable, update sight and movement together and verify save, reopen and replay before adding destructible surfaces.
+Let creatures open doors and the DM break terrain during a saved fight. Movement, sight and the 3D view change together, survive a reload and never alter the reusable map.
 
-A: object definitions and state machine, damage/HP, edge changes, finite typed triggers and effects, bounded cascade, fall resolution prompts.
-B: interactive property panel, state meshes (closed/open/broken door, intact/collapsed bridge), VFX, DM interaction controls.
-Gate: opening a door enables crossing and visibility; breaking bridge removes surfaces, updates paths, flags unsupported occupants for DM resolution. Save/resume preserves damaged state.
+### M7 table rules
+
+- **Doors on a creature's turn.** The current creature, player or enemy, can open or close a door bordering its space. This is a free object interaction, once per turn, and costs no movement. A creature can walk up, open the door and keep walking.
+- **Second door in one turn.** Costs the action.
+- **DM override.** The DM can open, close, lock or unlock any door at any time during active play, at no cost. Creatures cannot open a locked door.
+- **Closing on a creature.** Rejected if a large creature stands across the doorway.
+- **Breaking.** Doors, walls and crates have HP only when the DM sets it. Reaching 0 HP breaks them. The DM can also break one directly.
+- **Collapsing floors.** The DM picks the squares. Attached doors, walls and props go too. Stair and ramp landings are refused.
+- **Falling.** Creatures left without a floor are flagged. The DM chooses where each one lands and any damage.
+
+### M7 steps
+
+| Step | Owner | Work | Acceptance checks |
+| --- | --- | --- | --- |
+| M7.1 — doors in a saved fight | Codex | Save terrain changes beside the captured map and rebuild movement and sight from both. Add the creature's door interaction, DM override commands and log entries. Save the used interaction and refresh it when that creature's next turn starts. Regenerate TypeScript. | Walk, open and keep walking on one movement budget. Out of reach, out of turn, locked and second use. Crossing and sight change in the same revision. Retries apply once and stale edits fail. State survives a restart, the source map is unchanged and pre-M7 fights reopen. |
+| M7.2 — door controls | Cursor, after M7.1 | Select a door by pointer or keyboard, read its state as text and see changes in the log. Show whether the free interaction is available. Keep the DM override separate. | Routes and targeting previews refresh. Stale tabs recover. Works at phone width. |
+| M7.3 — breakable objects and floors | Codex, after M7.1 | Object HP, broken doors, walls and crates, collapsed squares and a command to resolve each unsupported creature. | A collapse under creatures of several sizes, stacked floors and a restart before anyone is resolved. |
+| M7.4 — destruction controls | Cursor, after M7.3 | Object panel, collapse preview with confirmation, broken visuals and falling prompts. Placeholder art where no model exists. | Keyboard use, refresh and stale-tab recovery. State is never shown by color alone. |
+| M7.5 — simple triggers | Codex, then Cursor, after M7.4 | A short fixed list, such as an object breaking and collapsing chosen squares. | Chain length is limited and loops are rejected. |
+
+- Reopening a fight currently fails if any creature lacks a floor. M7.3 must save unsupported creatures as a valid state.
+- The map format has no locked or broken door, and floor squares have no IDs. Keep these states in the fight, not the map format.
+- Saved combat state is capped at 64 KB. Store only differences, with defaults and a limit on their number.
+- The combat API returns the original map today. Return the changed terrain so the board and server agree.
+- Out of scope: players using doors from their own screens (M8, under the M7.1 rule; until then the DM does it for them), hidden traps (M8), physics, automatic fall damage, lockpicking checks and editing the map layout during a fight.
+
+Gate: opening a door enables crossing and visibility; breaking bridge removes surfaces, updates paths, flags unsupported occupants for DM resolution. Save/resume preserves damaged state. In one saved fight, a creature walks to a door, opens it for free and walks through on the same turn. Collapse a bridge under a creature, resolve its fall, then restart and reload with everything intact and the original map unchanged.
 
 ## M8 — complete multiplayer (weeks 13–14)
 A: production auth choice, invite/membership, scoped permissions, snapshot/revision/idempotency recovery, role-specific history/asset access; WebSocket origin and size/rate limits. Integration/security tests.
