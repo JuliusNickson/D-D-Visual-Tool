@@ -6,7 +6,7 @@ use super::{
 use crate::combats::{self, Action, Error as Failure, Saved};
 use combat_core::{
     skirmish::{
-        combat::{CombatError, Command, HealthChange, Phase, Resource},
+        combat::{CombatError, Command, DamageComponent, Decision, HealthChange, Phase, Resource},
         MAX_COMBATANTS,
     },
     EncounterId, EntityId,
@@ -52,6 +52,11 @@ fn view(saved: Saved) -> CombatView {
             current_hp: t.hp.current,
             maximum_hp: t.max_hp,
             temporary_hp: t.hp.temporary,
+            down_status: t.hp.is_defeated().then_some(match t.decision {
+                Decision::Pending => DownStatus::Pending,
+                Decision::Unconscious => DownStatus::Unconscious,
+                Decision::Defeated => DownStatus::Defeated,
+            }),
             action: t.resources.action,
             bonus_action: t.resources.bonus_action,
             reaction: t.resources.reaction,
@@ -103,9 +108,10 @@ fn unavailable() -> Error {
         "Saved combat is unavailable.",
     )
 }
+fn rejected(message: &'static str) -> Error {
+    Error::new(Status::UNPROCESSABLE_ENTITY, Code::InvalidRequest, message)
+}
 fn failure(e: Failure) -> Error {
-    let rejected =
-        |message| Error::new(Status::UNPROCESSABLE_ENTITY, Code::InvalidRequest, message);
     match e {
         Failure::Storage(StoreError::Missing) => Error::new(
             Status::NOT_FOUND,
@@ -120,6 +126,9 @@ fn failure(e: Failure) -> Error {
         Failure::Storage(StoreError::Unavailable | StoreError::Unsupported) => unavailable(),
         Failure::Placement(e) => skirmishes::misplaced(e),
         Failure::Rejected(e) => match e {
+            CombatError::InvalidDecision => {
+                rejected("Choose a different outcome for a creature at zero HP.")
+            }
             CombatError::InvalidAmount => rejected("Invalid hit point amount."),
             CombatError::UnchangedHp => rejected("Hit points would be unchanged."),
             CombatError::WrongPhase => {
@@ -220,6 +229,32 @@ pub(super) async fn read(
 fn action(cmd: CombatCommand) -> Action {
     use CombatCommand::*;
     Action::Turn(match cmd {
+        TypedDamage {
+            combatant_id,
+            parts,
+        } => Command::Health(
+            EntityId(combatant_id.0),
+            HealthChange::TypedDamage(
+                parts
+                    .into_iter()
+                    .map(|p| DamageComponent {
+                        kind: combats::damage_kind(p.damage_type),
+                        amount: p.amount,
+                    })
+                    .collect(),
+            ),
+        ),
+        Adjudicate {
+            combatant_id,
+            status,
+        } => Command::Adjudicate(
+            EntityId(combatant_id.0),
+            match status {
+                DownStatus::Pending => Decision::Pending,
+                DownStatus::Unconscious => Decision::Unconscious,
+                DownStatus::Defeated => Decision::Defeated,
+            },
+        ),
         Damage {
             combatant_id,
             amount,
@@ -272,13 +307,17 @@ pub(super) async fn command(
     }
     let id = encounter(&raw)?;
     let rev = revision(req.headers())?;
-    let body: CombatIntent = input(req, 1024).await?;
+    let body: CombatIntent = input(req, 2048).await?;
+    let typed = matches!(&body.command, CombatCommand::TypedDamage { .. });
     if body.request_id.is_nil() {
         return Err(Error::bad());
     }
     let pool = db.as_ref().ok_or_else(unavailable)?;
     match combats::apply(pool, id, body.request_id, rev, action(body.command)).await {
         Ok(saved) => Ok(receipt(Status::OK, saved.combat.revision(), saved)),
+        Err(Failure::Rejected(CombatError::UnchangedHp)) if typed => Err(rejected(
+            "No damage applied. Check the target’s defenses and remaining HP.",
+        )),
         Err(Failure::AlreadyAccepted(original)) => {
             let saved = combats::load(pool, id).await.map_err(failure)?;
             Ok(receipt(Status::OK, original, saved))

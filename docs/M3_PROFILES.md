@@ -4,7 +4,7 @@ Open **Profiles** from the sidebar. Search the two original examples and select 
 
 ## Edit and save
 
-Select **New profile**, **Edit copy** on a preview, or **Edit** on a saved profile. Choose the emblem, token width, armor, maximum HP, speeds and modifiers. Add attacks or spells, pick resistances and enter notes. Use **Export JSON** to keep a valid draft offline. Profiles have no automatic browser recovery. Unsaved edits are held in memory.
+Select **New profile**, **Edit copy** on a preview, or **Edit** on a saved profile. Choose the emblem, token width, armor, maximum HP, speeds and modifiers. Add attacks or spells, select resistances, vulnerabilities and immunities, then enter notes. A type can appear once in each list. [Saved combat](M5_COMBAT.md#typed-damage-and-outcomes) applies immunity first, then resistance and vulnerability for nonimmune types. Older profiles without the two new lists open with those lists empty. Use **Export JSON** to keep a valid draft offline. Profiles have no automatic browser recovery. Unsaved edits are held in memory.
 
 Enable the [local DM library](../README.md#local-dm-library) and save explicitly. **Duplicate** opens a new editable copy. **Save as copy** leaves the original untouched. Names can repeat. A UUID identifies each saved row. After another tab changes the same revision, use **Reload** to discard local work with confirmation or **Save as copy** to preserve it. Delete requires confirmation and a current revision.
 
@@ -27,7 +27,7 @@ The [Rust definition](../crates/protocol/src/profile/mod.rs) is authoritative. G
 | --- | --- |
 | Name and kind | 1–80 printable characters, player or enemy |
 | Token | Hawk, stag, serpent or wolf emblem, square footprint 1–4 cells per side |
-| Defense | Armor class 1–100, maximum HP 1–99,999, distinct damage resistances |
+| Defense | Armor class 1–100, maximum HP 1–99,999, distinct types within each defense list |
 | Ability modifiers | Six signed integers from −30 to +30 |
 | Speeds | Walk, fly, climb, swim and burrow, each 0–1,000 feet |
 | Attacks and spells | Up to 16 named melee, ranged or spell entries. Range 0–2,000 feet. Attack and damage bonuses −100 to +100. Damage uses 1–100 dice with 4, 6, 8, 10, 12, 20 or 100 sides and a damage type. |

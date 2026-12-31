@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { CombatCommand, CombatResource, CombatView, MapCell } from '../../../../../shared/protocol'
+import { downLabels } from './api'
 import { Health } from './Health'
 import { FloorPicker } from '../maps/FloorPicker'
 import { tileName } from '../maps/floors'
@@ -116,7 +117,7 @@ export function Turns({ view, send, refresh, busy, offline, error }: {
             <span className="initiative-rank">{i + 1}</span>
             <Emblem emblem={combatants[n].emblem} />
             <span><b>{names[n]}</b><small>{active ? 'Current · ' : ''}Initiative {t.initiative}</small>
-              <small className={t.currentHp === 0 ? 'down' : ''}>{t.currentHp} / {t.maximumHp} HP{t.temporaryHp > 0 && ' · +' + t.temporaryHp + ' temp'}{t.currentHp === 0 && ' · Down'}</small></span>
+              <small className={t.currentHp === 0 ? 'down' : ''}>{t.currentHp} / {t.maximumHp} HP{t.temporaryHp > 0 && ' · +' + t.temporaryHp + ' temp'}{t.downStatus && ' · ' + downLabels[t.downStatus]}</small></span>
           </button>
         </li>
       })}

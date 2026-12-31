@@ -1,8 +1,12 @@
-import type { CombatCommand, CombatIntent, CombatTurn, CombatView, CreateCombat, SavedTemplate } from '../../../../../shared/protocol'
+import type { CombatCommand, CombatIntent, CombatTurn, CombatView, DownStatus, CreateCombat, SavedTemplate } from '../../../../../shared/protocol'
 import { localEditor, record, uuid } from '../../services/localEditor'
 import { coord } from '../maps/geometry'
 import { checkedDocument } from '../maps/portable'
 import { checkedRoster, type Placed } from '../skirmish/roster'
+
+export const downLabels: Record<DownStatus, string> = {
+  pending: 'Down', unconscious: 'Unconscious', defeated: 'Defeated',
+}
 
 const integer = (n: unknown, min = 1): n is number =>
   typeof n === 'number' && Number.isInteger(n) && n >= min && n <= 2147483647
@@ -12,11 +16,13 @@ export const validScore = (s: string) => /^-?\d+$/.test(s) && integer(Number(s),
 function turn(t: unknown): CombatTurn {
   if (!record(t) || typeof t.combatantId !== 'string' || !integer(t.initiative, -2147483648)
     || !integer(t.maximumHp) || t.maximumHp > 99999 || !integer(t.currentHp, 0) || t.currentHp > t.maximumHp
+    || (t.downStatus !== null && t.downStatus !== 'pending' && t.downStatus !== 'unconscious' && t.downStatus !== 'defeated')
+    || ((t.currentHp === 0) !== (t.downStatus !== null))
     || !integer(t.temporaryHp, 0) || t.temporaryHp > 99999
     || typeof t.action !== 'boolean' || typeof t.bonusAction !== 'boolean' || typeof t.reaction !== 'boolean')
     throw new Error('Invalid turn resources.')
   return { combatantId: t.combatantId, initiative: t.initiative, currentHp: t.currentHp, maximumHp: t.maximumHp,
-    temporaryHp: t.temporaryHp, action: t.action, bonusAction: t.bonusAction, reaction: t.reaction }
+    downStatus: t.downStatus, temporaryHp: t.temporaryHp, action: t.action, bonusAction: t.bonusAction, reaction: t.reaction }
 }
 
 export function checkedCombat(v: unknown, expected?: string): CombatView {

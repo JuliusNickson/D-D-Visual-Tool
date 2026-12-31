@@ -11,6 +11,15 @@ describe('reusable character definitions', () => {
       expect(copy.abilities).not.toBe(original.abilities)
     }
   })
+  it('reads older version one profiles and validates each defense list independently', () => {
+    const legacy = Object.fromEntries(Object.entries(p).filter(([k]) => !['immunities', 'vulnerabilities'].includes(k)))
+    expect(checkedProfile(legacy)).toEqual(p)
+    const defenses = { ...p, immunities: ['fire'], vulnerabilities: ['acid'] }
+    expect(checkedProfile(defenses)).toEqual(defenses)
+    expect(checkedProfile({ ...defenses, vulnerabilities: ['fire'] }).vulnerabilities).toEqual(['fire'])
+    expect(() => checkedProfile({ ...defenses, vulnerabilities: ['fire', 'fire'] })).toThrow()
+    expect(() => checkedProfile({ ...defenses, immunities: null })).toThrow()
+  })
   it('rejects private state, invalid math, paths and versions', () => {
     for (const change of [
       { currentHp: 1 }, { owner: 'someone' }, { schemaVersion: 3 }, { sizeCells: 0 }, { maxHp: 1.5 },

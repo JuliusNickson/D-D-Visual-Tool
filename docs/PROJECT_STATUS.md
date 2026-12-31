@@ -2,7 +2,7 @@
 
 **Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
-M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for final damage, healing and temporary HP.
+M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP.
 
 ## M0 foundation
 
@@ -202,10 +202,14 @@ Formatting, Clippy, 87 Rust workspace tests, nine PostgreSQL checks, lint, type 
 
 ## M5.3b — damage types and defeat
 
-**Merged at `220aaeb` via [PR #33](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/33).** The [Rust core](M5_COMBAT.md#combatant-health-in-rust) groups damage by type, applies defenses and flags zero HP for DM review. Defeated tokens retain their space and initiative. Internal typed damage uses captured resistances. The browser still accepts final damage. Vulnerability and immunity are available in the core only. No migration, public API or UI change.
+**Merged at `220aaeb` via [PR #33](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/33).** The [Rust core](M5_COMBAT.md#combatant-health-in-rust) groups damage by type, applies defenses and flags zero HP for DM review. Defeated tokens retain their space and initiative. Internal typed damage uses captured resistances. PR #33 covered Rust rules and persistence. The integration below adds profile, API and UI support.
 
 Formatting, Clippy, 90 workspace tests and nine isolated PostgreSQL 16 tests passed. The recovery test applies resisted damage after source deletion and reconnection, then reloads a defeated combatant. Web and browser tests were not run.
 
+## M5.3b — profile and combat integration
+
+[Typed damage and outcomes](M5_COMBAT.md#typed-damage-and-outcomes) are available in saved combat. The profile editor supports all three defense lists. The API accepts mixed hits, keeps manual final damage separate and saves zero-HP decisions. Old profiles and saves load without a migration. The [API checks](../crates/server/tests/library/combat_api.rs) include source deletion, retry, immunity and stale decisions. The [phone test](../apps/web/tests/combat.spec.ts) covers grouped damage, reload and healing a defeated creature.
+
 ## Next task
 
-**M5.3c — dice, DM edits and saved combat.** Inject server rolls, require reasons for DM overrides, extend the existing health API with typed damage and roll results, and regenerate TypeScript. Verify retries cannot reroll or apply damage twice. See the [M5 plan](DEVELOPMENT_PLAN.md#m53--combat-resolution).
+**M5.3c — dice, DM edits and saved combat.** Inject server rolls, require reasons for DM overrides, extend the existing health API with roll results, and regenerate TypeScript. Verify retries cannot reroll or apply damage twice. See the [M5 plan](DEVELOPMENT_PLAN.md#m53--combat-resolution).

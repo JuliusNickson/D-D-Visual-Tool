@@ -8,9 +8,9 @@ M5.1 is merged. The [Rust rules](../crates/combat-core/src/skirmish/combat.rs) b
 
 The [Combat screen](../apps/web/src/features/combat/Combat.tsx) uses the [saved combat API](M5_COMBAT.md) and [generated types](../shared/protocol.ts). It shares placement and rendering with Skirmish. Keep movement practice independent. The saved fight URL contains the combat ID. A new editor session can reopen it after restart. The [browser tests](../apps/web/tests/combat.spec.ts) cover ties, recovery and turn controls.
 
-[Health](../apps/web/src/features/combat/Health.tsx) uses the inspected combatant ID. Keep final damage separate from future typed damage so modifiers apply only once. Display confirmed totals and keep downed tokens selectable.
+[Health](../apps/web/src/features/combat/Health.tsx) uses the inspected combatant ID. Keep final damage separate from typed damage so modifiers apply only once. Display confirmed totals and keep downed tokens selectable.
 
-M5.3b added [typed damage](M5_COMBAT.md#combatant-health-in-rust) inside Rust. The HTTP API still accepts final amounts. Once M5.3c publishes the generated contract, extend the inspector in M5.3d with typed damage, DM decisions, dice results, a combat log and overrides with a required reason. Keep rolls and rule calculations in Rust. Preserve the phone test with two copies of one profile and complete the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution).
+[Typed damage and outcomes](M5_COMBAT.md#typed-damage-and-outcomes) use the saved combat contract. Keep the profile defense lists independent. Preserve the mixed-hit phone test, zero-HP decisions and the two-copy recovery test. Use the M5.3c contract for dice results, a combat log and overrides with a required reason when available. Keep rolls and rule calculations in Rust. Complete the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution).
 
 ## Special movement controls
 

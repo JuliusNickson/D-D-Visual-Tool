@@ -530,3 +530,28 @@ fn defeat_keeps_occupancy_and_turns_until_healed_even_after_restore() {
     assert!(!c.order()[1].hp.is_defeated());
     assert_eq!(c.order()[1].hp.temporary, 5);
 }
+
+#[test]
+fn only_downed_creatures_accept_outcomes_and_healing_clears_them() {
+    let mut c = pair();
+    let id = creature(8).id;
+    accept(&mut c, Start);
+    let mark = Adjudicate(id, Decision::Defeated);
+    reject(&mut c, mark.clone(), CombatError::InvalidDecision);
+    accept(&mut c, Health(id, HealthChange::Damage(24)));
+    accept(&mut c, Adjudicate(id, Decision::Unconscious));
+    accept(&mut c, mark.clone());
+    reject(&mut c, mark, CombatError::InvalidDecision);
+    accept(&mut c, EndTurn(creature(0).id));
+    assert_eq!(c.current(), Some(id));
+    let roster = vec![
+        participant(creature(8), -1, 24),
+        participant(creature(0), 10, 24),
+    ];
+    let mut restored = Combat::restore(hall(), roster, c.revision(), c.snapshot()).unwrap();
+    assert_eq!(restored, c);
+    accept(&mut restored, Health(id, HealthChange::ReplaceTemporary(1)));
+    assert_eq!(restored.order()[1].decision, Decision::Defeated);
+    accept(&mut restored, Health(id, HealthChange::Heal(1)));
+    assert_eq!(restored.order()[1].decision, Decision::Pending);
+}

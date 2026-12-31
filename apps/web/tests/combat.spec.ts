@@ -30,7 +30,7 @@ async function draft(page: Page, loseCreation = false) {
     if (!record(saved) || typeof saved.id !== 'string') throw new Error('Missing saved map')
     await send('/api/v1/profiles', 'POST', profile)
     return saved.id
-  }, { tavern: lanternTavern, profile: { ...exampleProfiles[0], name, speeds: { ...exampleProfiles[0].speeds, fly: 40 } },
+  }, { tavern: lanternTavern, profile: { ...exampleProfiles[0], name, vulnerabilities: ['fire'], immunities: ['poison'], speeds: { ...exampleProfiles[0].speeds, fly: 40 } },
     moduleUrl: '/src/services/localEditor.ts' })
   await page.goto(home + '?map=' + id)
   await page.getByLabel('Find a creature').fill(name)
@@ -103,6 +103,47 @@ test.describe('saved fights', () => {
     await expect(turn(page)).toContainText('Round 2')
     await expect(order.last()).not.toContainText('Down')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+
+  test('a mixed hit uses saved defenses and zero HP outcomes survive a reload', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 790 })
+    await draft(page)
+    await button(page, 'Start combat').click()
+    await expect(turn(page)).toContainText('Active')
+    const first = page.getByRole('list', { name: 'Initiative order' }).getByRole('button').first()
+    const max = exampleProfiles[0].maxHp
+    await page.getByLabel('HP adjustment').selectOption('typedDamage')
+    const part = async (n: number, kind: string, amount: string) => {
+      if (n > 1) await button(page, '+ Add part').click()
+      await page.getByLabel('Damage type ' + n).selectOption(kind)
+      await page.getByLabel('Damage amount ' + n).fill(amount)
+    }
+    await part(1, 'poison', '99')
+    await button(page, 'Apply typed damage').press('Enter')
+    await expect(page.getByRole('alert')).toContainText('No damage')
+    await part(2, 'cold', '3')
+    await part(3, 'fire', '4')
+    await part(4, 'cold', '1')
+    await expect(page.getByRole('button', { name: 'Apply typed damage' })).toBeEnabled()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await button(page, 'Apply typed damage').press('Enter')
+    await expect(first).toContainText((max - 10) + ' / ' + max)
+    await page.getByLabel('HP amount').fill(String(max))
+    await button(page, 'Apply damage').click()
+    await button(page, 'Unconscious').click()
+    await expect(first).toContainText('Unconscious')
+    await button(page, 'Defeated').press('Enter')
+    await expect(first).toContainText('Defeated')
+    await page.reload()
+    await expect(first).toContainText('Defeated')
+    await expect(first).toHaveAttribute('aria-current', 'step')
+    await expect(page.locator('.token-label')).toHaveCount(2)
+    await page.getByLabel('HP adjustment').selectOption('heal')
+    await page.getByLabel('HP amount').fill('1')
+    await button(page, 'Heal').click()
+    await expect(first).toContainText('1 / ' + max)
+    await expect(first).not.toContainText('Defeated')
+    await expect(page.getByRole('group', { name: 'Zero HP outcome' })).toHaveCount(0)
   })
 
   test('keyboard setup, tied turns, reactions, movement, pause, refresh and finality', async ({ page }, info) => {

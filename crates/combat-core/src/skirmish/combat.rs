@@ -50,6 +50,7 @@ pub struct Participant {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Turn {
+    pub decision: Decision,
     defenses: Defenses,
     pub max_hp: u32,
     pub hp: HitPoints,
@@ -68,6 +69,15 @@ pub struct HitPoints {
 }
 
 const MAX_HP: u32 = 99_999;
+
+/// DM annotation only. A pending decision is visible only at zero HP.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Decision {
+    #[default]
+    Pending,
+    Unconscious,
+    Defeated,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HealthChange {
@@ -118,6 +128,7 @@ impl HitPoints {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
     Health(EntityId, HealthChange),
+    Adjudicate(EntityId, Decision),
     Start,
     Pause,
     Resume,
@@ -129,6 +140,7 @@ pub enum Command {
 #[derive(Debug, PartialEq, Eq)]
 pub enum CombatError {
     InvalidAmount,
+    InvalidDecision,
     UnchangedHp,
     WrongPhase,
     NotCurrentTurn,
@@ -170,6 +182,7 @@ impl Combat {
             .into_iter()
             .map(|p| Turn {
                 defenses: p.defenses,
+                decision: Decision::Pending,
                 max_hp: p.max_hp,
                 hp: HitPoints {
                     current: p.max_hp,
@@ -226,6 +239,13 @@ impl Combat {
         Ok(())
     }
 
+    fn target(&mut self, id: EntityId) -> Result<&mut Turn, CombatError> {
+        self.order
+            .iter_mut()
+            .find(|t| t.id == id)
+            .ok_or(SkirmishError::UnknownCombatant.into())
+    }
+
     pub fn apply(&mut self, expected: i32, command: Command) -> Result<(), CombatError> {
         if expected != self.revision() {
             return Err(SkirmishError::Stale.into());
@@ -244,22 +264,24 @@ impl Combat {
                 self.advance()?;
             }
             (Phase::Active, Command::Health(id, change)) => {
-                let turn = self
-                    .order
-                    .iter_mut()
-                    .find(|t| t.id == id)
-                    .ok_or(SkirmishError::UnknownCombatant)?;
+                let turn = self.target(id)?;
                 turn.hp = turn.hp.changed(change, turn.max_hp, &turn.defenses)?;
+                if !turn.hp.is_defeated() {
+                    turn.decision = Decision::Pending;
+                }
+            }
+            (Phase::Active, Command::Adjudicate(id, decision)) => {
+                let turn = self.target(id)?;
+                if !turn.hp.is_defeated() || decision == turn.decision {
+                    return Err(CombatError::InvalidDecision);
+                }
+                turn.decision = decision;
             }
             (Phase::Active, Command::Spend(id, resource)) => {
                 if resource != Resource::Reaction {
                     self.require_turn(id)?;
                 }
-                let turn = self
-                    .order
-                    .iter_mut()
-                    .find(|t| t.id == id)
-                    .ok_or(SkirmishError::UnknownCombatant)?;
+                let turn = self.target(id)?;
                 let available = match resource {
                     Resource::Action => &mut turn.resources.action,
                     Resource::BonusAction => &mut turn.resources.bonus_action,

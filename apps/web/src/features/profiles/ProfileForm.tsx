@@ -67,14 +67,17 @@ export function ProfileForm({ doc: p, change, disabled }: {
       <button type="button" disabled={p.abilities.length >= 16} onClick={() => set({abilities:[...p.abilities,
         {name:'',kind:'melee',rangeFt:5,attackBonus:0,diceCount:1,dieSides:6,damageBonus:0,damageType:'slashing'}]})}>Add ability</button>
     </div>
-    <div className="profile-section">
-      <h3>Resistances</h3>
-      <div className="profile-actions">{damageTypes.map(type => {
-        const has = p.resistances.includes(type)
-        return <button key={type} type="button" aria-pressed={has} onClick={() => set({resistances:has
-          ? p.resistances.filter(r => r !== type) : [...p.resistances,type]})}>{type}</button>
-      })}</div>
-    </div>
+    {(['resistances', 'vulnerabilities', 'immunities'] as const).map(key =>
+      <div key={key} className="profile-section" role="group" aria-label={key}>
+        <h3>{key[0].toUpperCase() + key.slice(1)}</h3>
+        <div className="profile-actions">{damageTypes.map(type => {
+          const has = p[key].includes(type)
+          return <button key={type} type="button" aria-pressed={has}
+            onClick={() => set({ [key]: has ? p[key].filter(r => r !== type) : [...p[key], type] })}>
+            {has && <span aria-hidden="true">✓ </span>}{type}
+          </button>
+        })}</div>
+      </div>)}
     <div className="profile-section">
       <label>Notes and backstory<textarea maxLength={2000} rows={4} value={p.notes} onChange={e => set({notes:e.target.value})}/></label>
       <div className="profile-row">
