@@ -33,6 +33,10 @@ Adopted decisions guide implementation. Prototype decisions apply only to the na
 | ADR-027 | A DM override is a separate command with a required reason and a permanent log entry. It ignores reach and cost, but not floor support or occupied spaces | Adopted | Keep exceptions explicit. Range, routes and occupancy assume a supported, unshared space. Flight and shared spaces need their own rules. The log is in memory until M5. |
 | ADR-028 | A push stops at the last clear square. Walking and flight each have their own allowance. | Adopted | Table preferences confirmed 2026-12-31. A blocked first step leaves state unchanged. Switching modes preserves both balances. |
 | ADR-029 | The local DM supplies teleport range and adjudicates visibility. Flight can cross gaps and must land on free floor. | Prototype | Use the largest coordinate change for teleport distance. Separate vertical and horizontal flight steps and check collisions on each layer. Revisit when targeting, visibility and hovering are supported. |
+| ADR-030 | Combat distance is the largest coordinate change, including height, times 5 ft between the nearest cells of two footprints | Adopted | Table preference confirmed 2026-12-31. Matches 5 ft diagonals (ADR-011) and teleport range (ADR-029). |
+| ADR-031 | An area affects a cell when the cell's center is inside the shape, and a creature when any of its cells is affected | Adopted | Table preference confirmed 2026-12-31. One rule for the server and preview. The DM can correct targets. |
+| ADR-032 | Cover is a suggestion. The DM confirms its effect | Adopted | Table preference confirmed 2026-12-31. Applies no modifier until a rules profile is chosen. |
+| ADR-033 | Automate condition expiry, concentration links and zero speed for grappled and stunned. Show other conditions as reminders | Adopted | Table preference confirmed 2026-12-31. Other effects depend on the edition choice in ADR-010. |
 
 The [M2 specification](M2_MAP_EDITOR.md#approved-decisions) defines the scope and acceptance checks for ADR-019–024. The [draft recovery requirements](M2_MAP_EDITOR.md#automatic-draft-recovery) apply to new, imported and previously saved maps.
 

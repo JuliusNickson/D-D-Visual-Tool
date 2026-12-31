@@ -226,4 +226,4 @@ Checks on main at `2da6422` passed: formatting, Clippy, 95 workspace tests, nine
 
 ## Next task
 
-**Plan M6 — targeting and effects.** Split [M6](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) into steps with one owner and acceptance checks each, as for M5.3, before writing code. Agree who takes the first step so the work does not overlap.
+**Build M6.1 — range and sight.** Follow the [M6 split](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11). M6.4 can start in parallel on a separate branch.
