@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen.
 
@@ -218,12 +218,12 @@ Checks on main at `2da6422` passed: formatting, Clippy, 95 workspace tests, nine
 
 ## M5.3d — combat controls and log
 
-**On `feature/m5-3d-combat-log` based on `7a315b2`.** The Combat screen adds [server dice, HP corrections](M5_COMBAT.md#dice-and-dm-edits) and a [combat log](M5_COMBAT.md#combat-log). A new DM-only history route returns accepted commands and their outcomes in pages of 50. A creature at zero HP gets **Skip turn**. No migration, dependency or rule change.
+**Merged at `5a207fa` via [PR #36](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/36). This completes M5.** The Combat screen adds [server dice, HP corrections](M5_COMBAT.md#dice-and-dm-edits) and a [combat log](M5_COMBAT.md#combat-log). A new DM-only history route returns accepted commands and their outcomes in pages of 50. A creature at zero HP gets **Skip turn**. No migration, dependency or rule change.
 
 - Formatting, Clippy, 95 workspace tests, eight PostgreSQL 16 library tests, web lint, type checking, 181 unit tests and the production build passed. The [API test](../crates/server/tests/library/combat_api.rs) covers the log’s access guard, paging, private fields and earlier commands.
 - The [two-round gate](../apps/web/tests/combat.spec.ts) passed in the browser by keyboard with an out-of-turn reaction, dice, healing, defeat, a skipped turn and a logged correction. Reopening showed the same log, and unauthorized requests changed nothing. A phone test covers a lost roll, a failed log read and paging.
-- All selected database and live-room browser tests passed on isolated APIs.
+- All selected database and live-room browser tests passed on isolated APIs. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/52969438273) passed on the pull request. It skips the database browser tests, including the two-round gate, so run them locally after combat changes.
 
 ## Next task
 
-**Review and merge M5.3d.** Its two-round gate completes [M5](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910). Then split [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) into steps with acceptance checks before starting it.
+**Plan M6 — targeting and effects.** Split [M6](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) into steps with one owner and acceptance checks each, as for M5.3, before writing code. Agree who takes the first step so the work does not overlap.
