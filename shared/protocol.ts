@@ -105,3 +105,5 @@ export type CombatIntent = { requestId: string, command: CombatCommand, };
 export type CombatTurn = { combatantId: CombatantId, initiative: number, action: boolean, bonusAction: boolean, reaction: boolean, currentHp: number, maximumHp: number, temporaryHp: number, downStatus: DownStatus | null, };
 export type CombatView = { id: CombatId, revision: number, templateId: TemplateId, sourceRevision: number, document: MapTemplate, combatants: Array<CombatantView>, phase: CombatPhase, round: number, current: CombatantId | null, order: Array<CombatTurn>, };
 export type CombatReceipt = { revision: number, acceptedRevision: number, outcome?: CombatOutcome, combat: CombatView, };
+export type CombatEvent = { revision: number, at: string, command: CombatCommand | null, outcome?: CombatOutcome, };
+export type CombatHistory = { revision: number, events: Array<CombatEvent>, };

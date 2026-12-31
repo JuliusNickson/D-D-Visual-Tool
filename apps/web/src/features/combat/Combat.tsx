@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { CombatCommand, CombatView } from '../../../../../shared/protocol'
+import type { CombatCommand, CombatOutcome, CombatView } from '../../../../../shared/protocol'
 import { LibraryFailure, uuid } from '../../services/localEditor'
 import { Setup } from '../skirmish/Setup'
 import { localSkirmishes } from '../skirmish/roster'
-import { command, readCombat } from './api'
+import { command, logKey, readCombat } from './api'
 import { Turns } from './Turns'
 import '../profiles/profiles.css'
 import '../walks/walks.css'
@@ -43,6 +43,7 @@ function Saved({ id }: { id: string }) {
   const client = useQueryClient()
   const key = ['combat', id]
   const [message, setMessage] = useState('')
+  const [last, setLast] = useState<{ revision: number; command: CombatCommand; outcome?: CombatOutcome } | null>(null)
   const state = useQuery({ ...options, queryKey: key, queryFn: async () => {
     const view = await readCombat(id)
     const previous = client.getQueryData<CombatView>(key)
@@ -59,7 +60,8 @@ function Saved({ id }: { id: string }) {
   const write = useMutation({
     retry: false, networkMode: 'always',
     mutationFn: ({ before, action }: { before: CombatView; action: CombatCommand }) => command(before, action),
-    onSuccess: next => {
+    onSuccess: ({ view: next, outcome }, { action }) => {
+      setLast({ revision: next.revision, command: action, outcome })
       client.setQueryData<CombatView>(key, old => old && old.revision > next.revision ? old : next)
       setMessage('')
     },
@@ -72,11 +74,15 @@ function Saved({ id }: { id: string }) {
       const result = await state.refetch()
       if (result.isSuccess) setMessage(error instanceof LibraryFailure && error.status === 412
         ? 'Another tab changed this combat. Review the latest turn.'
-        : 'Reply unavailable. Check the refreshed combat before acting again.')
+        : 'Reply unavailable. Check the refreshed combat and its log before acting again.')
     },
   })
   const busy = state.isFetching || write.isPending
-  const refresh = () => { setMessage(''); void state.refetch() }
+  const refresh = () => {
+    setMessage('')
+    void state.refetch()
+    void client.invalidateQueries({ queryKey: logKey(id) })
+  }
   if (!view) return <div className="skirmish">
     <h1>Combat</h1>
     {state.isPending ? <p role="status">Opening saved combat…</p> : <>
@@ -87,6 +93,7 @@ function Saved({ id }: { id: string }) {
   </div>
   const error = state.error ? 'Updates paused. Reconnect to check the latest turn. ' + state.error.message : message
   return <Turns view={view} busy={busy} error={error} refresh={refresh} offline={state.isError}
+    last={last?.revision === view.revision ? last : null}
     send={action => {
       if (!busy && !state.isError) {
         setMessage('')

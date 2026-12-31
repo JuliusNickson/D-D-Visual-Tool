@@ -3,6 +3,7 @@ import { localEditor, record, uuid } from '../../services/localEditor'
 import { coord } from '../maps/geometry'
 import { checkedDocument } from '../maps/portable'
 import { checkedRoster, type Placed } from '../skirmish/roster'
+import { checkedHistory, checkedOutcome } from './history'
 
 export const downLabels: Record<DownStatus, string> = {
   pending: 'Down', unconscious: 'Unconscious', defeated: 'Defeated',
@@ -96,6 +97,14 @@ export async function readCombat(id: string) {
   return checkedCombat(await send(path(id)), id)
 }
 
+export const logKey = (id: string) => ['combat-log', id]
+
+/** Accepted changes older than `before`, or the newest ones. */
+export async function readHistory(view: CombatView, before?: number) {
+  const send = await connect()
+  return checkedHistory(await send(path(view.id) + '/history' + (before ? '?before=' + before : '')), view, before)
+}
+
 export async function command(view: CombatView, action: CombatCommand) {
   const send = await connect()
   const intent: CombatIntent = { requestId: crypto.randomUUID(), command: action }
@@ -105,5 +114,5 @@ export async function command(view: CombatView, action: CombatCommand) {
     || next.order.length !== view.order.length || next.order.some((t, i) =>
       t.combatantId !== view.order[i].combatantId || t.initiative !== view.order[i].initiative || t.maximumHp !== view.order[i].maximumHp))
     throw new Error('The saved roster changed unexpectedly.')
-  return next
+  return { view: next, outcome: checkedOutcome(record(data) ? data.outcome : undefined, action) }
 }

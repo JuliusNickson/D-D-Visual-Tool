@@ -2,7 +2,7 @@
 
 Enable the [local DM library](../README.md#local-dm-library) with PostgreSQL. The API applies migration 0004 on startup. Use the existing [local editor transport](../apps/web/src/services/localEditor.ts) through Vite. The editor session expires on API restart. Retain the combat ID for reopening, acquire a new session and read the saved state. Keep the session credential in memory.
 
-The [generated types](../shared/protocol.ts) come from [Rust](../crates/protocol/src/combat.rs). All three routes require the local editor guard. Responses use `Cache-Control: no-store`. The demo sockets and in-memory Skirmish exercise stay separate.
+The [generated types](../shared/protocol.ts) come from [Rust](../crates/protocol/src/combat.rs). All four routes require the local editor guard. Responses use `Cache-Control: no-store`. The demo sockets and in-memory Skirmish exercise stay separate.
 
 ## Run a fight
 
@@ -11,7 +11,7 @@ Open [Combat](http://127.0.0.1:5173/battlefield/combat) and choose a saved map. 
 1. Enter a whole initiative score for every creature. Use **Earlier** to move a row up for ties. **Save combat draft** captures the roster and map. Bookmark the resulting URL to reopen this fight later.
 2. **Start combat** opens round one. Map numbers match the initiative ribbon. The current creature has a **Current** label. Select any ribbon entry to inspect its resources, spend its reaction or [adjust its HP](#hit-points).
 3. Select an available resource to spend it. For movement, select the current creature, choose a destination on the board, then confirm walking or flight. The server returns final positions and balances. Use Skirmish for route previews and movement practice.
-4. **End turn** advances the current creature even when inspecting someone else. **Pause** preserves the turn. **End combat** requires confirmation and leaves a permanent read-only result.
+4. **End turn** advances the current creature even when inspecting someone else. At zero HP the button reads **Skip turn** and does the same thing. To skip a healthy creature, end its turn without acting. **Pause** preserves the turn. **End combat** requires confirmation and leaves a permanent read-only result.
 5. The Combat page offers **Reopen last combat** when the browser can store the last ID. Older fights need their saved URL. **Refresh combat** reads other tabs’ changes. After a lost reply or a stale command, check the refreshed turn before acting. If a read fails, use **Reconnect**.
 
 ## Routes
@@ -21,6 +21,7 @@ Open [Combat](http://127.0.0.1:5173/battlefield/combat) and choose a saved map. 
 | `POST /api/v1/map-templates/{id}/combats` | `CreateCombat`, up to 16 KiB | 201 `CombatReceipt` for a new draft, 200 for a retry |
 | `GET /api/v1/combats/{id}` | Combat ID | 200 `CombatView` |
 | `POST /api/v1/combats/{id}/commands` | `CombatIntent`, up to 2 KiB, with quoted combat revision in `If-Match` | 200 `CombatReceipt` |
+| `GET /api/v1/combats/{id}/history` | Combat ID, optional `?before=` revision of 2 or more | 200 `CombatHistory` |
 
 Send JSON with a fresh nonzero UUID in `requestId` for each operation. Creation uses the saved map revision in `expectedRevision`. Provide 1–32 placements with the saved profile ID and revision, minimum footprint cell `at` and a signed 32-bit manual initiative score. Multiple placements can share one profile. Each gets a distinct combatant ID. The draft starts at revision 1, round 0.
 
@@ -138,7 +139,17 @@ For a check, send `{"kind":"roll","diceCount":1,"dieSides":20,"bonus":3}` as the
 
 Roll 1–100 dice with 4, 6, 8, 10, 12, 20 or 100 sides and a bonus from −100 to 100. The server supplies each face. The receipt’s `outcome` contains `kind: "roll"`, `faces`, the signed `total` including the bonus and `damage`. Damage is null for a check. A targeted roll floors the total at zero and reports damage after defenses, before HP limits. Even a zero-damage roll records a revision. Retrying the original request returns the original outcome with the latest view. Never apply the returned damage again.
 
+In the browser, set **Dice**, **Sides** and **Bonus** in the inspector, then roll. Tick **Apply as damage to** the inspected creature and choose a type to apply the result. The dice stay filled in for the next roll. The damage target must be ticked again after every change. **Roll result** shows the server’s faces, total and damage.
+
+To fix a mistake choose **Correct HP**, set both totals and give a reason.
+
 Use `overrideHp` for corrections. Set current HP between zero and the captured maximum and temporary HP between zero and 99,999. Supply a one-line reason of 1–200 characters after trimming. The receipt’s `outcome` reports `previousHp`, `previousTemporaryHp`, `currentHp` and `temporaryHp`. The private event retains the reason. An unchanged correction returns 422.
+
+## Combat log
+
+The Combat screen lists every accepted change below the board, newest first. **Show earlier** loads older entries. The log survives refresh and API restarts because it is read from the audit history for each new revision. If a reply is lost, check here to see whether the change was accepted. A failed log read shows **Reload log** and leaves the turn controls working.
+
+`GET /api/v1/combats/{id}/history` returns `revision`, the latest combat revision, and up to 50 `events`. Each has its `revision`, UTC time `at`, the accepted `command` and, for rolls and corrections, the stored `outcome`. Creation is revision 1 with `command: null`. Pass the oldest revision received as `before` for the next page and stop at revision 1. The reasons for corrections are included, so this route is for the DM only. Never forward it to players. Request IDs, the actor and captured sources stay on the server. Fights saved before M5.3 have a log too.
 
 ## Combatant health in Rust
 

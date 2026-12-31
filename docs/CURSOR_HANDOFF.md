@@ -10,7 +10,9 @@ The [Combat screen](../apps/web/src/features/combat/Combat.tsx) uses the [saved 
 
 [Health](../apps/web/src/features/combat/Health.tsx) uses the inspected combatant ID. Keep final damage separate from typed damage so modifiers apply only once. Display confirmed totals and keep downed tokens selectable.
 
-[Typed damage and outcomes](M5_COMBAT.md#typed-damage-and-outcomes) use the saved combat contract. Keep the profile defense lists independent. Preserve the mixed-hit phone test, zero-HP decisions and the two-copy recovery test. Use [the M5.3c contract](M5_COMBAT.md#dice-and-dm-edits) for rolls and HP corrections. Retain and validate `CombatReceipt.outcome` alongside the confirmed view. Deduplicate by combat ID and accepted revision. Retry an uncertain command with its original request ID, body and revision. A targeted roll already applies damage. Coordinate a filtered history endpoint with Codex for log recovery after refresh. The current GET returns only the view. Keep rolls and rule calculations in Rust. Complete the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution).
+[Typed damage and outcomes](M5_COMBAT.md#typed-damage-and-outcomes) use the saved combat contract. Keep the profile defense lists independent. Preserve the mixed-hit phone test, zero-HP decisions and the two-copy recovery test. Use [the M5.3c contract](M5_COMBAT.md#dice-and-dm-edits) for rolls and HP corrections. A targeted roll already applies damage. Keep rolls and rule calculations in Rust.
+
+[Dice](../apps/web/src/features/combat/Dice.tsx) shows the validated `CombatReceipt.outcome` for the current revision only. The [log](../apps/web/src/features/combat/Log.tsx) reads the [DM-only history](M5_COMBAT.md#combat-log) again for each revision, so never append entries locally. After a lost reply, refresh and check the log instead of resending. Any later retry must reuse the original request ID, body and revision. Require the damage target to be chosen again after each change. The [combat tests](../apps/web/tests/combat.spec.ts) include the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution).
 
 ## Special movement controls
 

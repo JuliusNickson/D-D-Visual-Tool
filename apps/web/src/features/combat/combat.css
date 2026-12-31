@@ -54,3 +54,18 @@
 .down-choices { display: flex; flex-wrap: wrap; gap: 5px; }
 .combat-health .down-choices button { font-size: 12px; flex: 1; }
 .combat-health .down-choices button[aria-pressed=true] { opacity: 1; color: #ffcfaf; border-color: #dc9874; }
+
+.combat-health form > :is(.hp-correction, .dice-row, .dice-target, select:not(:first-child)) { grid-column: 1 / -1; }
+.hp-correction, .dice-row { display: grid; gap: 7px; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.dice-row { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.hp-correction > :nth-child(n+3) { grid-column: 1 / -1; }
+.hp-correction label, .dice-row label { display: grid; gap: 4px; min-width: 0; font-size: 12px; }
+.dice-target { display: flex; align-items: center; gap: 8px; }
+.combat-health .dice-target input { width: 18px; height: 18px; flex: none; accent-color: #dbbd82; }
+.combat-dice { padding-top: 12px; border-top: 1px solid #43574e; }
+.combat-dice form > select { text-transform: capitalize; }
+.combat-dice [role=status] { display: block; color: #ecd5a5; }
+.combat-log { margin-top: 14px; }
+.combat-log h2 { margin: 0; font-size: 20px; }
+.combat-log > button { justify-self: start; }
+.combat-log ol:focus-visible { outline: 2px solid #d6b77a; outline-offset: 3px; }

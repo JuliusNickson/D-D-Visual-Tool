@@ -92,7 +92,7 @@ Gate: movement budget correct after split moves; inaccessible path rejected, sta
 
 ### M5.3 — combat resolution
 
-[Local DM health controls](M5_COMBAT.md#hit-points) cover HP, typed damage and zero-HP decisions from M5.3c and M5.3d. [M5.3b](PROJECT_STATUS.md#m53b--damage-types-and-defeat) and [M5.3c](PROJECT_STATUS.md#m53c--dice-dm-edits-and-saved-combat) are merged on main. M5.3c adds rolls and HP corrections to the API. Proceed to **M5.3d**. Follow the [game rules](GAME_RULES.md) and keep [saved M5.2 fights](M5_COMBAT.md) playable throughout.
+[Local DM health controls](M5_COMBAT.md#hit-points) cover HP, typed damage and zero-HP decisions from M5.3c and M5.3d. [M5.3b](PROJECT_STATUS.md#m53b--damage-types-and-defeat) and [M5.3c](PROJECT_STATUS.md#m53c--dice-dm-edits-and-saved-combat) are merged on main. M5.3c adds rolls and HP corrections to the API. [M5.3d](PROJECT_STATUS.md#m53d--combat-controls-and-log) adds their controls and the combat log and is ready for review. After it merges, plan **M6**. Follow the [game rules](GAME_RULES.md) and keep [saved M5.2 fights](M5_COMBAT.md) playable throughout.
 
 | Step | Owner | Work | Acceptance checks |
 | --- | --- | --- | --- |

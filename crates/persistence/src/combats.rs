@@ -44,6 +44,42 @@ pub async fn accepted(
     .await?)
 }
 
+#[derive(sqlx::FromRow)]
+pub struct Event {
+    /// Combat revision when the page was read.
+    pub latest: i32,
+    pub revision: i32,
+    pub at: String,
+    pub payload: String,
+}
+
+/// Newest first, below `before`. One statement keeps the page and latest revision consistent.
+/// Every combat keeps its creation event, so with `before` above 1 no rows means no combat.
+pub async fn history(
+    pool: &PgPool,
+    id: Uuid,
+    before: i32,
+    limit: i64,
+) -> Result<Vec<Event>, StoreError> {
+    let events: Vec<Event> = sqlx::query_as(
+        r#"SELECT c.revision AS latest, e.revision, e.payload::text AS payload,
+            to_char(e.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at
+         FROM saved_combats c JOIN combat_events e ON e.combat_id=c.id
+         WHERE c.id=$1 AND c.owner='local_dm' AND c.schema_version=1
+            AND e.actor='local_dm' AND e.revision<$2
+         ORDER BY e.revision DESC LIMIT $3"#,
+    )
+    .bind(id)
+    .bind(before)
+    .bind(limit)
+    .fetch_all(pool)
+    .await?;
+    if events.is_empty() {
+        return Err(StoreError::Missing);
+    }
+    Ok(events)
+}
+
 pub async fn created(
     tx: &mut Transaction<'_, Postgres>,
     request: Uuid,

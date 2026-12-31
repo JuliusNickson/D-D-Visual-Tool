@@ -143,6 +143,8 @@ To [check combat HP](docs/M5_COMBAT.md#hit-points), place two copies of one crea
 
 To test [typed damage](docs/M5_COMBAT.md#typed-damage-and-outcomes), use a saved copy of Mira Ashfall with cold resistance. Choose **Typed damage**, enter 3 cold, add another 3 cold and apply the hit. Expect 3 damage total. At zero HP, choose **Unconscious** or **Defeated** and reopen the fight to check the decision.
 
+To test dice and the [combat log](docs/M5_COMBAT.md#combat-log), roll 2d6 with **Apply as damage to** ticked, then choose **Correct HP** and give a reason. Reload and check that the log lists both.
+
 ### Checks
 
 Run from the repository root. Stop any running Vite process in this checkout before reinstalling dependencies with `npm ci`.
