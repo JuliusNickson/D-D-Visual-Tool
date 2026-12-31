@@ -69,6 +69,42 @@ test.describe('saved fights', () => {
   test.skip(process.env.VTT_EXPECT_LIBRARY !== '1', 'requires disposable PostgreSQL and local DM API')
   test.setTimeout(90_000)
 
+  test('health belongs to each copy, survives reload and does not skip a downed turn', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 790 })
+    const name = await draft(page)
+    await button(page, 'Start combat').click()
+    await expect(turn(page)).toContainText('Active')
+    const order = page.getByRole('list', { name: 'Initiative order' }).getByRole('button')
+    const adjust = async (kind: string, amount: string, action: string) => {
+      await expect(page.getByRole('form', { name: 'Hit points for ' + name + ' 2' })).toBeVisible()
+      await page.getByLabel('HP adjustment').selectOption(kind)
+      await page.getByLabel('HP amount').fill(amount)
+      await button(page, action).press('Enter')
+    }
+    const max = exampleProfiles[0].maxHp
+    await order.last().click()
+    await adjust('setTemporaryHp', '7', 'Set temporary HP')
+    await expect(order.last()).toContainText('+7 temp')
+    await order.last().click()
+    await adjust('damage', '10', 'Apply damage')
+    await expect(order.last()).toContainText((max - 3) + ' / ' + max + ' HP')
+    await expect(order.first()).toContainText(max + ' / ' + max + ' HP')
+    await page.reload()
+    await expect(order.last()).toContainText((max - 3) + ' / ' + max + ' HP')
+    await order.last().click()
+    await adjust('damage', '99999', 'Apply damage')
+    await expect(order.last()).toContainText('Down')
+    await button(page, 'End turn').click()
+    await expect(turn(page)).toContainText(name + ' 2')
+    await expect(page.getByText(/DM decides the outcome/)).toBeVisible()
+    await adjust('heal', '6', 'Heal')
+    await expect(order.last()).toContainText('6 / ' + max + ' HP')
+    await button(page, 'End turn').click()
+    await expect(turn(page)).toContainText('Round 2')
+    await expect(order.last()).not.toContainText('Down')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+
   test('keyboard setup, tied turns, reactions, movement, pause, refresh and finality', async ({ page }, info) => {
     const name = await draft(page, true)
     const order = page.getByRole('list', { name: 'Initiative order' }).getByRole('button')

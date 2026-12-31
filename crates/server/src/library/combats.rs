@@ -6,7 +6,7 @@ use super::{
 use crate::combats::{self, Action, Error as Failure, Saved};
 use combat_core::{
     skirmish::{
-        combat::{CombatError, Command, Phase, Resource},
+        combat::{CombatError, Command, HealthChange, Phase, Resource},
         MAX_COMBATANTS,
     },
     EncounterId, EntityId,
@@ -49,6 +49,9 @@ fn view(saved: Saved) -> CombatView {
         .map(|t| CombatTurn {
             combatant_id: CombatantId(t.id.0),
             initiative: t.initiative,
+            current_hp: t.hp.current,
+            maximum_hp: t.max_hp,
+            temporary_hp: t.hp.temporary,
             action: t.resources.action,
             bonus_action: t.resources.bonus_action,
             reaction: t.resources.reaction,
@@ -217,6 +220,21 @@ pub(super) async fn read(
 fn action(cmd: CombatCommand) -> Action {
     use CombatCommand::*;
     Action::Turn(match cmd {
+        Damage {
+            combatant_id,
+            amount,
+        } => Command::Health(EntityId(combatant_id.0), HealthChange::Damage(amount)),
+        Heal {
+            combatant_id,
+            amount,
+        } => Command::Health(EntityId(combatant_id.0), HealthChange::Heal(amount)),
+        SetTemporaryHp {
+            combatant_id,
+            amount,
+        } => Command::Health(
+            EntityId(combatant_id.0),
+            HealthChange::ReplaceTemporary(amount),
+        ),
         Start {} => Command::Start,
         Pause {} => Command::Pause,
         Resume {} => Command::Resume,

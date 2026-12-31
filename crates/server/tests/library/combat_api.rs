@@ -27,6 +27,8 @@ async fn combat_requires_local_dm_and_bounded_typed_requests() {
     assert_eq!(c.call("GET", &read, None, "").await.0, 503);
     for invalid in [
         json!({"kind":"start","actor":"DM"}),
+        json!({"kind":"damage","combatantId":id,"amount":1,"currentHp":0}),
+        json!({"kind":"heal","combatantId":id,"amount":-1}),
         json!({"kind":"move"}),
         json!({"kind":"endTurn"}),
         json!({"kind":"spend","resource":"spell","combatantId":id}),
@@ -127,6 +129,9 @@ async fn combat_api_retries_races_and_session_restart() {
     let paused = post(5, &intent(json!({"kind":"pause"}))).await.1;
     assert_eq!(paused["revision"], 6);
     assert_eq!(paused["combat"]["order"][1]["reaction"], false);
+    assert_eq!(paused["combat"]["order"][1]["maximumHp"], 24);
+    assert_eq!(paused["combat"]["order"][1]["currentHp"], 24);
+    assert_eq!(paused["combat"]["order"][1]["temporaryHp"], 0);
     let old = c.key;
     drop(c);
     pool.close().await;
@@ -173,18 +178,42 @@ async fn combat_api_retries_races_and_session_restart() {
     let round = post(8, &end(b)).await.1;
     assert_eq!(round["combat"]["round"], 2);
     assert_eq!(round["combat"]["combatants"][0]["remainingFeet"], 30);
+    let temp = intent(json!({"kind":"setTemporaryHp","combatantId":b,"amount":5}));
     assert_eq!(
-        post(9, &intent(json!({"kind":"endCombat"}))).await.1["combat"]["phase"],
+        post(
+            9,
+            &intent(json!({"kind":"heal","combatantId":b,"amount":1}))
+        )
+        .await
+        .0,
+        422
+    );
+    assert_eq!(post(9, &temp).await.0, 200);
+    let hit = intent(json!({"kind":"damage","combatantId":b,"amount":8}));
+    let result = post(10, &hit).await;
+    assert_eq!(result.0, 200);
+    assert_eq!(post(10, &hit).await, result);
+    assert_eq!(result.1["combat"]["order"][0]["currentHp"], 24);
+    assert_eq!(result.1["combat"]["order"][1]["currentHp"], 21);
+    assert_eq!(result.1["combat"]["order"][1]["temporaryHp"], 0);
+    let heal = intent(json!({"kind":"heal","combatantId":b,"amount":2}));
+    assert_eq!(post(10, &heal).await.0, 412);
+    assert_eq!(
+        post(11, &heal).await.1["combat"]["order"][1]["currentHp"],
+        23
+    );
+    assert_eq!(
+        post(12, &intent(json!({"kind":"endCombat"}))).await.1["combat"]["phase"],
         "completed"
     );
-    assert_eq!(post(10, &resume).await.0, 409);
-    assert_eq!(post(10, &intent(json!({"kind":"resume"}))).await.0, 422);
+    assert_eq!(post(13, &resume).await.0, 409);
+    assert_eq!(post(13, &intent(json!({"kind":"resume"}))).await.0, 422);
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM combat_events")
             .fetch_one(&pool)
             .await
             .unwrap(),
-        10
+        13
     );
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))

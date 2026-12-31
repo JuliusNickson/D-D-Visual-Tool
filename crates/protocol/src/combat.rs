@@ -64,6 +64,18 @@ pub enum CombatCommand {
         combatant_id: CombatantId,
         resource: CombatResource,
     },
+    Damage {
+        combatant_id: CombatantId,
+        amount: u32,
+    },
+    Heal {
+        combatant_id: CombatantId,
+        amount: u32,
+    },
+    SetTemporaryHp {
+        combatant_id: CombatantId,
+        amount: u32,
+    },
     Walk {
         combatant_id: CombatantId,
         destination: MapCell,
@@ -89,6 +101,9 @@ pub struct CombatTurn {
     pub action: bool,
     pub bonus_action: bool,
     pub reaction: bool,
+    pub current_hp: u32,
+    pub maximum_hp: u32,
+    pub temporary_hp: u32,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]

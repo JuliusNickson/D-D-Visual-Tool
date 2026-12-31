@@ -139,6 +139,8 @@ cargo test --locked -p combat-core skirmish::combat
 
 With the [local DM library](#local-dm-library) running, open [Combat](http://127.0.0.1:5173/battlefield/combat). Choose a saved map, place saved creatures and enter initiative scores. Use **Earlier** to break ties, **Save combat draft** to capture the encounter and **Start combat** to open round one. [Run and reopen a fight](docs/M5_COMBAT.md#run-a-fight). Skirmish remains separate for free movement practice.
 
+To [check combat HP](docs/M5_COMBAT.md#hit-points), place two copies of one creature. During active combat, select the second copy in initiative, set **Temp HP** to 7, then apply 10 **Damage**. Only the second copy should lose 3 HP. Reload, check both totals, then use **Healing** to restore the lost HP.
+
 ### Checks
 
 Run from the repository root. Stop any running Vite process in this checkout before reinstalling dependencies with `npm ci`.

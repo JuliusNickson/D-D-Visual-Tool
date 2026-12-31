@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { CombatCommand, CombatResource, CombatView, MapCell } from '../../../../../shared/protocol'
+import { Health } from './Health'
 import { FloorPicker } from '../maps/FloorPicker'
 import { tileName } from '../maps/floors'
 import { isTavern } from '../maps/tavern'
@@ -28,10 +29,12 @@ export function Turns({ view, send, refresh, busy, offline, error }: {
   const levels = useMemo(() => levelsOf(document.mapData), [document])
   const tavern = useMemo(() => isTavern(document), [document])
   const tile = useTileAim(document.mapData, levels)
-  const [inspect, setInspect] = useState<{ id: string; revision: number } | null>(null)
+  // Keep the inspected target through HP edits, then follow the next turn.
+  const turnKey = [phase, round, current].join(':')
+  const [inspect, setInspect] = useState<{ id: string; turnKey: string } | null>(null)
   const [choice, setChoice] = useState<{ at: MapCell; revision: number } | null>(null)
   const [flier, setFlier] = useState<string | null>(null)
-  const selected = inspect?.revision === revision ? inspect.id : current ?? order[0].combatantId
+  const selected = inspect?.turnKey === turnKey ? inspect.id : current ?? order[0].combatantId
   const index = combatants.findIndex(c => c.id === selected)
   const creature = combatants[index]
   const turn = order.find(t => t.combatantId === selected)
@@ -58,7 +61,7 @@ export function Turns({ view, send, refresh, busy, offline, error }: {
   }, [selected])
 
   function select(id: string) {
-    setInspect({ id, revision })
+    setInspect({ id, turnKey })
     setChoice(null)
     setFlier(null)
     const piece = pieces.find(p => p.id === id)
@@ -108,11 +111,12 @@ export function Turns({ view, send, refresh, busy, offline, error }: {
         const n = pieces.findIndex(p => p.id === t.combatantId)
         const active = t.combatantId === current
         return <li key={t.combatantId}>
-          <button aria-current={active ? 'step' : undefined} aria-pressed={selected === t.combatantId}
+          <button disabled={busy} aria-current={active ? 'step' : undefined} aria-pressed={selected === t.combatantId}
             onClick={() => select(t.combatantId)}>
             <span className="initiative-rank">{i + 1}</span>
             <Emblem emblem={combatants[n].emblem} />
-            <span><b>{names[n]}</b><small>{active ? 'Current · ' : ''}Initiative {t.initiative}</small></span>
+            <span><b>{names[n]}</b><small>{active ? 'Current · ' : ''}Initiative {t.initiative}</small>
+              <small className={t.currentHp === 0 ? 'down' : ''}>{t.currentHp} / {t.maximumHp} HP{t.temporaryHp > 0 && ' · +' + t.temporaryHp + ' temp'}{t.currentHp === 0 && ' · Down'}</small></span>
           </button>
         </li>
       })}
@@ -145,6 +149,7 @@ export function Turns({ view, send, refresh, busy, offline, error }: {
         <div className="eyebrow">{side(creature.kind).toUpperCase()} · {current === selected ? 'CURRENT TURN' : 'INSPECTING'}</div>
         <h2>{names[index]}</h2>
         <small>{position(creature.position)}</small>
+        <Health key={selected + ':' + revision} turn={turn} name={names[index]} active={phase === 'active'} locked={locked} send={send} />
         <div className="combat-resources" aria-live="polite">
           {resources.map(([resource, label]) => <button key={resource}
             disabled={locked || !turn[resource] || phase !== 'active' || (!acting && resource !== 'reaction')}
