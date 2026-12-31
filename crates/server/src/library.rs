@@ -3,6 +3,7 @@ mod combats;
 mod practice;
 mod profiles;
 mod skirmishes;
+mod targeting;
 mod walks;
 use axum::{
     body::to_bytes,
@@ -170,6 +171,8 @@ pub fn routes(db: Option<PgPool>, editor: Editor) -> Router {
         .route("/api/v1/combats/{id}", any(combats::read))
         .route("/api/v1/combats/{id}/commands", any(combats::command))
         .route("/api/v1/combats/{id}/history", any(combats::history))
+        .route("/api/v1/combats/{id}/targeting", any(targeting::preview))
+        .route("/api/v1/combats/{id}/abilities", any(targeting::abilities))
         .route("/api/v1/profiles", any(profiles::collection))
         .route("/api/v1/profiles/{id}", any(profiles::item))
         .route("/api/v1/map-templates", any(collection))

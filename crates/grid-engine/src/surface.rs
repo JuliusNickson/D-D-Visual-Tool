@@ -1,9 +1,11 @@
 //! Supported movement on sparse floors and flight through bounded airspace.
 mod air;
+mod area;
 mod occupants;
 mod routes;
 mod sight;
 use crate::{GridPosition as Cell, FEET_PER_CELL};
+pub use area::{Facing, Shape};
 pub use occupants::Occupants;
 pub use routes::{Routes, Waypoint};
 pub use sight::{distance_feet, Cover};
@@ -21,7 +23,7 @@ impl Footprint {
     }
 
     /// Every covered cell, or `None` for a cell past the edge of the coordinate range.
-    fn cells(self, anchor: Cell) -> impl Iterator<Item = Option<Cell>> {
+    pub fn cells(self, anchor: Cell) -> impl Iterator<Item = Option<Cell>> {
         let width = i32::from(self.0);
         (0..width).flat_map(move |x| (0..width).map(move |y| offset(anchor, x, y)))
     }

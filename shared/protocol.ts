@@ -107,3 +107,18 @@ export type CombatView = { id: CombatId, revision: number, templateId: TemplateI
 export type CombatReceipt = { revision: number, acceptedRevision: number, outcome?: CombatOutcome, combat: CombatView, };
 export type CombatEvent = { revision: number, at: string, command: CombatCommand | null, outcome?: CombatOutcome, };
 export type CombatHistory = { revision: number, events: Array<CombatEvent>, };
+export type CombatAim = { "kind": "creature", combatantId: CombatantId, } | { "kind": "sphere", origin: MapCell, radiusFt: number, } | { "kind": "cone", origin: MapCell, lengthFt: number, facing: number, } | { "kind": "line", origin: MapCell, lengthFt: number, facing: number, } | { "kind": "cube", origin: MapCell, sizeFt: number, };
+export type TargetingRequest = { combatantId: CombatantId, ability?: number, aim: CombatAim, };
+export type SuggestedCover = "none" | "half" | "threeQuarters" | "total";
+export type SuggestedTarget = { combatantId: CombatantId, 
+/**
+ * From the acting creature.
+ */
+distanceFt: number, 
+/**
+ * From the acting creature, or from the origin of an area.
+ */
+cover: SuggestedCover, };
+export type TargetingPreview = { revision: number, distanceFt: number, cover: SuggestedCover, inRange: boolean | null, cells: Array<MapCell>, targets: Array<SuggestedTarget>, };
+export type CombatantAbilities = { combatantId: CombatantId, abilities: Array<ProfileAbility>, };
+export type CombatAbilities = { revision: number, combatants: Array<CombatantAbilities>, };

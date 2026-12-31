@@ -230,6 +230,12 @@ Checks on main at `2da6422` passed: formatting, Clippy, 95 workspace tests, nine
 
 Formatting, Clippy and 103 workspace tests passed locally. The nine PostgreSQL tests and the web checks were not run locally. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/52971033114) passed on the pull request.
 
+## M6.2 — areas and targeting API
+
+**On branch `feature/m6-2-area-targeting`, not merged.** The [targeting API](M6_TARGETING.md#targeting-api) previews spheres, cones, lines, cubes and single targets in a saved fight. It returns affected cells, distances, suggested cover, suggested targets and a range check without changing the fight. A second read-only route lists each creature's captured abilities. No migration, dependency or UI change.
+
+Formatting, Clippy, 113 workspace tests, ten PostgreSQL 16 tests, web lint, type checking, 181 unit tests and the production build passed. Browser tests were not run.
+
 ## Next task
 
-**Build M6.2 — areas and targeting API.** Follow the [M6 split](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11). M6.4 can start in parallel on a separate branch.
+**Review and merge M6.2, then build M6.3 — targeting UI.** Follow the [M6 split](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11). M6.4 can start on a separate branch. It changes the same API and generated types, so rebase it after M6.2 merges.

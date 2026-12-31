@@ -1,6 +1,6 @@
 //! Saved combat for the local DM. Never expose the private snapshot or raw audit rows.
 use crate::{
-    profile::{DamageKind, ProfileId},
+    profile::{DamageKind, ProfileAbility, ProfileId},
     skirmish::{CombatantId, CombatantView},
     template::{MapCell, MapTemplate, TemplateId},
 };
@@ -220,6 +220,95 @@ pub struct CombatHistory {
     pub events: Vec<CombatEvent>,
 }
 
+/// Sizes are 5–200 feet in steps of 5. `facing` counts 45-degree steps from +y toward +x, 0–7.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum CombatAim {
+    Creature {
+        combatant_id: CombatantId,
+    },
+    Sphere {
+        origin: MapCell,
+        radius_ft: u16,
+    },
+    Cone {
+        origin: MapCell,
+        length_ft: u16,
+        facing: u8,
+    },
+    Line {
+        origin: MapCell,
+        length_ft: u16,
+        facing: u8,
+    },
+    Cube {
+        origin: MapCell,
+        size_ft: u16,
+    },
+}
+
+/// Read only. Supply an ability index from [`CombatAbilities`] to check its range.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TargetingRequest {
+    pub combatant_id: CombatantId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ability: Option<u8>,
+    pub aim: CombatAim,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum SuggestedCover {
+    None,
+    Half,
+    ThreeQuarters,
+    Total,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestedTarget {
+    pub combatant_id: CombatantId,
+    /// From the acting creature.
+    pub distance_ft: u32,
+    /// From the acting creature, or from the origin of an area.
+    pub cover: SuggestedCover,
+}
+
+/// Suggestions for the DM. `distanceFt`, `cover` and `inRange` describe the aimed point.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetingPreview {
+    pub revision: i32,
+    pub distance_ft: u32,
+    pub cover: SuggestedCover,
+    pub in_range: Option<bool>,
+    pub cells: Vec<MapCell>,
+    pub targets: Vec<SuggestedTarget>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CombatantAbilities {
+    pub combatant_id: CombatantId,
+    pub abilities: Vec<ProfileAbility>,
+}
+
+/// DM only. The abilities captured when the fight was created, in roster order.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CombatAbilities {
+    pub revision: i32,
+    pub combatants: Vec<CombatantAbilities>,
+}
+
 pub(crate) fn declarations() -> String {
     [
         CombatId::decl(),
@@ -238,6 +327,13 @@ pub(crate) fn declarations() -> String {
         CombatReceipt::decl(),
         CombatEvent::decl(),
         CombatHistory::decl(),
+        CombatAim::decl(),
+        TargetingRequest::decl(),
+        SuggestedCover::decl(),
+        SuggestedTarget::decl(),
+        TargetingPreview::decl(),
+        CombatantAbilities::decl(),
+        CombatAbilities::decl(),
     ]
     .iter()
     .map(|decl| format!("export {decl}\n"))

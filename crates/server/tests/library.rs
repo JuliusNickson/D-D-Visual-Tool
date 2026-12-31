@@ -425,5 +425,8 @@ mod profiles;
 #[path = "library/skirmishes.rs"]
 mod skirmishes;
 
+#[path = "library/targeting.rs"]
+mod targeting;
+
 #[path = "library/walks.rs"]
 mod walks;
