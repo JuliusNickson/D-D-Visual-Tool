@@ -101,7 +101,7 @@ fn unprocessable(message: &str) -> Error {
     Error::new(Status::UNPROCESSABLE_ENTITY, Code::InvalidRequest, message)
 }
 
-fn failure(e: SkirmishError) -> Error {
+pub(super) fn failure(e: SkirmishError) -> Error {
     match e {
         SkirmishError::UnknownCombatant => {
             Error::new(Status::NOT_FOUND, Code::NotFound, "Unknown combatant.")
@@ -135,7 +135,7 @@ fn failure(e: SkirmishError) -> Error {
 }
 
 /// Name the placement at fault so the DM can fix it.
-fn misplaced(e: StartError) -> Error {
+pub(super) fn misplaced(e: StartError) -> Error {
     let (index, problem, message) = match e {
         StartError::InvalidRoster => return Error::bad(),
         StartError::Unsupported(i) => (

@@ -2,7 +2,7 @@
 
 **Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
-M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Saved combat and turn controls are next.
+M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. The [saved combat API](M5_COMBAT.md) is on the M5.2b branch. Browser turn controls are next.
 
 ## M0 foundation
 
@@ -167,12 +167,20 @@ Movement and turn commands share a revision. The [core tests](../crates/combat-c
 
 Rust formatting, Clippy and 81 workspace tests passed, including six new combat tests. Seven isolated PostgreSQL tests were ignored. Web and browser checks were not run for this Rust-only change.
 
-## M5.2a � combat persistence
+## M5.2a — combat persistence
 
-**Implemented locally on `feature/m5-2a-combat-persistence`.** Main remains at M5.1. [Migration 0004](../migrations/0004_saved_combats.sql) and the [internal Rust service](../crates/server/src/combats.rs) save a draft and each accepted change with an audit event. Loading restores the copied terrain, profiles, initiative ties, turn, round, resources and independent movement balances. [Storage details](ARCHITECTURE.md#m52a-saved-combat).
+**Merged at `91eb7ff` via [PR #28](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/28).** [Migration 0004](../migrations/0004_saved_combats.sql) and the [internal Rust service](../crates/server/src/combats.rs) save a draft and each accepted change with an audit event. Loading restores the copied terrain, profiles, initiative ties, turn, round, resources and independent movement balances. [Storage details](ARCHITECTURE.md#m52a-saved-combat).
 
 Rust formatting, Clippy, 83 workspace tests and eight opt-in PostgreSQL 16 tests passed. The [recovery test](../crates/server/tests/library/combats.rs) deletes both sources, closes the connection pool, opens a new pool and resumes a paused fight into round two. It covers creation retries, competing commands, rejected actions, failed audit inserts and an invalid stored turn. No API routes, protocol or web changes. Browser tests were not run.
 
+## M5.2b — combat API
+
+**Implemented on `feature/m5-2b-combat-api` from `91eb7ff`.** The [local DM API](M5_COMBAT.md) creates and reopens saved fights by ID and accepts revision-checked commands. The [generated contract](../shared/protocol.ts) exposes turn order, resources and movement balances. Retries identify the original accepted revision and return the current view. No new migration, dependency or UI change.
+
+- Formatting, Clippy, 84 Rust workspace tests and nine PostgreSQL 16 tests passed. [API tests](../crates/server/tests/library/combat_api.rs) cover authorization, input limits, private fields, competing commands, retries and recovery with a new session.
+- Web lint, type checking, 140 unit tests and production build passed. The live demo browser run passed 41 and skipped 29 editor and database checks. All 47 selected database browser tests passed. A separate local Playwright check using the generated contract and editor transport restored the exact paused view across two API processes, then resumed into round two.
+- Existing ts-rs attribute, Vite bundle size and WebSocket teardown warnings remain.
+
 ## Next task
 
-**M5.2b � combat API.** Guard local DM creation, reads and revision-checked commands. Project safe responses, handle retries, test access denial and recovery across API restarts, then generate the shared contract for Cursor�s M5.2c initiative ribbon and turn controls. See the [M5 plan](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910).
+**M5.2c — combat UI (Cursor).** Follow the [handoff](CURSOR_HANDOFF.md#m5--initiative-and-combat) for manual initiative, a numbered ribbon, resource indicators and turn controls. Keep movement practice separate. Check refresh, reconnect, stale tabs, keyboard use and phone layouts against the [saved combat API](M5_COMBAT.md).

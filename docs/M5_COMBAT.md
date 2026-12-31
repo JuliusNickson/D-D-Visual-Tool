@@ -1,0 +1,67 @@
+# Saved combat for the local DM
+
+Enable the [local DM library](../README.md#local-dm-library) with PostgreSQL. The API applies migration 0004 on startup. Use the existing [local editor transport](../apps/web/src/services/localEditor.ts) through Vite. The editor session expires on API restart. Retain the combat ID for reopening, acquire a new session and read the saved state. Keep the session credential in memory.
+
+The [generated types](../shared/protocol.ts) come from [Rust](../crates/protocol/src/combat.rs). All three routes require the local editor guard. Responses use `Cache-Control: no-store`. The demo sockets and in-memory Skirmish exercise stay separate.
+
+## Routes
+
+| Request | Input | Success |
+| --- | --- | --- |
+| `POST /api/v1/map-templates/{id}/combats` | `CreateCombat`, up to 16 KiB | 201 `CombatReceipt` for a new draft, 200 for a retry |
+| `GET /api/v1/combats/{id}` | Combat ID | 200 `CombatView` |
+| `POST /api/v1/combats/{id}/commands` | `CombatIntent`, up to 1 KiB, with quoted combat revision in `If-Match` | 200 `CombatReceipt` |
+
+Send JSON with a fresh nonzero UUID in `requestId` for each operation. Creation uses the saved map revision in `expectedRevision`. Provide 1–32 placements with the saved profile ID and revision, minimum footprint cell `at` and a signed 32-bit manual initiative score. Multiple placements can share one profile. Each gets a distinct combatant ID. The draft starts at revision 1, round 0.
+
+```json
+{
+  "requestId": "ef57c61b-8d58-4158-a736-6fc0c42f9426",
+  "expectedRevision": 1,
+  "combatants": [
+    {
+      "profileId": "f379d74a-f976-46c2-9bda-ca73514221dd",
+      "profileRevision": 1,
+      "at": { "x": 8, "y": 8, "z": 0 },
+      "initiative": 14
+    }
+  ]
+}
+```
+
+Use the map and profile IDs from the library. The example position supports a one-cell creature on Lantern Tavern. After creation use the returned `combat.id` for reads and commands. To start, send `If-Match: "1"` with this body.
+
+```json
+{
+  "requestId": "3b27673a-235c-447d-b63a-b71ab1f1d831",
+  "command": { "kind": "start" }
+}
+```
+
+## Turn controls
+
+Render `combat.order` in server order, highest first with ties in placement order. Join each turn to `combatants` by `combatantId`. The roster retains placement order. Each turn has separate availability flags for `action`, `bonusAction` and `reaction`. The roster carries positions and both movement balances. The server returns the captured map and display fields only. Profile notes, private statistics and audit rows stay on the server.
+
+| Command kind | Additional fields | Rule |
+| --- | --- | --- |
+| `start` | None | Open round 1 from draft. |
+| `pause`, `resume` | None | Preserve the current creature and balances. |
+| `endTurn` | `combatantId` | Advance from the current creature and refresh the incoming creature. Wrapping advances the round. |
+| `spend` | `combatantId`, `resource` | Spend an available action or bonusAction on the current turn. Any creature can spend its reaction during active combat. |
+| `walk`, `fly` | `combatantId`, `destination` with integer x, y, z | Move the current creature to a legal destination and charge the selected allowance. |
+| `endCombat` | None | Finish active or paused play permanently. |
+
+The active and paused phases have a `current` combatant ID. Draft and completed phases have `current: null`. Saved combat returns confirmed positions without route previews. HP changes and dice belong to M5.3.
+
+## Recovery
+
+The quoted ETag matches the top-level `revision`. For a write, `combat.revision` is the same value. A retry of an accepted write returns the original `acceptedRevision` and the current combat view, which may have advanced. Keep the newest confirmed revision for that combat ID. On an uncertain result retry only the identical request with its original ID and precondition. Request IDs remain reserved for the life of the [audit history](ARCHITECTURE.md#m52a-saved-combat).
+
+- **404** covers a denied session or missing resource. After restart, reacquire the editor session and GET the combat before continuing.
+- **409** indicates a changed source during setup or a reused request ID with different input. Refresh the source or correct the request.
+- **412** means the combat changed. GET it and let the DM reconsider the command. **428** requires the quoted revision.
+- **400**, **413** and **415** cover malformed input, excessive size and incorrect content type. **422** covers invalid placements or rule violations. **503** indicates unavailable storage or unreadable saved state.
+
+## Checks
+
+With `DATABASE_URL` pointing to disposable PostgreSQL, run `cargo test --locked -p server --test library combat_api -- --include-ignored`. The [tests](../crates/server/tests/library/combat_api.rs) rebuild the router, editor session and pool. For a process restart check, start combat, spend a reaction, move and pause. Save the ID and view, restart the API on the same database and read with a new editor session. Verify the view matches, resume and advance through round two.
