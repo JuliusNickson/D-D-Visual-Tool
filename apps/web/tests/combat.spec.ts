@@ -235,4 +235,155 @@ test.describe('saved fights', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
     await info.attach('phone', { body: await page.screenshot({ fullPage: true, path: info.outputPath('phone.png') }), contentType: 'image/png' })
   })
+
+  const log = (page: Page) => page.getByRole('region', { name: 'Combat log' }).getByRole('listitem')
+  const revision = async (page: Page) => Number((await page.getByText(/SAVED COMBAT · REVISION/).textContent())?.match(/\d+/)?.[0])
+  /** Wait until the log has caught up with the confirmed revision. */
+  async function logged(page: Page) {
+    await expect(log(page).first()).toContainText('Revision ' + await revision(page))
+    return log(page).allTextContents()
+  }
+
+  test('two rounds with a reaction, dice, defeat and a logged correction all persist', async ({ page }, info) => {
+    const name = await draft(page)
+    const [one, two] = [name + ' 1', name + ' 2']
+    const order = page.getByRole('list', { name: 'Initiative order' }).getByRole('button')
+    const result = page.getByRole('status', { name: 'Roll result' })
+    const max = exampleProfiles[0].maxHp
+    const adjust = async (kind: string, amount: string, action: string) => {
+      await page.getByLabel('HP adjustment').selectOption(kind)
+      await page.getByLabel('HP amount').fill(amount)
+      await button(page, action).press('Enter')
+    }
+    await expect(log(page)).toHaveText([/Combat created/])
+    await button(page, 'Start combat').press('Enter')
+    await expect(turn(page)).toContainText(one)
+
+    // Round one. The second creature reacts out of turn.
+    await order.last().press('Enter')
+    await button(page, 'Reaction available').press('Enter')
+    await expect(log(page).first()).toContainText(two + ' used a reaction.')
+    await adjust('damage', '10', 'Apply damage')
+    await expect(order.last()).toContainText((max - 10) + ' / ' + max)
+
+    // A check changes no HP. The browser shows the server's faces and total.
+    await page.getByRole('spinbutton', { name: 'Dice' }).fill('2')
+    await page.getByLabel('Sides').selectOption('6')
+    await page.getByRole('spinbutton', { name: 'Bonus' }).fill('3')
+    await button(page, 'Roll 2d6+3').press('Enter')
+    await expect(result).toHaveText(/^Rolled 2d6\+3: \d, \d\. Total \d+\.$/)
+    const [, x, y, total] = (await result.textContent())?.match(/: (\d), (\d)\. Total (\d+)/)?.map(Number) ?? []
+    expect(total).toBe(x + y + 3)
+    await expect(order.last()).toContainText((max - 10) + ' / ' + max)
+    await expect(log(page).first()).toContainText(await result.textContent() ?? '')
+
+    // Damage needs the target chosen each time. Fire is doubled by the captured vulnerability.
+    const target = page.getByRole('checkbox', { name: 'Apply as damage to ' + two })
+    await expect(target).not.toBeChecked()
+    await page.getByRole('spinbutton', { name: 'Dice' }).fill('1')
+    await page.getByLabel('Sides').selectOption('4')
+    await page.getByRole('spinbutton', { name: 'Bonus' }).fill('0')
+    await target.press('Space')
+    await page.getByLabel('Rolled damage type').selectOption('fire')
+    await button(page, 'Roll 1d4 fire damage').press('Enter')
+    await expect(result).toContainText('fire damage to ' + two)
+    const [, face, damage] = (await result.textContent())?.match(/: (\d)\. Total \d\. (\d) fire/)?.map(Number) ?? []
+    expect(damage).toBe(face * 2)
+    await expect(order.last()).toContainText((max - 10 - damage) + ' / ' + max)
+    await expect(target).not.toBeChecked()
+    await adjust('heal', '1', 'Heal')
+    await expect(order.last()).toContainText((max - 9 - damage) + ' / ' + max)
+    await button(page, 'End turn').press('Enter')
+    await expect(turn(page)).toContainText(two)
+    await button(page, 'End turn').press('Enter')
+    await expect(turn(page)).toContainText('Round 2')
+
+    // Round two. A downed creature keeps its turn until the DM skips it.
+    await order.last().press('Enter')
+    await adjust('damage', '99999', 'Apply damage')
+    await button(page, 'Defeated').press('Enter')
+    await expect(order.last()).toContainText('Defeated')
+    await expect(target).toBeDisabled()
+    await button(page, 'End turn').press('Enter')
+    await expect(turn(page)).toContainText(two)
+    await button(page, 'Skip turn').press('Enter')
+    await expect(turn(page)).toContainText('Round 3')
+
+    await order.last().press('Enter')
+    await page.getByLabel('HP adjustment').selectOption('overrideHp')
+    await page.getByRole('spinbutton', { name: 'Current HP' }).fill('5')
+    await page.getByRole('spinbutton', { name: 'Temporary HP' }).fill('2')
+    await expect(button(page, 'Save correction')).toBeDisabled()
+    await page.getByLabel('Reason, kept in the log').fill('Missed a resistance')
+    await page.getByLabel('Reason, kept in the log').press('Enter')
+    await expect(order.last()).toContainText('5 / ' + max + ' HP · +2 temp')
+    await expect(order.last()).not.toContainText('Defeated')
+    await expect(log(page).first()).toContainText(two + ' corrected to 5 HP and 2 temp, from 0 HP and 0 temp.')
+    await expect(log(page).first()).toContainText('Missed a resistance')
+
+    // Every accepted change is there after reopening, and a refused one is not.
+    const before = await logged(page)
+    expect(before).toHaveLength(await revision(page))
+    const id = page.url().split('/').pop()
+    const denied = await page.evaluate(async ({ id, rev }) => {
+      const send = (path: string, init: RequestInit) => fetch('/api/v1/combats/' + id + path, init).then(r => r.status)
+      return [await send('/commands', { method: 'POST', headers: { 'Content-Type': 'application/json', 'If-Match': '"' + rev + '"' },
+        body: JSON.stringify({ requestId: crypto.randomUUID(), command: { kind: 'pause' } }) }), await send('/history', {})]
+    }, { id, rev: before.length })
+    expect(denied).toEqual([404, 404])
+    await info.attach('log', { body: await page.screenshot({ fullPage: true, path: info.outputPath('log.png') }), contentType: 'image/png' })
+    await page.reload()
+    await expect(turn(page)).toContainText('Round 3')
+    expect(await logged(page)).toEqual(before)
+    await expect(order.last()).toContainText('5 / ' + max + ' HP · +2 temp')
+  })
+
+  test('a phone finds a lost roll in the log and pages through a long fight', async ({ page }, info) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await draft(page)
+    await button(page, 'Start combat').click()
+    await expect(turn(page)).toContainText('Active')
+    let calls = 0
+    await page.route(commands, async route => {
+      calls++
+      const reply = await route.fetch({ headers: { ...route.request().headers(), 'sec-fetch-site': 'same-origin' } })
+      expect(reply.status()).toBe(200)
+      await route.abort()
+    })
+    await button(page, 'Roll 1d20').click()
+    await expect(page.getByRole('alert')).toContainText('its log')
+    await expect(log(page).first()).toContainText(/Rolled 1d20: \d+\. Total \d+\./)
+    await expect(page.getByRole('status', { name: 'Roll result' })).toBeEmpty()
+    expect(calls).toBe(1)
+    await page.unroute(commands)
+
+    // The log can fail and recover without stopping the fight.
+    await page.route('**/api/v1/combats/*/history', route => route.abort())
+    await button(page, 'Pause').click()
+    await expect(turn(page)).toContainText('Paused')
+    await expect(page.getByText('The log is out of date.')).toBeVisible()
+    await expect(button(page, 'Resume')).toBeEnabled()
+    await page.unroute('**/api/v1/combats/*/history')
+    await button(page, 'Reload log').click()
+    await expect(log(page).first()).toContainText('Combat paused.')
+
+    await page.evaluate(async ({ id, start, moduleUrl }) => {
+      const { localEditor }: typeof import('../src/services/localEditor') = await import(moduleUrl)
+      const send = await localEditor()
+      if (!send) throw new Error('Editor unavailable')
+      for (let n = 0; n < 60; n++) await send('/api/v1/combats/' + id + '/commands', 'POST',
+        { requestId: crypto.randomUUID(), command: { kind: n % 2 ? 'pause' : 'resume' } }, start + n)
+    }, { id: page.url().split('/').pop(), start: 4, moduleUrl: '/src/services/localEditor.ts' })
+    await button(page, 'Refresh combat').click()
+    await expect(log(page).first()).toContainText('Revision 64')
+    await expect(log(page)).toHaveCount(50)
+    await button(page, 'Show earlier').click()
+    await expect(log(page)).toHaveCount(64)
+    await expect(log(page).last()).toContainText('Combat created.')
+    await expect(button(page, 'Show earlier')).toHaveCount(0)
+    await button(page, 'Resume').click()
+    await page.getByLabel('HP adjustment').selectOption('overrideHp')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await info.attach('phone log', { body: await page.screenshot({ fullPage: true, path: info.outputPath('phone-log.png') }), contentType: 'image/png' })
+  })
 })

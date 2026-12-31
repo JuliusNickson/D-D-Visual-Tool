@@ -67,7 +67,7 @@ impl Defenses {
     }
 }
 
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Dice {
     pub count: u8,
     pub sides: u8,

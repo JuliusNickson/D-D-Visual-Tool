@@ -1,4 +1,4 @@
-//! Local DM projection. Never serialize the stored sources or audit history.
+//! Local DM projection. Never serialize the stored sources or raw audit rows.
 use super::{
     walks::{cell, input, position, respond},
     *,
@@ -18,6 +18,14 @@ use protocol::{
     combat::*,
     skirmish::{CombatantId, CombatantView},
 };
+
+fn down_status(decision: Decision) -> DownStatus {
+    match decision {
+        Decision::Pending => DownStatus::Pending,
+        Decision::Unconscious => DownStatus::Unconscious,
+        Decision::Defeated => DownStatus::Defeated,
+    }
+}
 
 fn view(saved: Saved) -> CombatView {
     let Saved {
@@ -56,11 +64,7 @@ fn view(saved: Saved) -> CombatView {
             current_hp: t.hp.current,
             maximum_hp: t.max_hp,
             temporary_hp: t.hp.temporary,
-            down_status: t.hp.is_defeated().then_some(match t.decision {
-                Decision::Pending => DownStatus::Pending,
-                Decision::Unconscious => DownStatus::Unconscious,
-                Decision::Defeated => DownStatus::Defeated,
-            }),
+            down_status: t.hp.is_defeated().then_some(down_status(t.decision)),
             action: t.resources.action,
             bonus_action: t.resources.bonus_action,
             reaction: t.resources.reaction,
@@ -338,6 +342,125 @@ fn action(cmd: CombatCommand) -> Action {
             destination,
         } => return Action::Fly(EntityId(combatant_id.0), position(destination)),
     })
+}
+
+/// The inverse of `action`, for the DM log.
+fn command_of(action: Action) -> CombatCommand {
+    use CombatCommand as C;
+    let who = |id: EntityId| CombatantId(id.0);
+    match action {
+        Action::Roll(dice, target) => C::Roll {
+            dice_count: dice.count,
+            die_sides: dice.sides,
+            bonus: dice.bonus,
+            target: target.map(|(id, kind)| DamageTarget {
+                combatant_id: who(id),
+                damage_type: combats::wire_kind(kind),
+            }),
+        },
+        Action::Walk(id, to) => C::Walk {
+            combatant_id: who(id),
+            destination: cell(to),
+        },
+        Action::Fly(id, to) => C::Fly {
+            combatant_id: who(id),
+            destination: cell(to),
+        },
+        Action::Turn(command) => match command {
+            Command::Start => C::Start {},
+            Command::Pause => C::Pause {},
+            Command::Resume => C::Resume {},
+            Command::EndCombat => C::EndCombat {},
+            Command::EndTurn(id) => C::EndTurn {
+                combatant_id: who(id),
+            },
+            Command::Spend(id, resource) => C::Spend {
+                combatant_id: who(id),
+                resource: match resource {
+                    Resource::Action => CombatResource::Action,
+                    Resource::BonusAction => CombatResource::BonusAction,
+                    Resource::Reaction => CombatResource::Reaction,
+                },
+            },
+            Command::Adjudicate(id, decision) => C::Adjudicate {
+                combatant_id: who(id),
+                status: down_status(decision),
+            },
+            Command::Health(id, change) => {
+                let combatant_id = who(id);
+                match change {
+                    HealthChange::Damage(amount) => C::Damage {
+                        combatant_id,
+                        amount,
+                    },
+                    HealthChange::Heal(amount) => C::Heal {
+                        combatant_id,
+                        amount,
+                    },
+                    HealthChange::ReplaceTemporary(amount) => C::SetTemporaryHp {
+                        combatant_id,
+                        amount,
+                    },
+                    HealthChange::TypedDamage(parts) => C::TypedDamage {
+                        combatant_id,
+                        parts: parts
+                            .into_iter()
+                            .map(|p| DamagePart {
+                                damage_type: combats::wire_kind(p.kind),
+                                amount: p.amount,
+                            })
+                            .collect(),
+                    },
+                    HealthChange::Override { hp, reason } => C::OverrideHp {
+                        combatant_id,
+                        current_hp: hp.current,
+                        temporary_hp: hp.temporary,
+                        reason,
+                    },
+                }
+            }
+        },
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Page {
+    before: Option<i32>,
+}
+
+/// DM only, behind the same guard as every other combat route.
+pub(super) async fn history(
+    State(db): State<Option<PgPool>>,
+    Path(raw): Path<String>,
+    req: Request,
+) -> Result<Response, Error> {
+    if req.method() != Method::GET {
+        return Err(Error::method());
+    }
+    let id = encounter(&raw)?;
+    let Query(page) = Query::<Page>::try_from_uri(req.uri()).map_err(|_| Error::bad())?;
+    let before = page.before.unwrap_or(i32::MAX);
+    if before < 2 {
+        return Err(Error::bad());
+    }
+    let (revision, events) = combats::history(db.as_ref().ok_or_else(unavailable)?, id, before)
+        .await
+        .map_err(|e| failure(e.into()))?;
+    let events = events
+        .into_iter()
+        .map(|e| CombatEvent {
+            revision: e.revision,
+            at: e.at,
+            command: e.action.map(command_of),
+            outcome: e.outcome,
+        })
+        .collect();
+    Ok(respond(
+        Status::OK,
+        revision,
+        CombatHistory { revision, events },
+    ))
 }
 
 pub(super) async fn command(

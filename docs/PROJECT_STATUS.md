@@ -2,7 +2,7 @@
 
 **Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
-M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP.
+M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen.
 
 ## M0 foundation
 
@@ -214,8 +214,16 @@ Formatting, Clippy, 90 workspace tests and nine isolated PostgreSQL 16 tests pas
 
 **Merged at `2da6422` via [PR #35](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/35).** The [local DM API](M5_COMBAT.md#dice-and-dm-edits) adds server rolls with optional typed damage and reasoned HP corrections. Identical retries return the original outcome with the latest view. Both existing damage paths and zero-HP decisions remain available. No migration or UI change.
 
-Checks on main at `2da6422` passed: formatting, Clippy, 95 workspace tests, nine PostgreSQL 16 tests, web lint, type checking, 160 unit tests and the production build. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/52963261523) passed 40 browser tests and skipped 35. Those 35 passed locally against fresh APIs, with disposable PostgreSQL for the library tests. A fight saved by a pre-M5.3 server also reopened on main, played through two rounds over the API and survived a restart. A retried roll returned its original outcome. The two-round gate in the Combat screen is still open.
+Checks on main at `2da6422` passed: formatting, Clippy, 95 workspace tests, nine PostgreSQL 16 tests, web lint, type checking, 160 unit tests and the production build. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/52963261523) passed 40 browser tests and skipped 35. Those 35 passed locally against fresh APIs, with disposable PostgreSQL for the library tests. A fight saved by a pre-M5.3 server also reopened on main, played through two rounds over the API and survived a restart. A retried roll returned its original outcome.
+
+## M5.3d — combat controls and log
+
+**On `feature/m5-3d-combat-log` based on `7a315b2`.** The Combat screen adds [server dice, HP corrections](M5_COMBAT.md#dice-and-dm-edits) and a [combat log](M5_COMBAT.md#combat-log). A new DM-only history route returns accepted commands and their outcomes in pages of 50. A creature at zero HP gets **Skip turn**. No migration, dependency or rule change.
+
+- Formatting, Clippy, 95 workspace tests, eight PostgreSQL 16 library tests, web lint, type checking, 181 unit tests and the production build passed. The [API test](../crates/server/tests/library/combat_api.rs) covers the log’s access guard, paging, private fields and earlier commands.
+- The [two-round gate](../apps/web/tests/combat.spec.ts) passed in the browser by keyboard with an out-of-turn reaction, dice, healing, defeat, a skipped turn and a logged correction. Reopening showed the same log, and unauthorized requests changed nothing. A phone test covers a lost roll, a failed log read and paging.
+- All selected database and live-room browser tests passed on isolated APIs.
 
 ## Next task
 
-**M5.3d — combat controls and log.** M5.3a through M5.3c are merged. Follow the [Cursor handoff](CURSOR_HANDOFF.md) for dice results, corrections and the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution). Coordinate a DM-only history projection for log recovery.
+**Review and merge M5.3d.** Its two-round gate completes [M5](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910). Then split [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) into steps with acceptance checks before starting it.

@@ -72,7 +72,7 @@ pub struct Saved {
     pub outcome: Option<CombatOutcome>,
 }
 
-#[derive(Debug, Serialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub enum Action {
     Roll(Dice, Option<(EntityId, DamageKind)>),
     Turn(Command),
@@ -100,6 +100,25 @@ pub(crate) fn damage_kind(kind: protocol::profile::DamageKind) -> DamageKind {
         Wire::Radiant => DamageKind::Radiant,
         Wire::Slashing => DamageKind::Slashing,
         Wire::Thunder => DamageKind::Thunder,
+    }
+}
+
+pub(crate) fn wire_kind(kind: DamageKind) -> protocol::profile::DamageKind {
+    use protocol::profile::DamageKind as Wire;
+    match kind {
+        DamageKind::Acid => Wire::Acid,
+        DamageKind::Bludgeoning => Wire::Bludgeoning,
+        DamageKind::Cold => Wire::Cold,
+        DamageKind::Fire => Wire::Fire,
+        DamageKind::Force => Wire::Force,
+        DamageKind::Lightning => Wire::Lightning,
+        DamageKind::Necrotic => Wire::Necrotic,
+        DamageKind::Piercing => Wire::Piercing,
+        DamageKind::Poison => Wire::Poison,
+        DamageKind::Psychic => Wire::Psychic,
+        DamageKind::Radiant => Wire::Radiant,
+        DamageKind::Slashing => Wire::Slashing,
+        DamageKind::Thunder => Wire::Thunder,
     }
 }
 
@@ -232,6 +251,61 @@ pub async fn apply(
     .await
 }
 
+/// Split a stored event into its input and generated outcome. Older events contain only the input.
+fn recorded(payload: &str) -> Result<(serde_json::Value, Option<CombatOutcome>), StoreError> {
+    let bad = |_| StoreError::Unsupported;
+    let mut event: serde_json::Value = serde_json::from_str(payload).map_err(bad)?;
+    let outcome = event
+        .as_object_mut()
+        .ok_or(StoreError::Unsupported)?
+        .remove("outcome");
+    Ok((
+        event,
+        outcome
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(bad)?,
+    ))
+}
+
+pub const HISTORY_PAGE: i64 = 50;
+
+pub struct Past {
+    pub revision: i32,
+    pub at: String,
+    /// None for the creation event.
+    pub action: Option<Action>,
+    pub outcome: Option<CombatOutcome>,
+}
+
+/// The latest revision and accepted events below `before`, newest first.
+pub async fn history(
+    pool: &PgPool,
+    id: EncounterId,
+    before: i32,
+) -> Result<(i32, Vec<Past>), StoreError> {
+    let rows = combats::history(pool, id.0, before, HISTORY_PAGE).await?;
+    let latest = rows.first().ok_or(StoreError::Missing)?.latest;
+    let events = rows
+        .into_iter()
+        .map(|row| {
+            let (input, outcome) = recorded(&row.payload)?;
+            let action = if row.revision == 1 {
+                None
+            } else {
+                Some(serde_json::from_value(input).map_err(|_| StoreError::Unsupported)?)
+            };
+            Ok(Past {
+                revision: row.revision,
+                at: row.at,
+                action,
+                outcome,
+            })
+        })
+        .collect::<Result<_, StoreError>>()?;
+    Ok((latest, events))
+}
+
 /// The server supplies the draw function. Only invoke it after checking the locked history.
 pub async fn apply_with_dice(
     pool: &PgPool,
@@ -245,20 +319,11 @@ pub async fn apply_with_dice(
     let row = combats::lock(&mut tx, id.0).await?;
     let mut event = serde_json::to_value(&action).map_err(|_| StoreError::Unsupported)?;
     if let Some((rev, prior)) = combats::accepted(&mut tx, id.0, request).await? {
-        let mut prior: serde_json::Value =
-            serde_json::from_str(&prior).map_err(|_| StoreError::Unsupported)?;
-        // Older events contain only the action. Never compare generated output as input.
-        let outcome = prior
-            .as_object_mut()
-            .ok_or(StoreError::Unsupported)?
-            .remove("outcome");
+        // Never compare generated output as input.
+        let (prior, outcome) = recorded(&prior)?;
         if prior != event || expected != rev - 1 {
             return Err(Error::RequestConflict);
         }
-        let outcome = outcome
-            .map(serde_json::from_value)
-            .transpose()
-            .map_err(|_| StoreError::Unsupported)?;
         return Err(Error::AlreadyAccepted(rev, outcome));
     }
     if row.revision != expected {

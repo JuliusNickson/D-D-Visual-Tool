@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { CombatCommand, CombatResource, CombatView, MapCell } from '../../../../../shared/protocol'
+import type { CombatCommand, CombatOutcome, CombatResource, CombatView, MapCell } from '../../../../../shared/protocol'
 import { downLabels } from './api'
+import { Dice } from './Dice'
 import { Health } from './Health'
+import { Log } from './Log'
+import { describe } from './history'
 import { FloorPicker } from '../maps/FloorPicker'
 import { tileName } from '../maps/floors'
 import { isTavern } from '../maps/tavern'
@@ -13,8 +16,10 @@ import { levelsOf, useTileAim } from '../walks/useTileAim'
 
 const resources: [CombatResource, string][] = [['action', 'Action'], ['bonusAction', 'Bonus action'], ['reaction', 'Reaction']]
 
-export function Turns({ view, send, refresh, busy, offline, error }: {
+export function Turns({ view, last, send, refresh, busy, offline, error }: {
   view: CombatView
+  /** The confirmed command that produced this revision, if it came from this tab. */
+  last: { command: CombatCommand; outcome?: CombatOutcome } | null
   send: (action: CombatCommand) => void
   refresh: () => void
   busy: boolean
@@ -77,6 +82,8 @@ export function Turns({ view, send, refresh, busy, offline, error }: {
 
   const move = creature.flightSpeedFeet && flier === selected ? 'fly' : 'walk'
   const position = (at: MapCell) => tileName(at, tavern)
+  const say = { creature: (id: string) => names[combatants.findIndex(c => c.id === id)], place: position }
+  const down = order.find(t => t.combatantId === current)?.currentHp === 0
   const phaseLabel = { draft: 'Draft', active: 'Active', paused: 'Paused', completed: 'Completed' }[phase]
   return <div className="map-preview skirmish combat">
     <header>
@@ -98,7 +105,7 @@ export function Turns({ view, send, refresh, busy, offline, error }: {
       <div className="walk-actions">
         {phase === 'draft' && <button disabled={locked} className="gold" onClick={() => send({ kind: 'start' })}>Start combat</button>}
         {phase === 'active' && current && <>
-          <button className="gold" disabled={locked} onClick={() => send({ kind: 'endTurn', combatantId: current })}>End turn</button>
+          <button className="gold" disabled={locked} onClick={() => send({ kind: 'endTurn', combatantId: current })}>{down ? 'Skip turn' : 'End turn'}</button>
           <button disabled={locked} onClick={() => send({ kind: 'pause' })}>Pause</button>
         </>}
         {phase === 'paused' && <button disabled={locked} className="gold" onClick={() => send({ kind: 'resume' })}>Resume</button>}
@@ -151,6 +158,8 @@ export function Turns({ view, send, refresh, busy, offline, error }: {
         <h2>{names[index]}</h2>
         <small>{position(creature.position)}</small>
         <Health key={selected + ':' + revision} turn={turn} name={names[index]} active={phase === 'active'} locked={locked} send={send} />
+        {phase === 'active' && <Dice turn={turn} name={names[index]} revision={revision} locked={locked} send={send}
+          result={last?.command.kind === 'roll' ? describe(last.command, last.outcome, say) : ''} />}
         <div className="combat-resources" aria-live="polite">
           {resources.map(([resource, label]) => <button key={resource}
             disabled={locked || !turn[resource] || phase !== 'active' || (!acting && resource !== 'reaction')}
@@ -181,5 +190,6 @@ export function Turns({ view, send, refresh, busy, offline, error }: {
         {current && !acting && current !== selected && <button onClick={() => select(current)}>Back to {activeName}</button>}
       </section>}
     </div>
+    <Log view={view} names={say} />
   </div>
 }

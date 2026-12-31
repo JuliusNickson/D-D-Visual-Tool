@@ -1,4 +1,4 @@
-//! Saved combat for the local DM. Never expose the private snapshot or audit rows.
+//! Saved combat for the local DM. Never expose the private snapshot or raw audit rows.
 use crate::{
     profile::{DamageKind, ProfileId},
     skirmish::{CombatantId, CombatantView},
@@ -199,6 +199,27 @@ pub struct CombatReceipt {
     pub combat: CombatView,
 }
 
+/// One accepted change. Creation has no command.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CombatEvent {
+    pub revision: i32,
+    // UTC, to the second.
+    pub at: String,
+    pub command: Option<CombatCommand>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub outcome: Option<CombatOutcome>,
+}
+
+/// DM only. Contains correction reasons. Newest first, ending at revision 1.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CombatHistory {
+    pub revision: i32,
+    pub events: Vec<CombatEvent>,
+}
+
 pub(crate) fn declarations() -> String {
     [
         CombatId::decl(),
@@ -215,6 +236,8 @@ pub(crate) fn declarations() -> String {
         CombatTurn::decl(),
         CombatView::decl(),
         CombatReceipt::decl(),
+        CombatEvent::decl(),
+        CombatHistory::decl(),
     ]
     .iter()
     .map(|decl| format!("export {decl}\n"))

@@ -11,7 +11,13 @@ async fn combat_requires_local_dm_and_bounded_typed_requests() {
     let create = format!("{ROOT}/{id}/combats");
     let read = format!("/api/v1/combats/{id}");
     let cmd = format!("{read}/commands");
-    for (method, path) in [("POST", &create), ("GET", &read), ("POST", &cmd)] {
+    let log = format!("{read}/history");
+    for (method, path) in [
+        ("POST", &create),
+        ("GET", &read),
+        ("POST", &cmd),
+        ("GET", &log),
+    ] {
         let mut req = c.request(method, path).body(Body::empty()).unwrap();
         req.headers_mut().remove("authorization");
         let denied = c.router.clone().oneshot(req).await.unwrap();
@@ -25,6 +31,11 @@ async fn combat_requires_local_dm_and_bounded_typed_requests() {
     assert_eq!(c.call("POST", &cmd, Some("1"), &start).await.0, 400);
     assert_eq!(c.call("POST", &cmd, tag, &start).await.0, 503);
     assert_eq!(c.call("GET", &read, None, "").await.0, 503);
+    assert_eq!(c.call("GET", &log, None, "").await.0, 503);
+    for query in ["before=1", "before=-4", "before=x", "limit=9999"] {
+        let path = format!("{log}?{query}");
+        assert_eq!(c.call("GET", &path, None, "").await.0, 400);
+    }
     for invalid in [
         json!({"kind":"start","actor":"DM"}),
         json!({"kind":"damage","combatantId":id,"amount":1,"currentHp":0}),
@@ -321,6 +332,76 @@ async fn combat_api_retries_races_and_session_restart() {
             .unwrap(),
         19
     );
+
+    // The log returns each accepted input and its outcome, but none of the captured sources.
+    let log = format!("{url}/history");
+    let (code, history) = c.call("GET", &log, None, "").await;
+    assert_eq!(code, 200);
+    assert_eq!(history["revision"], 19);
+    let events = history["events"].as_array().unwrap();
+    let revisions: Vec<_> = events
+        .iter()
+        .map(|e| e["revision"].as_i64().unwrap())
+        .collect();
+    assert_eq!(revisions, (1..=19).rev().collect::<Vec<_>>());
+    let at = |rev: usize| &events[19 - rev];
+    assert_eq!(at(1)["command"], Value::Null);
+    let sent = |s: &str| serde_json::from_str::<Value>(s).unwrap()["command"].clone();
+    for (rev, input) in [
+        (2, &start),
+        (4, &walk),
+        (5, &fly),
+        (7, &resume),
+        (10, &temp),
+        (12, &heal),
+        (13, &mixed),
+        (15, &mark),
+        (16, &revive),
+        (17, &roll),
+        (18, &correction),
+    ] {
+        assert_eq!(at(rev)["command"], sent(input), "revision {rev}");
+    }
+    assert_eq!(at(3)["command"]["resource"], "reaction");
+    assert_eq!(at(6)["command"], json!({"kind":"pause"}));
+    assert_eq!(at(8)["command"], json!({"kind":"endTurn","combatantId":a}));
+    assert_eq!(at(11)["command"]["kind"], "damage");
+    assert_eq!(at(19)["command"], json!({"kind":"endCombat"}));
+    assert_eq!(&at(17)["outcome"], outcome);
+    assert_eq!(at(18)["outcome"], changed.1["outcome"]);
+    assert!(at(12).get("outcome").is_none());
+    for private in ["requestId", "sources", "resistances", "notes", "actor"] {
+        assert!(!history.to_string().contains(private));
+    }
+    let (_, page) = c.call("GET", &format!("{log}?before=3"), None, "").await;
+    assert_eq!(page["revision"], 19);
+    assert_eq!(page["events"], json!([at(2), at(1)]));
+    let missing = format!("/api/v1/combats/{}/history", Uuid::new_v4());
+    assert_eq!(c.call("GET", &missing, None, "").await.0, 404);
+    let mut denied = c.request("GET", &log).body(Body::empty()).unwrap();
+    denied.headers_mut().remove("authorization");
+    assert_eq!(
+        c.router.clone().oneshot(denied).await.unwrap().status(),
+        404
+    );
+    // Pages are bounded and join without gaps.
+    sqlx::query(
+        "INSERT INTO combat_events(combat_id,revision,request_id,payload)
+         SELECT id,n,gen_random_uuid(),'{\"Turn\":\"Pause\"}' FROM saved_combats, generate_series(20,60) n",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let first = c.call("GET", &log, None, "").await.1;
+    let last = first["events"].as_array().unwrap().last().unwrap()["revision"].clone();
+    assert_eq!(first["events"].as_array().unwrap().len(), 50);
+    assert_eq!(last, 11);
+    let rest = c
+        .call("GET", &format!("{log}?before={last}"), None, "")
+        .await
+        .1;
+    assert_eq!(rest["events"].as_array().unwrap().len(), 10);
+    assert_eq!(rest["events"][0], *at(10));
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)
