@@ -2,7 +2,7 @@
 
 **Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
-Maps supports layered editing, recovery, portable files and a read-only test encounter. Live movement still uses the separate demo room. The Profiles page stores reusable player and enemy definitions and offers independent practice HP.
+M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Saved combat and turn controls are next.
 
 ## M0 foundation
 
@@ -159,7 +159,7 @@ Drafts stay in IndexedDB for the current browser profile and origin. Restore sta
 
 ## M5.1 — initiative and turns
 
-On `feature/m5-1-combat-core`, based on main at `0b9fe5d`. The [Rust combat core](../crates/combat-core/src/skirmish/combat.rs) takes fresh terrain and 1–32 combatants with full movement balances and manual initiative scores. Highest score goes first. Supply the roster in the DM’s preferred order for ties.
+**Merged on main at `b07ab88` via [PR #27](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/27).** The [Rust combat core](../crates/combat-core/src/skirmish/combat.rs) takes fresh terrain and 1–32 combatants with full movement balances and manual initiative scores. Highest score goes first. Supply the roster in the DM’s preferred order for ties.
 
 Start opens round 1. Only the current creature can walk, fly, spend an action or bonus action, or end its turn. Anyone can spend a reaction, including before their first turn. Each turn starts with both movement allowances and all three resources restored for that creature alone. Passing the last creature advances the round. Pause preserves the turn and balances. End combat is final from either active or paused play.
 

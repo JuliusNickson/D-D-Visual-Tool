@@ -78,7 +78,7 @@ Use `cargo test --locked -p server --test library walks::` to test real handlers
 
 A skirmish puts 1–32 saved profiles on a saved map. The [rules](../crates/combat-core/src/skirmish.rs) are pure and the [routes](../crates/server/src/library/skirmishes.rs) are local DM only. It needs PostgreSQL to start, because it copies one map revision and the listed profile revisions. After that it lives in memory. Later edits do not reach it, a new skirmish replaces it and an API restart clears it.
 
-Players are allies of players and enemies are allies of enemies. Width comes from the profile’s `sizeCells`. Each combatant gets independent walking and flight allowances from `speeds.walk` and `speeds.fly`. The roster returns `speedFeet`, `remainingFeet`, `flightSpeedFeet` and `remainingFlightFeet`. The DM may move anyone in any order. Allowances do not refill until M5 adds turns.
+Players are allies of players and enemies are allies of enemies. Width comes from the profile’s `sizeCells`. Each combatant gets independent walking and flight allowances from `speeds.walk` and `speeds.fly`. The roster returns `speedFeet`, `remainingFeet`, `flightSpeedFeet` and `remainingFlightFeet`. The DM may move anyone in any order. Practice has no automatic refill. In the separate [combat core](../crates/combat-core/src/skirmish/combat.rs), both allowances refill at the start of the creature’s own turn.
 
 | Request | JSON and preconditions | Response |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ An override is a separate command, so a normal move can never skip a rule by acc
 
 A creature still needs supported floor under its whole space and may not share it. Range, routes and occupancy rely on both.
 
-Every override needs a reason of 1–200 characters on one line. The change and its log entry happen together in [combat-core](../crates/combat-core/src/skirmish.rs). `SkirmishView.overrides` lists every entry, oldest first, with the revision it produced and the values before and after. Normal moves are not logged. The log holds 500 entries and refuses more instead of dropping old ones. It lives in memory with the skirmish until M5 stores encounter events. Reasons are DM-only, so a player projection must leave the log out.
+Every override needs a reason of 1–200 characters on one line. The change and its log entry happen together in [combat-core](../crates/combat-core/src/skirmish.rs). `SkirmishView.overrides` lists every entry, oldest first, with the revision it produced and the values before and after. Normal moves are not logged. The log holds 500 entries and refuses more instead of dropping old ones. The practice log lives in memory and clears with the skirmish. M5.2 will persist events for saved combat. Reasons are DM-only, so a player projection must leave the log out.
 
 A refused override returns 422 and logs nothing. This includes one that changes nothing. Stale revisions return 412. The body limit is 4 KiB.
 
@@ -153,4 +153,4 @@ The browser checks floor, props and overlap while placing. Rust decides at the s
 
 ### Remaining scope
 
-The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API and screen cover occupancy, footprints, saved terrain, movement and logged DM overrides. The [special movement](#special-movement) commands have keyboard and pointer controls on that screen. M5 will introduce combat turns. Climbing and swimming need additional terrain data. Keep future player projections separate from this local DM exercise.
+The M4.2 overlay is merged. Animation of accepted paths is merged. The skirmish API and screen cover occupancy, footprints, saved terrain, movement and logged DM overrides. The [special movement](#special-movement) commands have keyboard and pointer controls on that screen. M5.1 implements turns in Rust. M5.2 will add turn controls for saved combat. Climbing and swimming need additional terrain data. Keep future player projections separate from this local DM exercise.

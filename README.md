@@ -1,6 +1,6 @@
 # D-D Visual Tool — Tactical Tabletop
 
-An original combat-focused D&D-compatible virtual tabletop with a Rust backend and React/TypeScript and Three.js visualization. Includes an offline battlefield, a live demo room, a multi-level map editor and an optional local map library with read-only test encounters. No official D&D affiliation.
+An original combat-focused D&D-compatible virtual tabletop with a Rust backend and React/TypeScript and Three.js visualization. Explore the offline battlefield, move a shared token in the live demo room, or build multi-level maps and reusable combat profiles. The optional local DM library supports saved maps, profiles and skirmish practice. No official D&D affiliation.
 
 ## Prerequisites
 
@@ -126,6 +126,18 @@ The [M4.2 walking exercise](docs/M4_MOVEMENT.md#try-the-api) uses the local edit
 With the editor disabled, the page still shows the tavern without a walker.
 
 With a [local DM library](#local-dm-library), open [Skirmish](http://127.0.0.1:5173/battlefield/skirmish) to place saved creatures on a saved map. The [screen](docs/M4_MOVEMENT.md#skirmish-screen) supports walking, flying, teleporting, pushing and logged DM overrides. Choose a creature and a movement type, check the server preview, then confirm. A server restart clears the active skirmish.
+
+### Test initiative and turns
+
+The [M5.1 combat core](crates/combat-core/src/skirmish/combat.rs) runs in Rust. It tracks manual initiative, rounds, pause and resume, and each creature’s movement and actions. A creature can react before its first turn. Its reaction becomes available again at the start of its own turn.
+
+Run the six focused tests from the repository root. They require neither PostgreSQL nor a running server.
+
+```sh
+cargo test --locked -p combat-core skirmish::combat
+```
+
+The browser’s Skirmish screen still allows free movement practice. [M5.2](docs/PROJECT_STATUS.md#next-task) will add saved combat, an initiative ribbon and turn controls.
 
 ### Checks
 

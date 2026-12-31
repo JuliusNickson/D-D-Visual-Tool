@@ -85,8 +85,8 @@ B: reachable overlay, path ruler, target highlighting, elevation marker, path an
 Gate: movement budget correct after split moves; inaccessible path rejected, stairs work; large creature can't squeeze through blocked space; camera rotation doesn't change selection. DM override explicit and audited.
 
 ## M5 — initiative & combat (weeks 9–10)
-1. **M5.1 — combat core.** Manual initiative and stable ties, encounter phases, round advancement, independent movement refills, action, bonus action and reaction use.
-2. **M5.2 — saved combat.** Capture a fresh roster and terrain, persist the initial snapshot and every accepted transition with an audit event, and expose revision-checked DM commands. Test restart and concurrent requests. Add the initiative ribbon and turn controls against the generated contract.
+1. **M5.1 — combat core (complete).** Manual initiative and stable ties, encounter phases, round advancement, independent movement refills, action, bonus action and reaction use.
+2. **M5.2 — saved combat (current).** Capture a fresh roster and terrain, persist the initial snapshot and every accepted transition with an audit event, and expose revision-checked DM commands. Test restart and concurrent requests. Add the initiative ribbon and turn controls against the generated contract.
 3. **M5.3 — resolution.** HP, temporary HP, damage, healing, resistances, defeat, injected dice rolls and logged DM edits. Verify the two-round gate with the UI.
 B: encounter prep, initiative ribbon, health/status inspector, action controls, dice results, combat log, skip/end turn buttons and DM overrides.
 Gate: two-round combat can be run, including an out-of-turn reaction, healing, defeat, and DM edit. Persist every accepted transition; reject an unauthorized command.
