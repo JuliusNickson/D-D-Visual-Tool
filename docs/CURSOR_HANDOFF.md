@@ -4,7 +4,7 @@ Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs bef
 
 ## M7 — interactive terrain
 
-The [door panel](../apps/web/src/features/combat/DoorPanel.tsx) and [overlay](../apps/web/src/features/combat/DoorOverlay.tsx) follow the [M7.2 behavior](M7_TERRAIN.md#m72-door-controls). [Door helpers](../apps/web/src/features/combat/doors.ts) only explain what the server would refuse. Rust decides. Door targets are the one overlay object that opts in to [picking](../apps/web/src/engine/picking.ts). Keep a creature's `useDoor` separate from the DM's `setDoor`, and preserve the [browser tests](../apps/web/tests/doors.spec.ts) for phone width, map picking and stale tabs. M7.4 can extend the panel to breakable objects.
+The [door panel](../apps/web/src/features/combat/DoorPanel.tsx) and [overlay](../apps/web/src/features/combat/DoorOverlay.tsx) follow the [M7.2 behavior](M7_TERRAIN.md#m72-door-controls). [Door helpers](../apps/web/src/features/combat/doors.ts) only explain what the server would refuse. Rust decides. Door targets are the one overlay object that opts in to [picking](../apps/web/src/engine/picking.ts). Keep a creature's `useDoor` separate from the DM's `setDoor`, and preserve the [browser tests](../apps/web/tests/doors.spec.ts) for phone width, map picking and stale tabs. M7.4 adds controls for the [M7.3 commands](M7_TERRAIN.md#m73-breakable-objects-and-floors). [Terrain checks](../apps/web/src/features/combat/terrain.ts) already validate `terrain`, and the log describes every command.
 
 ## M6 — targeting and effects
 

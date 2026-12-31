@@ -4,7 +4,7 @@ use combat_core::{
     skirmish::{
         combat::{
             Combat, CombatError, Command, DamageKind, Defenses, Dice, DoorChange, HealthChange,
-            Participant, Snapshot,
+            ObjectState, Participant, Snapshot, TerrainChange,
         },
         Combatant, Side, StartError, MAX_COMBATANTS,
     },
@@ -19,6 +19,7 @@ use persistence::{
 use protocol::{
     combat::CombatOutcome,
     profile::{parse_profile, ProfileId, ProfileKind, SavedProfile},
+    skirmish::CombatantId,
     template::{parse_template, SavedTemplate, TemplateId},
 };
 use serde::{Deserialize, Serialize};
@@ -374,6 +375,29 @@ pub async fn apply_with_dice(
             });
             Ok(())
         }
+        Action::Turn(cmd @ Command::Terrain(TerrainChange::Damage(id, _))) => {
+            combat.apply(expected, cmd).map_err(Error::Rejected)?;
+            let state = combat.objects().iter().find(|o| o.id == id);
+            saved.outcome = Some(CombatOutcome::ObjectDamaged {
+                remaining_hp: match state.map(|o| o.state) {
+                    Some(ObjectState::Standing(Some(hp))) => hp.current,
+                    _ => 0,
+                },
+            });
+            Ok(())
+        }
+        Action::Turn(cmd @ Command::Terrain(TerrainChange::Collapse(_))) => {
+            let before: Vec<_> = combat.unsupported().collect();
+            combat.apply(expected, cmd).map_err(Error::Rejected)?;
+            saved.outcome = Some(CombatOutcome::FloorCollapsed {
+                unsupported: combat
+                    .unsupported()
+                    .filter(|id| !before.contains(id))
+                    .map(|id| CombatantId(id.0))
+                    .collect(),
+            });
+            Ok(())
+        }
         Action::Turn(cmd) => combat.apply(expected, cmd),
         Action::Walk(actor, to) => combat.walk(expected, actor, to).map(|_| ()),
         Action::Fly(actor, to) => combat.fly(expected, actor, to).map(|_| ()),
@@ -406,8 +430,9 @@ pub async fn apply_with_dice(
 mod tests {
     use super::*;
     use combat_core::skirmish::combat::{
-        ConditionChange, ConditionKind, Door, DoorId, DoorState, Effect, Terrain,
-        MAX_CHANGED_DOORS, MAX_CONDITIONS,
+        ConditionChange, ConditionKind, Door, DoorId, DoorState, Effect, Object, ObjectHp,
+        ObjectId, Place, Terrain, MAX_CHANGED_DOORS, MAX_CHANGED_OBJECTS, MAX_COLLAPSED,
+        MAX_CONDITIONS,
     };
     use grid_engine::surface::SurfaceGraph;
 
@@ -422,7 +447,23 @@ mod tests {
         let doors = (0..MAX_CHANGED_DOORS)
             .map(|n| Door::new(DoorId(id(n)), (at(100 + n), at(101 + n)), true))
             .collect();
-        let graph = SurfaceGraph::new((0..MAX_COMBATANTS).map(at), [], []).unwrap();
+        // Walls that are not doors, on squares that stay.
+        let objects = (0..MAX_CHANGED_OBJECTS)
+            .map(|n| {
+                Object::new(
+                    ObjectId(id(1000 + n)),
+                    Place::Edge(at(n % 9), at(n % 9 + 1)),
+                )
+            })
+            .collect();
+        let hole = |n: usize| GridPosition {
+            x: 10 + (n % 30) as i32,
+            y: 10 + (n / 30) as i32,
+            z: -4,
+        };
+        let holes = || (0..MAX_COLLAPSED).map(hole);
+        let floors = (0..100 + MAX_CHANGED_DOORS).map(at).chain(holes());
+        let graph = SurfaceGraph::new(floors, [], []).unwrap();
         let roster = (0..MAX_COMBATANTS)
             .map(|n| Participant {
                 creature: Combatant {
@@ -438,7 +479,15 @@ mod tests {
                 defenses: Defenses::default(),
             })
             .collect();
-        let mut combat = Combat::draft(Terrain { graph, doors }, roster).unwrap();
+        let mut combat = Combat::draft(
+            Terrain {
+                graph,
+                doors,
+                objects,
+            },
+            roster,
+        )
+        .unwrap();
         let mut accept = |cmd| combat.apply(combat.revision(), cmd).unwrap();
         accept(Command::Start);
         for n in 0..MAX_COMBATANTS {
@@ -465,6 +514,16 @@ mod tests {
                 DoorState::Locked,
             )));
         }
+        for n in 0..MAX_CHANGED_OBJECTS {
+            accept(Command::Terrain(TerrainChange::SetHp(
+                ObjectId(id(1000 + n)),
+                ObjectHp {
+                    current: 99_999,
+                    maximum: 99_999,
+                },
+            )));
+        }
+        accept(Command::Terrain(TerrainChange::Collapse(holes().collect())));
         let state = encode(&combat.snapshot()).unwrap();
         // PostgreSQL measures jsonb text, which adds a space after separators.
         let size = state.len() + state.matches([',', ':']).count();

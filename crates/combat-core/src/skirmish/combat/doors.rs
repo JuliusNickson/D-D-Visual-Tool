@@ -41,6 +41,10 @@ impl Door {
         }
     }
 
+    pub(super) fn reset(&mut self) {
+        self.state = self.authored;
+    }
+
     fn sides_covered_by(&self, c: &Combatant) -> usize {
         c.size
             .cells(c.position)
@@ -50,10 +54,12 @@ impl Door {
     }
 }
 
-/// A walking graph and the doors that can change it.
+/// A walking graph with the doors and breakable objects that can change it.
 pub struct Terrain {
     pub graph: SurfaceGraph,
     pub doors: Vec<Door>,
+    /// Doors appear here too, under the same ID.
+    pub objects: Vec<Object>,
 }
 
 impl From<SurfaceGraph> for Terrain {
@@ -61,6 +67,7 @@ impl From<SurfaceGraph> for Terrain {
         Self {
             graph,
             doors: Vec::new(),
+            objects: Vec::new(),
         }
     }
 }
@@ -101,6 +108,9 @@ impl Combat {
             .iter()
             .position(|d| d.id == id)
             .ok_or(CombatError::UnknownDoor)?;
+        if !self.door_stands(id) {
+            return Err(CombatError::ObjectBroken);
+        }
         let door = &self.doors[index];
         if let DoorChange::Use { actor, .. } = change {
             self.require_turn(actor)?;

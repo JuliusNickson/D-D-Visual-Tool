@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import type { CombatView } from '../../../../../shared/protocol'
 import { checkedAbilities, checkedPreview, requestFor, type AimSettings } from './targeting'
+import { untouched } from './terrain'
 
 const origin = { x: 8, y: 3, z: 0 }
 const upper = { ...origin, z: 2 }
 const view: CombatView = {
-  conditions: [], lockedDoors: [],
+  conditions: [], lockedDoors: [], terrain: untouched,
   id: 'fight', revision: 2, templateId: 'map', sourceRevision: 1, document: lanternTavern,
   phase: 'active', round: 1, current: 'a',
   combatants: ['a','b'].map(id => ({ id, name: 'Hawk', kind: 'player', emblem: 'hawk', sizeCells: 1,

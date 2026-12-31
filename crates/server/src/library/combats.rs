@@ -17,8 +17,10 @@ use combat_core::{
 use protocol::{
     combat::*,
     skirmish::{CombatantId, CombatantView},
+    template::{MapCell, MapItemId},
 };
 
+mod breakage;
 mod conditions;
 mod doors;
 
@@ -38,6 +40,7 @@ fn view(saved: Saved) -> CombatView {
         ..
     } = saved;
     let locked_doors = doors::project(combat.doors(), &mut sources.map.document);
+    let terrain = breakage::project(&combat, &mut sources.map.document);
     let combatants = combat
         .board()
         .combatants()
@@ -92,6 +95,7 @@ fn view(saved: Saved) -> CombatView {
         source_revision: sources.map.revision,
         document: sources.map.document,
         locked_doors,
+        terrain,
         combatants,
         order,
         round: combat.round(),
@@ -153,6 +157,33 @@ pub(super) fn failure(e: Failure) -> Error {
         Failure::Placement(e) => skirmishes::misplaced(e),
         Failure::Rejected(e) => match e {
             CombatError::InvalidCondition => rejected("Check condition, source, concentration, duration, note or duplicate. Limit 64 per fight."),
+            CombatError::UnknownObject => Error::new(
+                Status::NOT_FOUND,
+                Code::NotFound,
+                "No breakable object with that ID on this map.",
+            ),
+            CombatError::ObjectBroken => rejected("That object is already broken or gone."),
+            CombatError::InvalidObjectHp => {
+                rejected("Set object HP to 1–99,999, with current HP no higher than its maximum.")
+            }
+            CombatError::NoObjectHp => rejected("Set this object’s HP first, or break it directly."),
+            CombatError::TooManyObjects => {
+                rejected("Limit of 128 objects with HP or broken per fight.")
+            }
+            CombatError::InvalidCollapse => {
+                rejected("Choose one or more different squares that still have a floor.")
+            }
+            CombatError::StairLanding => {
+                rejected("The squares at either end of a stair or ramp cannot collapse.")
+            }
+            CombatError::LastFloor => rejected("Leave at least one square of floor."),
+            CombatError::TooManyCollapsed => {
+                rejected("Limit of 256 collapsed squares per fight.")
+            }
+            CombatError::NoFloor => {
+                rejected("This creature lost its floor. Choose where it lands first.")
+            }
+            CombatError::StillSupported => rejected("This creature is standing on a floor."),
             CombatError::UnknownDoor => Error::new(
                 Status::NOT_FOUND,
                 Code::NotFound,
@@ -278,6 +309,19 @@ fn action(cmd: CombatCommand) -> Action {
             open,
         } => doors::used(combatant_id, door_id, open),
         SetDoor { door_id, state } => doors::ruled(door_id, state),
+        SetObjectHp {
+            object_id,
+            current_hp,
+            maximum_hp,
+        } => breakage::hp(object_id, current_hp, maximum_hp),
+        DamageObject { object_id, amount } => breakage::damage(object_id, amount),
+        BreakObject { object_id } => breakage::smash(object_id),
+        CollapseFloor { cells } => breakage::collapse(cells),
+        LandCreature {
+            combatant_id,
+            destination,
+            damage,
+        } => breakage::land(combatant_id, destination, damage),
         ApplyCondition { effect } => Command::Condition(Change::Apply(conditions::effect(effect))),
         EditCondition {
             condition_id,
@@ -417,6 +461,7 @@ fn command_of(action: Action) -> CombatCommand {
         Action::Turn(command) => match command {
             Command::Condition(change) => conditions::command(change),
             Command::Door(change) => doors::command(change),
+            Command::Terrain(change) => breakage::command(change),
             Command::Start => C::Start {},
             Command::Pause => C::Pause {},
             Command::Resume => C::Resume {},
@@ -523,7 +568,8 @@ pub(super) async fn command(
     }
     let id = encounter(&raw)?;
     let rev = revision(req.headers())?;
-    let body: CombatIntent = input(req, 2048).await?;
+    let body: CombatIntent = // Fits a collapse of every square one fight allows.
+        input(req, 8 * 1024).await?;
     let typed = matches!(&body.command, CombatCommand::TypedDamage { .. });
     if body.request_id.is_nil() {
         return Err(Error::bad());

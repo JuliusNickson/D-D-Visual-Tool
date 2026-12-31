@@ -4,6 +4,7 @@ import { lanternTavern } from '../../../shared/lantern-tavern'
 import { exampleProfiles } from '../../../shared/profiles'
 import type { CombatView } from '../../../shared/protocol'
 import { TOP_POLAR } from '../src/engine/cameraPose'
+import { untouched } from '../src/features/combat/terrain'
 import { project } from './tavern-view'
 
 const at = [{ x: 8, y: 8, z: 0 }, { x: 8, y: 3, z: 0 }, { x: 8, y: 3, z: 2 }]
@@ -18,7 +19,7 @@ test('a delayed measurement cannot replace a new template or survive a stale res
   const id = randomUUID()
   const ids = at.map(() => randomUUID())
   const view: CombatView = {
-    conditions: [], lockedDoors: [],
+    conditions: [], lockedDoors: [], terrain: untouched,
     id, templateId: randomUUID(), revision: 2, sourceRevision: 1, document: lanternTavern,
     round: 1, phase: 'active', current: ids[0],
     combatants: ids.map((id, i) => ({ id, kind: 'player', name: 'Mage', emblem: 'hawk', position: at[i],

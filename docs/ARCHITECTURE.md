@@ -140,6 +140,10 @@ The condition ID is the fight revision that applied it. [Turn changes](M6_TARGET
 
 The [combat aggregate](../crates/combat-core/src/skirmish/combat/doors.rs) owns door states and updates the surface graph's barriers with them. Movement, flight, cover and areas read that graph, so one revision changes them all. The version 1 snapshot stores only doors that differ from the captured map, at most 128. A [size test](../crates/server/src/combats.rs) keeps a fight at every limit inside the 64 KiB state budget. Restoring applies the doors before it checks where creatures stand. The DM projection writes the current states into its copy of the map document and lists locked doors separately. The [HTTP contract](M7_TERRAIN.md#what-the-api-returns) describes both.
 
+### M7.3 broken objects and floors
+
+The aggregate also owns [broken objects and collapsed squares](../crates/combat-core/src/skirmish/combat/breakage.rs). The version 1 snapshot stores up to 128 changed objects and 256 squares inside the same budget. Restoring replays them over the captured map and rejects a save that does not match the result. A creature may lack a floor only over a collapsed square. The DM projection removes what was lost from its copy of the map and lists it under `terrain`.
+
 ## 10. Testing and deployment
 The [M1 acceptance record](CURSOR_HANDOFF.md) separates browser, client state and Rust socket checks. CI runs the preview tests. The live browser suite requires a fresh API and `VTT_EXPECT_API=1`. Follow the [development plan](DEVELOPMENT_PLAN.md) for M2 map editing and later milestones.
 

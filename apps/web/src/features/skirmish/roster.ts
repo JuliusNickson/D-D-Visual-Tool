@@ -63,7 +63,7 @@ const whole = (v: unknown, min: number, max = Number.MAX_SAFE_INTEGER): v is num
   typeof v === 'number' && Number.isSafeInteger(v) && v >= min && v <= max
 const id = (v: unknown): v is string => typeof v === 'string' && uuid.test(v)
 
-function checkedCombatant(v: unknown, floors: Set<string>): CombatantView {
+function checkedCombatant(v: unknown, floors: Set<string>, unsupported: readonly string[]): CombatantView {
   const kind = record(v) && kinds.find(k => k === v.kind)
   const emblem = record(v) && emblems.find(e => e === v.emblem)
   if (!record(v) || !kind || !emblem || !id(v.id) || typeof v.name !== 'string' || !v.name.trim() || [...v.name].length > 80
@@ -73,18 +73,22 @@ function checkedCombatant(v: unknown, floors: Set<string>): CombatantView {
   const { x, y, z } = v.position
   if (!whole(x, 0, 39) || !whole(y, 0, 39) || !whole(z, -4, 8)) throw new Error('Unexpected creature position.')
   const position = { x, y, z }
-  if (!cellsOf({ at: position, sizeCells: v.sizeCells }).every(c => floors.has(coord(c))))
+  const standing = cellsOf({ at: position, sizeCells: v.sizeCells }).every(c => floors.has(coord(c)))
+  if (standing === unsupported.includes(v.id))
     throw new Error('Unexpected creature position.')
   return { id: v.id, name: v.name, kind, emblem, sizeCells: v.sizeCells, position,
     speedFeet: v.speedFeet, remainingFeet: v.remainingFeet,
     flightSpeedFeet: v.flightSpeedFeet, remainingFlightFeet: v.remainingFlightFeet }
 }
 
-export function checkedRoster(v: unknown, { mapData }: MapTemplate): CombatantView[] {
+/** Only a saved fight can have creatures without a floor, and it must name every one of them. */
+export function checkedRoster(v: unknown, { mapData }: MapTemplate, unsupported: readonly string[] = []): CombatantView[] {
   if (!Array.isArray(v) || !whole(v.length, 1, MAX_COMBATANTS)) throw new Error('Unexpected skirmish roster.')
   const floors = new Set(mapData.surfaces.map(coord))
-  const combatants = v.map(c => checkedCombatant(c, floors))
+  const combatants = v.map(c => checkedCombatant(c, floors, unsupported))
   const taken = combatants.flatMap(c => cellsOf(spaceOf(c))).map(coord)
+  if (new Set(unsupported).size !== unsupported.length || unsupported.some(id => !combatants.some(c => c.id === id)))
+    throw new Error('Unexpected skirmish roster.')
   if (new Set(combatants.map(c => c.id)).size !== combatants.length || new Set(taken).size !== taken.length)
     throw new Error('Unexpected skirmish roster.')
   return combatants

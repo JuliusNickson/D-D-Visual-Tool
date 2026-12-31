@@ -8,19 +8,24 @@ pub struct Snapshot {
     phase: Phase,
     round: u32,
     current: usize,
-    turns: Vec<Balance>,
+    pub(super) turns: Vec<Balance>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     conditions: Vec<Condition>,
     /// Only doors that differ from the captured map.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) doors: Vec<doors::ChangedDoor>,
+    /// Only objects with HP or broken ones.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) objects: Vec<breakage::ChangedObject>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) collapsed: Vec<breakage::SavedCell>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-struct Balance {
+pub(super) struct Balance {
     id: EntityId,
-    position: GridPosition,
+    pub(super) position: GridPosition,
     walk: u32,
     flight: u32,
     resources: Resources,
@@ -69,6 +74,8 @@ impl Combat {
             current: self.current,
             conditions: self.conditions.clone(),
             doors: self.saved_doors(),
+            objects: self.saved_objects(),
+            collapsed: self.saved_collapse(),
             turns,
         }
     }
@@ -129,10 +136,26 @@ impl Combat {
             turn.decision = b.decision;
             turn.resources = b.resources;
         }
+        let doors = state.doors.len();
         combat.restore_doors(state.doors)?;
+        combat
+            .restore_terrain(&state.objects, &state.collapsed)
+            .map_err(|_| InvalidSnapshot)?;
+        // Nothing saved may name an object that is also gone.
+        if combat.saved_doors().len() != doors
+            || combat.saved_objects() != state.objects
+            || combat.saved_collapse() != state.collapsed
+        {
+            return Err(InvalidSnapshot);
+        }
         // Validate all final footprints together, including moves through vacated spaces
-        // and creatures standing in open doorways.
-        combat.board = Skirmish::start(combat.board.terrain, combat.board.combatants)
+        // and creatures standing in open doorways or still waiting to land.
+        let Skirmish {
+            terrain,
+            combatants,
+            ..
+        } = combat.board;
+        combat.board = Skirmish::start_over(terrain, combatants, &combat.collapsed)
             .map_err(|_| InvalidSnapshot)?;
         combat.board.revision = revision;
         combat.phase = state.phase;

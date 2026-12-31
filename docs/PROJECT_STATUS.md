@@ -260,6 +260,12 @@ Formatting, Clippy, 126 workspace tests, 12 PostgreSQL 16 tests, web lint, type 
 
 Web lint, type checking, 229 unit tests and the production build passed locally. All 84 browser tests passed, 82 against a fresh API with PostgreSQL 16 and the two live-room checks against an API without a database. The three new [door tests](../apps/web/tests/doors.spec.ts) cover phone width, keyboard use, map picking, cover changes, reload and a stale tab. Rust tests were not rerun locally because no Rust code changed. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/53027474874) passed on the pull request. It skips the database browser tests, including the door tests, so run them locally after door changes.
 
+## M7.3 — breakable objects and floors
+
+**On branch `feature/m7-3-breakable-terrain`, not merged.** The DM can [give doors, walls and props HP, break them and collapse floors](M7_TERRAIN.md#m73-breakable-objects-and-floors) through the combat API. Movement and sight change in the same revision. Creatures left without a floor are flagged until the DM lands them, and the fight reopens while they wait. The combat view returns the remaining map and a new `terrain` field. The web client validates both and describes every command in the log, with no controls yet. The command body limit is now 8 KiB. No migration or new dependency.
+
+Formatting, Clippy, 149 Rust tests including 13 against PostgreSQL 16, web lint, type checking, 255 unit tests and the production build passed locally. All 85 browser tests passed, 83 against a fresh API and database and two live-room checks against an API without a database. An earlier browser run beside Clippy and the build had two timeouts in the map editor tests. They passed without that load.
+
 ## Next task
 
-**Build M7.3 — breakable objects and floors.** Follow the [M7 rules and steps](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) and ADR-039 to ADR-041. Add object HP, broken doors, walls and crates, collapsed squares and a command to resolve each unsupported creature. A fight must reopen while a creature is unsupported. Preserve the door, targeting and condition tests.
+**Review and merge M7.3, then build M7.4 — destruction controls.** Follow the [M7 steps](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12). Add an object panel, a collapse preview with confirmation, broken visuals and prompts to land each creature. Use the [M7.3 commands](M7_TERRAIN.md#m73-breakable-objects-and-floors) and keep the door controls and tests.

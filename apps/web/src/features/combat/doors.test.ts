@@ -3,6 +3,7 @@ import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import type { CombatView, MapEdge } from '../../../../../shared/protocol'
 import { firstResolvedHit } from '../../engine/picking'
 import { blocker, doorsOf, doorUse, rulings } from './doors'
+import { untouched } from './terrain'
 
 const id = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const edge = (n: number, x: number, state: MapEdge['state'], z = 0): MapEdge =>
@@ -10,7 +11,7 @@ const edge = (n: number, x: number, state: MapEdge['state'], z = 0): MapEdge =>
 const map = (...edges: MapEdge[]) => ({ ...lanternTavern, mapData: { ...lanternTavern.mapData, edges } })
 
 const view: CombatView = {
-  conditions: [], lockedDoors: [],
+  conditions: [], lockedDoors: [], terrain: untouched,
   id: id(1), revision: 3, templateId: id(2), sourceRevision: 1, document: map(edge(7, 3, 'closed')),
   phase: 'active', round: 1, current: id(3),
   combatants: [3, 4].map(n => ({ id: id(n), name: 'Hawk', kind: 'player', emblem: 'hawk', sizeCells: 1,

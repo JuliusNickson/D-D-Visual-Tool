@@ -1,6 +1,7 @@
 import type { CombatCommand, CombatEvent, CombatHistory, CombatOutcome, CombatView, DamageKind, MapCell } from '../../../../../shared/protocol'
 import { conditionId, conditionEdit, conditionSpec, expiry, labels } from './conditions'
-import { record } from '../../services/localEditor'
+import { mapObjects } from './terrain'
+import { record, uuid } from '../../services/localEditor'
 import { damageTypes, dice, signed } from '../profiles/profile'
 
 export const MAX_HP = 99999
@@ -28,12 +29,21 @@ function cell(v: unknown): MapCell {
 function checkedCommand(v: unknown, view: CombatView): CombatCommand {
   if (!record(v)) throw new Error('Unexpected combat log entry.')
   const member = (id: unknown) => oneOf(id, view.combatants.map(c => c.id))
-  const door = (id: unknown) => oneOf(id, view.document.mapData.edges.filter(e => e.kind === 'door').map(e => e.id))
+  const { edges, props } = mapObjects(view)
+  const door = (id: unknown) => oneOf(id, edges.filter(e => e.kind === 'door').map(e => e.id))
+  const object = (id: unknown) => oneOf(id, [...edges, ...props].map(o => o.id))
   switch (v.kind) {
     case 'useDoor':
       if (typeof v.open !== 'boolean') throw new Error('Unexpected combat log entry.')
       return { kind: v.kind, combatantId: member(v.combatantId), doorId: door(v.doorId), open: v.open }
     case 'setDoor': return { kind: v.kind, doorId: door(v.doorId), state: oneOf(v.state, ['open', 'closed', 'locked'] as const) }
+    case 'setObjectHp': return { kind: v.kind, objectId: object(v.objectId), currentHp: hp(v.currentHp, 1), maximumHp: hp(v.maximumHp, 1) }
+    case 'damageObject': return { kind: v.kind, objectId: object(v.objectId), amount: hp(v.amount, 1) }
+    case 'breakObject': return { kind: v.kind, objectId: object(v.objectId) }
+    case 'collapseFloor':
+      if (!Array.isArray(v.cells) || !whole(v.cells.length, 1, 256)) throw new Error('Unexpected combat log entry.')
+      return { kind: v.kind, cells: v.cells.map(cell) }
+    case 'landCreature': return { kind: v.kind, combatantId: member(v.combatantId), destination: cell(v.destination), damage: hp(v.damage) }
     case 'applyCondition': return { kind: v.kind, effect: conditionSpec(v.effect, view.combatants.map(c => c.id)) }
     case 'editCondition': return { kind: v.kind, conditionId: conditionId(v.conditionId), ...conditionEdit(v) }
     case 'removeCondition': return { kind: v.kind, conditionId: conditionId(v.conditionId) }
@@ -95,6 +105,18 @@ export function checkedOutcome(v: unknown, command: CombatCommand | null): Comba
     if (!record(v) || v.kind !== 'doorUsed' || typeof v.actionSpent !== 'boolean') throw bad()
     return { kind: 'doorUsed', actionSpent: v.actionSpent }
   }
+  if (command?.kind === 'damageObject') {
+    if (!record(v) || v.kind !== 'objectDamaged') throw bad()
+    return { kind: 'objectDamaged', remainingHp: hp(v.remainingHp) }
+  }
+  if (command?.kind === 'collapseFloor') {
+    if (!record(v) || v.kind !== 'floorCollapsed' || !Array.isArray(v.unsupported) || !whole(v.unsupported.length, 0, 32)) throw bad()
+    const unsupported = v.unsupported.map((id: unknown) => {
+      if (typeof id !== 'string' || !uuid.test(id)) throw bad()
+      return id
+    })
+    return { kind: 'floorCollapsed', unsupported }
+  }
   if (command?.kind === 'overrideHp') {
     if (!record(v) || v.kind !== 'overrideHp' || v.currentHp !== command.currentHp || v.temporaryHp !== command.temporaryHp) throw bad()
     return { kind: 'overrideHp', previousHp: hp(v.previousHp), previousTemporaryHp: hp(v.previousTemporaryHp),
@@ -121,10 +143,10 @@ export function checkedHistory(v: unknown, view: CombatView, before?: number): C
 
 export const diceName = (count: number, sides: number, bonus: number) => count + 'd' + sides + (bonus ? signed(bonus) : '')
 
-export type Names = { creature: (id: string) => string; place: (at: MapCell) => string; door: (id: string) => string }
+export type Names = { creature: (id: string) => string; place: (at: MapCell) => string; object: (id: string) => string }
 
 /** One sentence per confirmed change. Amounts come from the command or the server's result. */
-export function describe(command: CombatCommand | null, outcome: CombatOutcome | undefined, { creature, place, door }: Names): string {
+export function describe(command: CombatCommand | null, outcome: CombatOutcome | undefined, { creature, place, object }: Names): string {
   if (!command) return 'Combat created.'
   const removed = outcome?.kind === 'conditionsRemoved'
     ? ' Removed ' + outcome.conditionIds.map(id => '#' + id).join(', ') + '.' : ''
@@ -137,7 +159,17 @@ export function describe(command: CombatCommand | null, outcome: CombatOutcome |
     }
     case 'editCondition': return 'Edited #' + command.conditionId + ' · ' + expiry(command.duration) + (command.note ? ' · ' + command.note : '')
     case 'removeCondition': return removed.trim() || 'Removed #' + command.conditionId + '.'
-    case 'setDoor': return 'DM ' + { open: 'opened', closed: 'closed', locked: 'locked' }[command.state] + ' the door at ' + door(command.doorId) + '.'
+    case 'setDoor': return 'DM ' + { open: 'opened', closed: 'closed', locked: 'locked' }[command.state] + ' ' + object(command.doorId) + '.'
+    case 'setObjectHp': return 'DM set ' + object(command.objectId) + ' to ' + command.currentHp + ' of ' + command.maximumHp + ' HP.'
+    case 'damageObject': {
+      const left = outcome?.kind === 'objectDamaged' ? outcome.remainingHp : null
+      return command.amount + ' damage to ' + object(command.objectId) + '.' + (left === null ? '' : left ? ' ' + left + ' HP left.' : ' It broke.')
+    }
+    case 'breakObject': return 'DM broke ' + object(command.objectId) + '.'
+    case 'collapseFloor': {
+      const fell = outcome?.kind === 'floorCollapsed' ? outcome.unsupported.map(creature) : []
+      return 'Floor collapsed at ' + command.cells.map(place).join(', ') + '.' + (fell.length ? ' No floor under ' + fell.join(', ') + '.' : '')
+    }
     case 'start': return 'Combat started.'
     case 'pause': return 'Combat paused.'
     case 'resume': return 'Combat resumed.'
@@ -154,10 +186,11 @@ export function describe(command: CombatCommand | null, outcome: CombatOutcome |
   const who = creature(command.combatantId)
   switch (command.kind) {
     case 'endTurn': return who + '’s turn ended.' + removed
-    case 'useDoor': return who + (command.open ? ' opened' : ' closed') + ' the door at ' + door(command.doorId)
+    case 'useDoor': return who + (command.open ? ' opened' : ' closed') + ' ' + object(command.doorId)
       + (outcome?.kind === 'doorUsed' && outcome.actionSpent ? ' with an action.' : '.')
     case 'spend': return who + ' used ' + { action: 'an action', bonusAction: 'a bonus action', reaction: 'a reaction' }[command.resource] + '.'
     case 'walk': return who + ' walked to ' + place(command.destination) + '.'
+    case 'landCreature': return who + ' landed at ' + place(command.destination) + (command.damage ? ' and took ' + command.damage + ' damage.' : '.')
     case 'fly': return who + ' flew to ' + place(command.destination) + '.'
     case 'damage': return command.amount + ' final damage to ' + who + '.'
     case 'typedDamage': return command.parts.map(p => p.amount + ' ' + p.damageType).join(' + ') + ' damage to ' + who + ' before defenses.'

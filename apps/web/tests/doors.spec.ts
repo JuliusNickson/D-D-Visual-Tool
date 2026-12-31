@@ -139,6 +139,33 @@ test.describe('doors in a saved fight', () => {
     await expect(page.getByRole('region', { name: 'Combat log' })).toContainText('DM locked the door at Ground (3, 3), east side.')
   })
 
+  test('a fight with broken terrain and a falling creature still opens, and its log reads in words', async ({ page }) => {
+    const name = await startFight(page)
+    await page.evaluate(async ({ moduleUrl, doorId }) => {
+      const { localEditor }: typeof import('../src/services/localEditor') = await import(moduleUrl)
+      const send = await localEditor()
+      if (!send) throw new Error('Missing second DM session')
+      const path = '/api/v1/combats/' + location.pathname.split('/').at(-1) + '/commands'
+      const commands = [
+        { kind: 'setObjectHp', objectId: doorId, currentHp: 5, maximumHp: 5 }, { kind: 'damageObject', objectId: doorId, amount: 5 },
+        { kind: 'collapseFloor', cells: [{ x: 2, y: 3, z: 0 }] },
+      ]
+      for (const [i, command] of commands.entries())
+        await send(path, 'POST', { requestId: crypto.randomUUID(), command }, 2 + i)
+    }, { moduleUrl, doorId: inner })
+    await page.reload()
+    await expect(page.getByText('SAVED COMBAT · REVISION 5')).toBeVisible()
+    await expect(page.locator('.token-label[data-token-id]')).toHaveCount(2)
+    // The broken door is gone from the list. The south door is still there.
+    await expect(panel(page).getByRole('option', { name: /south side/ })).toHaveCount(1)
+    await expect(panel(page).getByRole('option', { name: /east side/ })).toHaveCount(0)
+    const log = page.getByRole('region', { name: 'Combat log' })
+    await expect(log).toContainText('5 damage to the door at Ground (3, 3), east side. It broke.')
+    await expect(log).toContainText('No floor under ' + name + ' 1.')
+    await button(page, 'End turn').click()
+    await expect(page.getByText('SAVED COMBAT · REVISION 6')).toBeVisible()
+  })
+
   test('a stale tab refreshes the door instead of repeating the change', async ({ page }) => {
     await startFight(page)
     await panel(page).getByRole('combobox', { name: 'Door' }).selectOption(inner)

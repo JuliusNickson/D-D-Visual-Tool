@@ -160,6 +160,35 @@ impl SurfaceGraph {
         }
     }
 
+    /// Whether a floor exists here, including under a solid prop. Props need [`Self::with_airspace`].
+    pub fn has_floor(&self, cell: Cell) -> bool {
+        self.cells.contains(&cell) || self.props.contains(&cell)
+    }
+
+    pub fn floor_count(&self) -> usize {
+        self.cells.len() + self.props.len()
+    }
+
+    /// Whether a stair or ramp starts or ends here.
+    pub fn is_landing(&self, cell: Cell) -> bool {
+        self.slopes.contains_key(&cell)
+    }
+
+    /// Open a hole. Anything solid on this square goes with it. Never remove a landing.
+    pub fn remove_floor(&mut self, cell: Cell) {
+        self.clear_prop(cell);
+        self.cells.remove(&cell);
+        self.difficult.remove(&cell);
+    }
+
+    /// Remove a solid prop and leave its floor walkable.
+    pub fn clear_prop(&mut self, cell: Cell) {
+        if self.props.remove(&cell) {
+            self.solids.remove(&cell);
+            self.cells.insert(cell);
+        }
+    }
+
     fn blocked(&self, a: Cell, b: Cell) -> bool {
         self.barriers.contains(&boundary(a, b))
     }
@@ -271,6 +300,34 @@ mod tests {
     }
     fn square(n: i32) -> impl Iterator<Item = Cell> {
         (0..n).flat_map(move |x| (0..n).map(move |y| at(x, y)))
+    }
+
+    #[test]
+    fn removed_floors_and_props_match_a_graph_built_without_them() {
+        let bounds = crate::GridBounds {
+            width: 4,
+            height: 4,
+            min_elevation: 0,
+            max_elevation: 1,
+        };
+        let build = |walkable: &[Cell], floors: &[Cell]| {
+            SurfaceGraph::new(walkable.iter().copied(), [], [])
+                .unwrap()
+                .with_airspace(bounds, floors.iter().copied())
+        };
+        let (a, b, c) = (at(0, 0), at(1, 0), at(2, 0));
+        // Props stand on b and c.
+        let mut g = build(&[a], &[a, b, c]);
+        assert!(g.has_floor(b) && !g.supports(b, ONE));
+        g.clear_prop(b);
+        assert_eq!(g, build(&[a, b], &[a, b, c]));
+        g.clear_prop(b);
+        g.remove_floor(c);
+        assert_eq!(g, build(&[a, b], &[a, b]));
+        g.remove_floor(b);
+        assert_eq!(g, build(&[a], &[a]));
+        assert_eq!(g.floor_count(), 1);
+        assert!(!g.has_floor(b));
     }
 
     #[test]
