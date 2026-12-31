@@ -413,6 +413,9 @@ async fn test_encounter_freezes_one_revision_until_successful_replacement() {
         .unwrap();
 }
 
+#[path = "library/combat_api.rs"]
+mod combat_api;
+
 #[path = "library/combats.rs"]
 mod combats;
 

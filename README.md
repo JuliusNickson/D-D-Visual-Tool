@@ -131,13 +131,13 @@ With a [local DM library](#local-dm-library), open [Skirmish](http://127.0.0.1:5
 
 The [M5.1 combat core](crates/combat-core/src/skirmish/combat.rs) runs in Rust. It tracks manual initiative, rounds, pause and resume, and each creature’s movement and actions. A creature can react before its first turn. Its reaction becomes available again at the start of its own turn.
 
-Run the six focused tests from the repository root. They require neither PostgreSQL nor a running server.
+Run the focused tests from the repository root. They require neither PostgreSQL nor a running server.
 
 ```sh
 cargo test --locked -p combat-core skirmish::combat
 ```
 
-The browser’s Skirmish screen still allows free movement practice. [M5.2](docs/PROJECT_STATUS.md#next-task) will add saved combat, an initiative ribbon and turn controls.
+The browser’s Skirmish screen still allows free movement practice. The [saved combat API](docs/M5_COMBAT.md) supports the local DM through PostgreSQL. M5.2c will add the initiative ribbon and turn controls.
 
 ### Checks
 

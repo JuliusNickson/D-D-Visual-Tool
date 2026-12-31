@@ -107,7 +107,7 @@ pub(super) async fn input<T: serde::de::DeserializeOwned>(
         Error::new(
             Status::PAYLOAD_TOO_LARGE,
             Code::TooLarge,
-            &format!("Movement requests cannot exceed {} KiB.", limit / 1024),
+            &format!("Requests cannot exceed {} KiB.", limit / 1024),
         )
     })?;
     serde_json::from_slice(&bytes).map_err(|_| Error::bad())

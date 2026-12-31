@@ -86,9 +86,9 @@ Gate: movement budget correct after split moves; inaccessible path rejected, sta
 
 ## M5 — initiative & combat (weeks 9–10)
 1. **M5.1 — combat core (complete).** Manual initiative and stable ties, encounter phases, round advancement, independent movement refills, action, bonus action and reaction use.
-2. **M5.2a � combat persistence.** Capture saved terrain and profiles, save each revision and its audit event together, and recover combat after reconnecting to PostgreSQL. Test competing writes and rollback.
-3. **M5.2b � combat API.** Authorize local DM requests, expose creation, read and revision-checked commands, handle retries and generate the shared TypeScript contract. Test recovery across API restarts.
-4. **M5.2c � combat UI.** Add encounter setup, manual initiative, the initiative ribbon, turn controls and confirmed resource balances. Verify refresh and stale-tab recovery.
+2. **M5.2a — combat persistence.** Capture saved terrain and profiles, save each revision and its audit event together, and recover combat after reconnecting to PostgreSQL. Test competing writes and rollback.
+3. **M5.2b — combat API.** Authorize local DM requests, expose creation, read and revision-checked commands, handle retries and generate the shared TypeScript contract. Test recovery across API restarts.
+4. **M5.2c — combat UI.** Add encounter setup, manual initiative, the initiative ribbon, turn controls and confirmed resource balances. Verify refresh and stale-tab recovery.
 5. **M5.3 — resolution.** HP, temporary HP, damage, healing, resistances, defeat, injected dice rolls and logged DM edits. Verify the two-round gate with the UI.
 B: encounter prep, initiative ribbon, health/status inspector, action controls, dice results, combat log, skip/end turn buttons and DM overrides.
 Gate: two-round combat can be run, including an out-of-turn reaction, healing, defeat, and DM edit. Persist every accepted transition; reject an unauthorized command.

@@ -1,0 +1,133 @@
+//! Saved combat for the local DM. Never expose the private snapshot or audit rows.
+use crate::{
+    profile::ProfileId,
+    skirmish::{CombatantId, CombatantView},
+    template::{MapCell, MapTemplate, TemplateId},
+};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+pub struct CombatId(pub Uuid);
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CombatPlacement {
+    pub profile_id: ProfileId,
+    pub profile_revision: i32,
+    pub at: MapCell,
+    pub initiative: i32,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CreateCombat {
+    pub request_id: Uuid,
+    pub expected_revision: i32,
+    pub combatants: Vec<CombatPlacement>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum CombatPhase {
+    Draft,
+    Active,
+    Paused,
+    Completed,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum CombatResource {
+    Action,
+    BonusAction,
+    Reaction,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum CombatCommand {
+    Start {},
+    Pause {},
+    Resume {},
+    EndCombat {},
+    EndTurn {
+        combatant_id: CombatantId,
+    },
+    Spend {
+        combatant_id: CombatantId,
+        resource: CombatResource,
+    },
+    Walk {
+        combatant_id: CombatantId,
+        destination: MapCell,
+    },
+    Fly {
+        combatant_id: CombatantId,
+        destination: MapCell,
+    },
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CombatIntent {
+    pub request_id: Uuid,
+    pub command: CombatCommand,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CombatTurn {
+    pub combatant_id: CombatantId,
+    pub initiative: i32,
+    pub action: bool,
+    pub bonus_action: bool,
+    pub reaction: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CombatView {
+    pub id: CombatId,
+    pub revision: i32,
+    pub template_id: TemplateId,
+    pub source_revision: i32,
+    pub document: MapTemplate,
+    pub combatants: Vec<CombatantView>,
+    pub phase: CombatPhase,
+    pub round: u32,
+    pub current: Option<CombatantId>,
+    pub order: Vec<CombatTurn>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CombatReceipt {
+    pub revision: i32,
+    pub accepted_revision: i32,
+    pub combat: CombatView,
+}
+
+pub(crate) fn declarations() -> String {
+    [
+        CombatId::decl(),
+        CombatPlacement::decl(),
+        CreateCombat::decl(),
+        CombatPhase::decl(),
+        CombatResource::decl(),
+        CombatCommand::decl(),
+        CombatIntent::decl(),
+        CombatTurn::decl(),
+        CombatView::decl(),
+        CombatReceipt::decl(),
+    ]
+    .iter()
+    .map(|decl| format!("export {decl}\n"))
+    .collect()
+}

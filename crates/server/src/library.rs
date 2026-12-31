@@ -1,4 +1,5 @@
 //! Opt-in, single-DM development routes. Never mount these on the demo sockets.
+mod combats;
 mod practice;
 mod profiles;
 mod skirmishes;
@@ -165,6 +166,9 @@ async fn guard(State(editor): State<Editor>, req: Request, next: Next) -> Respon
 
 pub fn routes(db: Option<PgPool>, editor: Editor) -> Router {
     Router::new()
+        .route("/api/v1/map-templates/{id}/combats", any(combats::create))
+        .route("/api/v1/combats/{id}", any(combats::read))
+        .route("/api/v1/combats/{id}/commands", any(combats::command))
         .route("/api/v1/profiles", any(profiles::collection))
         .route("/api/v1/profiles/{id}", any(profiles::item))
         .route("/api/v1/map-templates", any(collection))

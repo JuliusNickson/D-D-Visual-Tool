@@ -26,6 +26,7 @@ pub enum Error {
     Storage(StoreError),
     Placement(StartError),
     Rejected(CombatError),
+    RequestConflict,
     AlreadyAccepted(i32),
     AlreadyCreated(EncounterId),
 }
@@ -191,7 +192,11 @@ pub async fn apply(
 ) -> Result<Saved, Error> {
     let mut tx = pool.begin().await.map_err(StoreError::from)?;
     let row = combats::lock(&mut tx, id.0).await?;
-    if let Some(rev) = combats::accepted(&mut tx, id.0, request).await? {
+    let event = encode(&action)?;
+    if let Some((rev, same)) = combats::accepted(&mut tx, id.0, request, &event).await? {
+        if !same || expected != rev - 1 {
+            return Err(Error::RequestConflict);
+        }
         return Err(Error::AlreadyAccepted(rev));
     }
     if row.revision != expected {
@@ -209,7 +214,7 @@ pub async fn apply(
         id: id.0,
         request,
         state: encode(&combat.snapshot())?,
-        event: encode(&action)?,
+        event,
     }
     .advance(tx, expected)
     .await?;

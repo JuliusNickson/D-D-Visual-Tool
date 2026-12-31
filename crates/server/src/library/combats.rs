@@ -1,0 +1,268 @@
+//! Local DM projection. Never serialize the stored sources or audit history.
+use super::{
+    walks::{cell, input, position, respond},
+    *,
+};
+use crate::combats::{self, Action, Error as Failure, Saved};
+use combat_core::{
+    skirmish::{
+        combat::{CombatError, Command, Phase, Resource},
+        MAX_COMBATANTS,
+    },
+    EncounterId, EntityId,
+};
+use protocol::{
+    combat::*,
+    skirmish::{CombatantId, CombatantView},
+};
+
+fn view(saved: Saved) -> CombatView {
+    let Saved {
+        id,
+        combat,
+        sources,
+    } = saved;
+    let combatants = combat
+        .board()
+        .combatants()
+        .iter()
+        .zip(sources.roster)
+        .map(|(c, m)| {
+            let profile = m.profile.document;
+            CombatantView {
+                id: CombatantId(c.id.0),
+                name: profile.name,
+                kind: profile.kind,
+                emblem: profile.emblem,
+                size_cells: profile.size_cells,
+                position: cell(c.position),
+                speed_feet: profile.speeds.walk.into(),
+                remaining_feet: c.remaining_feet,
+                flight_speed_feet: profile.speeds.fly.into(),
+                remaining_flight_feet: c.remaining_flight_feet,
+            }
+        })
+        .collect();
+    let order = combat
+        .order()
+        .iter()
+        .map(|t| CombatTurn {
+            combatant_id: CombatantId(t.id.0),
+            initiative: t.initiative,
+            action: t.resources.action,
+            bonus_action: t.resources.bonus_action,
+            reaction: t.resources.reaction,
+        })
+        .collect();
+    CombatView {
+        id: CombatId(id.0),
+        revision: combat.revision(),
+        template_id: sources.map.id,
+        source_revision: sources.map.revision,
+        document: sources.map.document,
+        combatants,
+        order,
+        round: combat.round(),
+        current: combat.current().map(|id| CombatantId(id.0)),
+        phase: match combat.phase() {
+            Phase::Draft => CombatPhase::Draft,
+            Phase::Active => CombatPhase::Active,
+            Phase::Paused => CombatPhase::Paused,
+            Phase::Completed => CombatPhase::Completed,
+        },
+    }
+}
+
+fn receipt(status: Status, accepted_revision: i32, saved: Saved) -> Response {
+    let combat = view(saved);
+    respond(
+        status,
+        combat.revision,
+        CombatReceipt {
+            revision: combat.revision,
+            accepted_revision,
+            combat,
+        },
+    )
+}
+
+fn conflict() -> Error {
+    Error::new(
+        Status::CONFLICT,
+        Code::Conflict,
+        "This request ID was already used with different input.",
+    )
+}
+fn unavailable() -> Error {
+    Error::new(
+        Status::SERVICE_UNAVAILABLE,
+        Code::Unavailable,
+        "Saved combat is unavailable.",
+    )
+}
+fn failure(e: Failure) -> Error {
+    let rejected =
+        |message| Error::new(Status::UNPROCESSABLE_ENTITY, Code::InvalidRequest, message);
+    match e {
+        Failure::Storage(StoreError::Missing) => Error::new(
+            Status::NOT_FOUND,
+            Code::NotFound,
+            "Combat or source unavailable.",
+        ),
+        Failure::Storage(StoreError::Stale) => Error::new(
+            Status::PRECONDITION_FAILED,
+            Code::Conflict,
+            "Combat changed. Reload it before trying again.",
+        ),
+        Failure::Storage(StoreError::Unavailable | StoreError::Unsupported) => unavailable(),
+        Failure::Placement(e) => skirmishes::misplaced(e),
+        Failure::Rejected(e) => match e {
+            CombatError::WrongPhase => {
+                rejected("This command is unavailable in the current combat phase.")
+            }
+            CombatError::NotCurrentTurn => rejected("It is another combatant’s turn."),
+            CombatError::AlreadySpent => rejected("This resource has already been spent."),
+            CombatError::RoundExhausted => unavailable(),
+            CombatError::Board(e) => skirmishes::failure(e),
+        },
+        Failure::RequestConflict | Failure::AlreadyAccepted(_) | Failure::AlreadyCreated(_) => {
+            conflict()
+        }
+    }
+}
+
+pub(super) async fn create(
+    State(db): State<Option<PgPool>>,
+    Path(raw): Path<String>,
+    req: Request,
+) -> Result<Response, Error> {
+    let template = TemplateId(Uuid::parse_str(&raw).map_err(|_| Error::bad())?);
+    let body: CreateCombat = input(req, 16 * 1024).await?;
+    if body.request_id.is_nil()
+        || body.expected_revision < 1
+        || !(1..=MAX_COMBATANTS).contains(&body.combatants.len())
+        || body.combatants.iter().any(|c| c.profile_revision < 1)
+    {
+        return Err(Error::bad());
+    }
+    let roster: Vec<_> = body
+        .combatants
+        .into_iter()
+        .map(|c| combats::Placement {
+            profile: c.profile_id,
+            revision: c.profile_revision,
+            at: position(c.at),
+            initiative: c.initiative,
+        })
+        .collect();
+    let pool = db.as_ref().ok_or_else(unavailable)?;
+    match combats::create(
+        pool,
+        body.request_id,
+        template,
+        body.expected_revision,
+        &roster,
+    )
+    .await
+    {
+        Ok(saved) => Ok(receipt(Status::CREATED, 1, saved)),
+        Err(Failure::AlreadyCreated(id)) => {
+            let saved = combats::load(pool, id).await.map_err(failure)?;
+            let sources = &saved.sources;
+            if sources.map.id != template
+                || sources.map.revision != body.expected_revision
+                || roster.len() != sources.roster.len()
+                || roster.iter().zip(&sources.roster).any(|(p, m)| {
+                    p.profile != m.profile.id
+                        || p.revision != m.profile.revision
+                        || p.at != m.start
+                        || p.initiative != m.initiative
+                })
+            {
+                return Err(conflict());
+            }
+            Ok(receipt(Status::OK, 1, saved))
+        }
+        Err(Failure::Storage(StoreError::Stale)) => Err(Error::new(
+            Status::CONFLICT,
+            Code::Conflict,
+            "Reload the changed map or profile before starting combat.",
+        )),
+        Err(e) => Err(failure(e)),
+    }
+}
+
+fn encounter(raw: &str) -> Result<EncounterId, Error> {
+    Uuid::parse_str(raw)
+        .map(EncounterId)
+        .map_err(|_| Error::bad())
+}
+
+pub(super) async fn read(
+    State(db): State<Option<PgPool>>,
+    Path(raw): Path<String>,
+    req: Request,
+) -> Result<Response, Error> {
+    if req.method() != Method::GET {
+        return Err(Error::method());
+    }
+    let saved = combats::load(db.as_ref().ok_or_else(unavailable)?, encounter(&raw)?)
+        .await
+        .map_err(failure)?;
+    Ok(respond(Status::OK, saved.combat.revision(), view(saved)))
+}
+
+fn action(cmd: CombatCommand) -> Action {
+    use CombatCommand::*;
+    Action::Turn(match cmd {
+        Start {} => Command::Start,
+        Pause {} => Command::Pause,
+        Resume {} => Command::Resume,
+        EndCombat {} => Command::EndCombat,
+        EndTurn { combatant_id } => Command::EndTurn(EntityId(combatant_id.0)),
+        Spend {
+            combatant_id,
+            resource,
+        } => Command::Spend(
+            EntityId(combatant_id.0),
+            match resource {
+                CombatResource::Action => Resource::Action,
+                CombatResource::BonusAction => Resource::BonusAction,
+                CombatResource::Reaction => Resource::Reaction,
+            },
+        ),
+        Walk {
+            combatant_id,
+            destination,
+        } => return Action::Walk(EntityId(combatant_id.0), position(destination)),
+        Fly {
+            combatant_id,
+            destination,
+        } => return Action::Fly(EntityId(combatant_id.0), position(destination)),
+    })
+}
+
+pub(super) async fn command(
+    State(db): State<Option<PgPool>>,
+    Path(raw): Path<String>,
+    req: Request,
+) -> Result<Response, Error> {
+    if req.method() != Method::POST {
+        return Err(Error::method());
+    }
+    let id = encounter(&raw)?;
+    let rev = revision(req.headers())?;
+    let body: CombatIntent = input(req, 1024).await?;
+    if body.request_id.is_nil() {
+        return Err(Error::bad());
+    }
+    let pool = db.as_ref().ok_or_else(unavailable)?;
+    match combats::apply(pool, id, body.request_id, rev, action(body.command)).await {
+        Ok(saved) => Ok(receipt(Status::OK, saved.combat.revision(), saved)),
+        Err(Failure::AlreadyAccepted(original)) => {
+            let saved = combats::load(pool, id).await.map_err(failure)?;
+            Ok(receipt(Status::OK, original, saved))
+        }
+        Err(e) => Err(failure(e)),
+    }
+}
