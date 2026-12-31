@@ -4,7 +4,7 @@ Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs bef
 
 ## M7 — interactive terrain
 
-M7.2 adds door controls to the [saved combat screen](../apps/web/src/features/combat/Turns.tsx). Use the [door commands](M7_TERRAIN.md#m71-doors-in-a-saved-fight) and the returned `document`, `lockedDoors` and `interaction`. The client already validates them and describes them in the log. Show a locked door in text as well as in the scene. Keep a creature's `useDoor` separate from the DM's `setDoor`, and say when a use will cost the action. Route and targeting queries must refresh with the new revision.
+The [door panel](../apps/web/src/features/combat/DoorPanel.tsx) and [overlay](../apps/web/src/features/combat/DoorOverlay.tsx) follow the [M7.2 behavior](M7_TERRAIN.md#m72-door-controls). [Door helpers](../apps/web/src/features/combat/doors.ts) only explain what the server would refuse. Rust decides. Door targets are the one overlay object that opts in to [picking](../apps/web/src/engine/picking.ts). Keep a creature's `useDoor` separate from the DM's `setDoor`, and preserve the [browser tests](../apps/web/tests/doors.spec.ts) for phone width, map picking and stale tabs. M7.4 can extend the panel to breakable objects.
 
 ## M6 — targeting and effects
 

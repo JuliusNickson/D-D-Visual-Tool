@@ -121,10 +121,10 @@ export function checkedHistory(v: unknown, view: CombatView, before?: number): C
 
 export const diceName = (count: number, sides: number, bonus: number) => count + 'd' + sides + (bonus ? signed(bonus) : '')
 
-export type Names = { creature: (id: string) => string; place: (at: MapCell) => string }
+export type Names = { creature: (id: string) => string; place: (at: MapCell) => string; door: (id: string) => string }
 
 /** One sentence per confirmed change. Amounts come from the command or the server's result. */
-export function describe(command: CombatCommand | null, outcome: CombatOutcome | undefined, { creature, place }: Names): string {
+export function describe(command: CombatCommand | null, outcome: CombatOutcome | undefined, { creature, place, door }: Names): string {
   if (!command) return 'Combat created.'
   const removed = outcome?.kind === 'conditionsRemoved'
     ? ' Removed ' + outcome.conditionIds.map(id => '#' + id).join(', ') + '.' : ''
@@ -137,7 +137,7 @@ export function describe(command: CombatCommand | null, outcome: CombatOutcome |
     }
     case 'editCondition': return 'Edited #' + command.conditionId + ' · ' + expiry(command.duration) + (command.note ? ' · ' + command.note : '')
     case 'removeCondition': return removed.trim() || 'Removed #' + command.conditionId + '.'
-    case 'setDoor': return 'DM ' + { open: 'opened', closed: 'closed', locked: 'locked' }[command.state] + ' a door.'
+    case 'setDoor': return 'DM ' + { open: 'opened', closed: 'closed', locked: 'locked' }[command.state] + ' the door at ' + door(command.doorId) + '.'
     case 'start': return 'Combat started.'
     case 'pause': return 'Combat paused.'
     case 'resume': return 'Combat resumed.'
@@ -154,7 +154,7 @@ export function describe(command: CombatCommand | null, outcome: CombatOutcome |
   const who = creature(command.combatantId)
   switch (command.kind) {
     case 'endTurn': return who + '’s turn ended.' + removed
-    case 'useDoor': return who + (command.open ? ' opened' : ' closed') + ' a door'
+    case 'useDoor': return who + (command.open ? ' opened' : ' closed') + ' the door at ' + door(command.doorId)
       + (outcome?.kind === 'doorUsed' && outcome.actionSpent ? ' with an action.' : '.')
     case 'spend': return who + ' used ' + { action: 'an action', bonusAction: 'a bonus action', reaction: 'a reaction' }[command.resource] + '.'
     case 'walk': return who + ' walked to ' + place(command.destination) + '.'

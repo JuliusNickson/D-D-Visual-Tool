@@ -4,7 +4,7 @@ The [development plan](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) list
 
 ## M7.1 doors in a saved fight
 
-The [door rules](../crates/combat-core/src/skirmish/combat/doors.rs) run inside the existing [combat command transaction](M5_COMBAT.md#routes). A change updates movement and sight in one revision. No screen sends these commands yet. M7.2 adds the controls.
+The [door rules](../crates/combat-core/src/skirmish/combat/doors.rs) run inside the existing [combat command transaction](M5_COMBAT.md#routes). A change updates movement and sight in one revision. The [door controls](#m72-door-controls) send these commands from the Combat screen.
 
 | Command kind | Additional fields | Rule |
 | --- | --- | --- |
@@ -31,3 +31,16 @@ The [door rules](../crates/combat-core/src/skirmish/combat/doors.rs) run inside 
 The fight stores only the doors that differ from the captured map, up to 128. Returning a door to its original state frees its place. Fights saved before M7 reopen with their authored doors and an available interaction. No migration is needed.
 
 Run `cargo test --locked -p combat-core door` and the [API tests](../crates/server/tests/library/doors.rs) with `cargo test --locked -p server --test library doors`. Add `-- --include-ignored` and `DATABASE_URL` for the saved-fight test.
+
+## M7.2 door controls
+
+Open a [saved fight](M5_COMBAT.md#run-a-fight) on a map with a door. The **Doors** panel is below the board.
+
+1. Click a door on the map or choose it in the **Door** list. Without a choice, the panel offers the door beside the current creature. A new turn clears the choice. The board outlines the chosen door and labels locked ones. The panel always gives the state in words.
+2. The first button lets the current creature open or close the door. The text beside it says whether this uses the free interaction or the action, or why it is unavailable. Then continue moving with **Confirm walk**.
+3. **DM open**, **DM close**, **DM lock** and **DM unlock** change any door at no cost. A door with a wide creature in the doorway cannot close.
+4. The details panel shows each creature's **Free interaction** as available or used. The combat log names each door and says when an action was spent.
+
+The panel stays open beside **Ruler & areas**, and a door change refreshes the preview. While targeting is open, clicks on the map aim the template and never pick a door. An open door is clickable at its sill, so the squares behind it stay reachable. After a change in another tab, the fight refreshes and the command is not repeated.
+
+Run `npm --prefix apps/web run test:e2e -- doors.spec.ts` with the [disposable library](../README.md#local-dm-library) and `VTT_EXPECT_LIBRARY=1`.

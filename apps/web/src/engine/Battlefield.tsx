@@ -27,11 +27,12 @@ import { useRoomStore } from '../stores/roomStore'
 export type TileTool = {
   label: string
   hint: string
-  /** Drawn inside the scene. Every object must opt out of picking. */
+  /** Drawn inside the scene. Every object must opt out of picking, except door targets. */
   overlay: ReactNode
   /** `moved` is false when the camera moved the board under a still pointer. */
   onHover: (cell: GridCell | null, moved: boolean) => void
-  onPick: (cell: GridCell | null) => void
+  /** A door reports its ID and the square it belongs to. */
+  onPick: (cell: GridCell | null, doorId?: string) => void
   /** Return true when the key was used. Other keys still control the camera. */
   onKey: (event: ReactKeyboardEvent) => boolean
 }
@@ -283,7 +284,7 @@ export function BattlefieldView({
   const selectedToken = scene.tokens.find((token) => token.id === selectedTokenId) ?? null
   const onPick = useCallback((hit: GameplayHit | null) => {
     if (tool) {
-      tool.onPick(hit?.cell ?? null)
+      tool.onPick(hit?.cell ?? null, hit?.doorId)
       return
     }
     if (hit?.tokenId) {
@@ -301,7 +302,7 @@ export function BattlefieldView({
     setSelectedTokenId(next.tokenId)
   }, [onDestination, scene.tokens, selectedToken, tool])
   const onHover = useCallback((hit: GameplayHit | null, moved: boolean) => {
-    if (tool) tool.onHover(hit?.cell ?? null, moved)
+    if (tool) tool.onHover(hit?.doorId ? null : hit?.cell ?? null, moved)
     else setHover(hit)
   }, [tool])
   useEffect(() => {
