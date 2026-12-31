@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MapCell, SavedProfile, SavedTemplate } from '../../../../../shared/protocol'
 import { LibraryFailure } from '../../services/localEditor'
+import { draftCreator, validScore } from '../combat/api'
 import { FloorPicker } from '../maps/FloorPicker'
 import { tileName } from '../maps/floors'
 import { isTavern } from '../maps/tavern'
@@ -16,7 +17,7 @@ import { MAX_COMBATANTS, covers, labels, localSkirmishes, openFloor, overlap, pl
 const options = { retry: false, networkMode: 'always', gcTime: 0, staleTime: Infinity, refetchOnWindowFocus: false } as const
 type Note = { tone: 'status' | 'alert'; text: string; reload?: boolean }
 
-export function Placement({ api, stamp, refreshing, refresh, back, notice, onStart, map, leave }: SetupProps & {
+export function Placement({ api, stamp, refreshing, refresh, back, notice, onStart, onCombat, map, leave }: SetupProps & {
   map: SavedTemplate
   leave: () => void
 }) {
@@ -28,6 +29,8 @@ export function Placement({ api, stamp, refreshing, refresh, back, notice, onSta
   const tile = useTileAim(document.mapData, levels)
   const { aim } = tile
   const [placed, setPlaced] = useState<Placed[]>([])
+  const [createDraft] = useState(draftCreator)
+  const [scores, setScores] = useState<Record<string, string>>({})
   const [brushId, setBrushId] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [rejected, setRejected] = useState<string | null>(null)
@@ -56,12 +59,16 @@ export function Placement({ api, stamp, refreshing, refresh, back, notice, onSta
   const start = useMutation({
     retry: false, networkMode: 'always',
     mutationFn: async () => {
+      if (onCombat) {
+        const view = await createDraft(map, placed, scores)
+        return () => onCombat(view)
+      }
       // A restarted API issues a new session, so always ask again.
       const next = await localSkirmishes()
       if (!next) throw new Error('The local editor is disabled.')
-      return { next, view: await next.start(map, placed) }
+      const view = await next.start(map, placed)
+      return () => onStart(next, view)
     },
-    onSuccess: ({ next, view }) => onStart(next, view),
     onError: e => {
       const failure = e instanceof LibraryFailure ? e : null
       const wrong = placed[rejectedIndex(failure?.path) ?? -1]
@@ -106,17 +113,19 @@ export function Placement({ api, stamp, refreshing, refresh, back, notice, onSta
     },
     onError: e => setNote({ tone: 'alert', text: e.message, reload: true }),
   })
+  const begin = () => start.mutate(undefined, { onSuccess: finish => finish() })
   const busy = start.isPending || reload.isPending
 
   // A reload can shrink the floor or change a creature's size.
   const problems = new Set(placed.filter(p => p.key === rejected || !open(p)
     || placed.some(q => q !== p && overlap(p, q))).map(p => p.key))
-  const ready = !!placed.length && !problems.size && !busy
+  const scoresReady = !onCombat || placed.every(p => validScore(scores[p.key] ?? ''))
+  const ready = !!placed.length && !problems.size && scoresReady && !busy
 
   const under = (cell: MapCell) => placed.find(p => covers(p, cell))
   function obstacle(at: MapCell): string | null {
     if (!profile) return null
-    if (placed.length >= MAX_COMBATANTS) return 'A skirmish holds up to ' + MAX_COMBATANTS + ' creatures.'
+    if (placed.length >= MAX_COMBATANTS) return 'The roster holds up to ' + MAX_COMBATANTS + ' creatures.'
     const space = { at, sizeCells: profile.document.sizeCells }
     if (!open(space)) return profile.document.name + ' needs clear floor under its whole space.'
     const other = placed.find(p => overlap(p, space))
@@ -188,7 +197,7 @@ export function Placement({ api, stamp, refreshing, refresh, back, notice, onSta
   return <div className="map-preview skirmish">
     <header>
       <div>
-        <div className="eyebrow">NEW SKIRMISH · MAP REVISION {map.revision}</div>
+        <div className="eyebrow">{onCombat ? 'COMBAT SETUP' : 'NEW SKIRMISH'} · MAP REVISION {map.revision}</div>
         <h1>{document.name}</h1>
       </div>
       {levels.length > 1 && <FloorPicker levels={levels} level={tile.level} tavern={tavern} onChange={tile.changeLevel} />}
@@ -202,7 +211,7 @@ export function Placement({ api, stamp, refreshing, refresh, back, notice, onSta
       <SkirmishBoard document={document} level={tile.level} pieces={pieces} selected={selected} problems={problems}
         aim={aim ? { at: there?.at ?? aim, sizeCells: there?.sizeCells ?? size, blocked: !!reason } : null}
         notice="Placing creatures" starts tool={{
-          label: 'Skirmish setup. Arrows move the cursor along the grid, brackets change floor, Enter places the chosen creature or selects one, Delete removes the selected creature and Escape clears the choice.',
+          label: (onCombat ? 'Combat' : 'Skirmish') + ' setup. Arrows move the cursor along the grid, brackets change floor, Enter places the chosen creature or selects one, Delete removes the selected creature and Escape clears the choice.',
           hint: 'Arrows aim · [ ] floor · Enter places · Del removes · Esc clears',
           onHover: tile.onHover,
           onPick: cell => { tile.byPointer(); pick(cell) },
@@ -227,28 +236,44 @@ export function Placement({ api, stamp, refreshing, refresh, back, notice, onSta
             <button disabled={refreshing || busy} onClick={refresh}>Refresh list</button>
           </div>
         </section>
-        <section className="walk-panel" aria-label="Skirmish roster">
+        <section className="walk-panel" aria-label={onCombat ? 'Combat roster' : 'Skirmish roster'}>
           {profile && <p><strong>{profile.document.name}</strong> · {side(profile.document.kind)} · {size} × {size} · {profile.document.speeds.walk} ft</p>}
           {brushId && brush.isPending && <p role="status">Opening creature…</p>}
           {brushId && brush.error && <p role="alert">{brush.error.message}</p>}
           <p className="walk-ruler" role="status" aria-label="Placement">{hint}</p>
           <h2 ref={roster} tabIndex={-1}>Placed · {placed.length}</h2>
-          <ul className="skirmish-list">{placed.map((p, i) => <li key={p.key}>
+          {onCombat && <small>Enter whole initiative scores. For ties, the higher row goes first.</small>}
+          <ul className="skirmish-list">{placed.map((p, i) => <li key={p.key} className={onCombat ? 'score-row' : undefined}>
             <button aria-pressed={selected === p.key} onClick={() => setSelected(p.key)}>
               <span>{names[i]}<small>{side(p.kind)} · {tileName(p.at, tavern)}</small>
                 {problems.has(p.key) && <small className="problem">Does not fit here</small>}</span>
             </button>
+            {onCombat && <div className="score-controls">
+              <label>Initiative<input aria-label={'Initiative for ' + names[i]} type="number" step="1"
+                min="-2147483648" max="2147483647" disabled={busy} value={scores[p.key] ?? ''}
+                aria-invalid={!!scores[p.key] && !validScore(scores[p.key])}
+                onChange={e => setScores({ ...scores, [p.key]: e.target.value })} /></label>
+              <button aria-label={'Move ' + names[i] + ' earlier'} disabled={busy || i === 0} onClick={() => {
+                const next = placed.slice()
+                next.splice(i, 1)
+                next.splice(i - 1, 0, p)
+                setPlaced(next)
+              }}>↑ Earlier</button>
+            </div>}
             <button aria-label={'Remove ' + names[i]} disabled={busy} onClick={() => remove(p)}>Remove</button>
           </li>)}</ul>
           <p role="status" aria-label="Setup result">{note?.tone === 'status' && note.text}</p>
           {note?.tone === 'alert' && <p role="alert">{note.text}</p>}
           <div className="walk-actions">
             {note?.reload && <button disabled={busy} onClick={() => reload.mutate()}>{reload.isPending ? 'Reloading…' : 'Reload and keep placements'}</button>}
-            <button className="gold" aria-disabled={!ready} onClick={() => {
-              if (ready && (!back || window.confirm('Start this skirmish? It replaces the current one in every tab.'))) start.mutate()
-            }}>{start.isPending ? 'Starting…' : 'Start skirmish'}</button>
+            {onCombat && !scoresReady && <small>Each creature needs a whole initiative score.</small>}
+            {onCombat ? <button className="gold" disabled={!ready} onClick={begin}>
+              {start.isPending ? 'Saving…' : 'Save combat draft'}
+            </button> : <button className="gold" aria-disabled={!ready} onClick={() => {
+              if (ready && (!back || window.confirm('Start this skirmish? It replaces the current one in every tab.'))) begin()
+            }}>{start.isPending ? 'Starting…' : 'Start skirmish'}</button>}
           </div>
-          {!back && <small>Starting replaces a skirmish that is open in another tab.</small>}
+          {!back && !onCombat && <small>Starting replaces a skirmish that is open in another tab.</small>}
         </section>
       </div>
     </div>

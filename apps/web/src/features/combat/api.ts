@@ -1,0 +1,100 @@
+import type { CombatCommand, CombatIntent, CombatTurn, CombatView, CreateCombat, SavedTemplate } from '../../../../../shared/protocol'
+import { localEditor, record, uuid } from '../../services/localEditor'
+import { coord } from '../maps/geometry'
+import { checkedDocument } from '../maps/portable'
+import { checkedRoster, type Placed } from '../skirmish/roster'
+
+const integer = (n: unknown, min = 1): n is number =>
+  typeof n === 'number' && Number.isInteger(n) && n >= min && n <= 2147483647
+
+export const validScore = (s: string) => /^-?\d+$/.test(s) && integer(Number(s), -2147483648)
+
+function turn(t: unknown): CombatTurn {
+  if (!record(t) || typeof t.combatantId !== 'string' || !integer(t.initiative, -2147483648)
+    || typeof t.action !== 'boolean' || typeof t.bonusAction !== 'boolean' || typeof t.reaction !== 'boolean')
+    throw new Error('Invalid turn resources.')
+  return { combatantId: t.combatantId, initiative: t.initiative, action: t.action, bonusAction: t.bonusAction, reaction: t.reaction }
+}
+
+export function checkedCombat(v: unknown, expected?: string): CombatView {
+  if (!record(v) || typeof v.id !== 'string' || !uuid.test(v.id) || (expected && v.id !== expected)
+    || typeof v.templateId !== 'string' || !uuid.test(v.templateId) || !integer(v.sourceRevision)
+    || !integer(v.revision) || !integer(v.round, 0)) throw new Error('Unexpected combat response.')
+  const { id, templateId, sourceRevision, revision, round, phase, current } = v
+  const document = checkedDocument(v.document)
+  const combatants = checkedRoster(v.combatants, document)
+  const index = (key: string) => combatants.findIndex(c => c.id === key)
+  if (!Array.isArray(v.order) || v.order.length !== combatants.length) throw new Error('Incomplete initiative order.')
+  const order = v.order.map(turn)
+  if (new Set(order.map(t => t.combatantId)).size !== order.length || order.some((t, i) => {
+    const prev = order[i - 1]
+    return index(t.combatantId) < 0 || (prev && (prev.initiative < t.initiative
+      || (prev.initiative === t.initiative && index(prev.combatantId) > index(t.combatantId))))
+  })) throw new Error('Invalid initiative order.')
+  if ((phase !== 'draft' && phase !== 'active' && phase !== 'paused' && phase !== 'completed')
+    || (current !== null && (typeof current !== 'string' || index(current) < 0))
+    || ((phase === 'active' || phase === 'paused') !== (current !== null))
+    || (phase === 'draft') !== (round === 0) || (phase === 'draft') !== (revision === 1)
+    || combatants.some(c => c.remainingFeet > c.speedFeet)
+    || (phase === 'draft' && (order.some(t => !t.action || !t.bonusAction || !t.reaction)
+      || combatants.some(c => c.remainingFeet !== c.speedFeet || c.remainingFlightFeet !== c.flightSpeedFeet))))
+    throw new Error('Invalid combat state.')
+  return { id, templateId, sourceRevision, revision, round, phase, current, document, combatants, order }
+}
+
+export function checkedReceipt(data: unknown, accepted: number, id?: string) {
+  if (!record(data) || data.acceptedRevision !== accepted) throw new Error('Unexpected combat receipt.')
+  const view = checkedCombat(data.combat, id)
+  if (data.revision !== view.revision || view.revision < accepted) throw new Error('Unexpected combat revision.')
+  return view
+}
+
+async function connect() {
+  const send = await localEditor()
+  if (!send) throw new Error('Saved combat needs the local editor API and PostgreSQL.')
+  return send
+}
+
+// Keep the same request ID if the DM retries a creation after losing its reply.
+export function draftCreator() {
+  let previous = ''
+  let requestId = ''
+  return async (map: SavedTemplate, placed: Placed[], scores: Record<string, string>) => {
+    const combatants = placed.map(({ profileId, profileRevision, at, key }) =>
+      ({ profileId, profileRevision, at, initiative: Number(scores[key]) }))
+    const signature = JSON.stringify([map.id, map.revision, combatants])
+    if (signature !== previous) {
+      previous = signature
+      requestId = crypto.randomUUID()
+    }
+    const body: CreateCombat = { requestId, expectedRevision: map.revision, combatants }
+    const send = await connect()
+    const view = checkedReceipt(await send('/api/v1/map-templates/' + map.id + '/combats', 'POST', body), 1)
+    if (view.templateId !== map.id || view.sourceRevision !== map.revision || view.combatants.length !== placed.length
+      || view.combatants.some((c, i) => c.name !== placed[i].name || c.kind !== placed[i].kind
+        || c.sizeCells !== placed[i].sizeCells || c.speedFeet !== placed[i].speedFeet || c.flightSpeedFeet !== placed[i].flightSpeedFeet
+        || view.order.find(t => t.combatantId === c.id)?.initiative !== combatants[i].initiative
+        || (view.revision === 1 && coord(c.position) !== coord(placed[i].at)))) throw new Error('Unexpected combat roster.')
+    return view
+  }
+}
+
+const path = (id: string) => '/api/v1/combats/' + id
+
+export async function readCombat(id: string) {
+  if (!uuid.test(id)) throw new Error('Invalid combat ID.')
+  const send = await connect()
+  return checkedCombat(await send(path(id)), id)
+}
+
+export async function command(view: CombatView, action: CombatCommand) {
+  const send = await connect()
+  const intent: CombatIntent = { requestId: crypto.randomUUID(), command: action }
+  const data = await send(path(view.id) + '/commands', 'POST', intent, view.revision)
+  const next = checkedReceipt(data, view.revision + 1, view.id)
+  if (next.templateId !== view.templateId || next.sourceRevision !== view.sourceRevision
+    || next.order.length !== view.order.length || next.order.some((t, i) =>
+      t.combatantId !== view.order[i].combatantId || t.initiative !== view.order[i].initiative))
+    throw new Error('The saved roster changed unexpectedly.')
+  return next
+}

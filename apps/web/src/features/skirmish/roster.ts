@@ -80,7 +80,7 @@ function checkedCombatant(v: unknown, floors: Set<string>): CombatantView {
     flightSpeedFeet: v.flightSpeedFeet, remainingFlightFeet: v.remainingFlightFeet }
 }
 
-function checkedRoster(v: unknown, { mapData }: MapTemplate): CombatantView[] {
+export function checkedRoster(v: unknown, { mapData }: MapTemplate): CombatantView[] {
   if (!Array.isArray(v) || !whole(v.length, 1, MAX_COMBATANTS)) throw new Error('Unexpected skirmish roster.')
   const floors = new Set(mapData.surfaces.map(coord))
   const combatants = v.map(c => checkedCombatant(c, floors))

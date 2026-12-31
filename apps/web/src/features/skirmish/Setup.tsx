@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import type { SkirmishView } from '../../../../../shared/protocol'
+import type { CombatView, SkirmishView } from '../../../../../shared/protocol'
 import { uuid } from '../../services/localEditor'
 import { Placement } from './Placement'
 import type { SkirmishApi } from './roster'
@@ -17,8 +17,11 @@ export type SetupProps = {
   back?: () => void
   /** Why the DM is here again. */
   notice?: string
-  onStart: (api: SkirmishApi, view: SkirmishView) => void
-}
+  recent?: string
+} & (
+  | { onStart: (api: SkirmishApi, view: SkirmishView) => void; onCombat?: never }
+  | { onCombat: (view: CombatView) => void; onStart?: never }
+)
 
 function MapChoice({ api, stamp, choose }: Pick<SetupProps, 'api' | 'stamp'> & { choose: (id: string) => void }) {
   const list = useInfiniteQuery({
@@ -55,14 +58,15 @@ export function Setup(props: SetupProps) {
   return <div className="map-preview skirmish">
     <header>
       <div>
-        <div className="eyebrow">NEW SKIRMISH · LOCAL DM</div>
-        <h1>Skirmish</h1>
+        <div className="eyebrow">{props.onCombat ? 'SAVED COMBAT' : 'NEW SKIRMISH'} · LOCAL DM</div>
+        <h1>{props.onCombat ? 'Combat' : 'Skirmish'}</h1>
       </div>
       <div className="walk-actions">
         {back && <button onClick={back}>Back to current skirmish</button>}
         <button disabled={refreshing} onClick={refresh}>Refresh list</button>
       </div>
     </header>
+    {props.recent && <div className="walk-actions"><Link className="combat-resume" to={'/battlefield/combat/' + props.recent}>Reopen last combat →</Link></div>}
     {notice && <p role="alert">{notice}</p>}
     {id && !map.error && <p role="status">Opening map…</p>}
     {id && map.error && <><p role="alert">{map.error.message}</p>
