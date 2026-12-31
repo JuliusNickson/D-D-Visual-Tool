@@ -110,7 +110,7 @@ Let the DM measure, preview an area, confirm its targets and track conditions th
 
 | Step | Owner | Work | Acceptance checks |
 | --- | --- | --- | --- |
-| M6.1 — range and sight | Codex | Pure distance, line-of-sight and suggested cover functions in `grid-engine`. Walls and closed doors block sight. Open doors and broken walls do not. | Large creatures, stacked floors, corners, open and closed doors. Same result in both directions. |
+| M6.1 — range and sight (complete) | Codex | Pure distance, line-of-sight and suggested cover functions in `grid-engine`. Walls and closed doors block sight. Open doors and broken walls do not. | Large creatures, stacked floors, corners, open and closed doors. Same result in both directions. |
 | M6.2 — areas and targeting API | Codex, after M6.1 | Sphere, cone, line and cube. A read-only preview for the local DM returns cells, distances and suggested targets without changing the combat revision. Check the one range stored per ability. Regenerate TypeScript. | Fixed shapes across two elevations, exact boundaries, all rotations, oversized input and unauthorized requests. |
 | M6.3 — targeting UI | Cursor, after M6.2 | Ruler, 3D area overlay, rotation and an editable target list that feeds the existing damage controls. | The overlay matches the server's cells. It works by keyboard and never marks targets by color alone. |
 | M6.4 — conditions and durations | Codex, alongside M6.1 | Stable condition IDs, source, target, expiry boundary and concentration links, saved with each combat revision and logged. | Expires on the right creature's turn, including skips and round wrap. Retries never apply twice. Ending concentration clears linked effects. A pre-M6 fight reopens after an API restart. |

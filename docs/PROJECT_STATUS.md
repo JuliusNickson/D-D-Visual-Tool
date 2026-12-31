@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) in progress · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen.
 
@@ -226,8 +226,10 @@ Checks on main at `2da6422` passed: formatting, Clippy, 95 workspace tests, nine
 
 ## M6.1 — range and sight
 
-**On branch `feature/m6-1-range-sight`, not merged.** The grid engine measures [combat distance, line of sight and suggested cover](M6_TARGETING.md#m61-range-and-sight). Tests cover large creatures, stacked floors, corners, doors, props and both directions, including the real tavern map. No API, migration, dependency or UI change.
+**Merged at `a5b604f` via [PR #37](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/37).** The grid engine measures [combat distance, line of sight and suggested cover](M6_TARGETING.md#m61-range-and-sight). Tests cover large creatures, stacked floors, corners, doors, props and both directions, including the real tavern map. No API, migration, dependency or UI change.
+
+Formatting, Clippy and 103 workspace tests passed locally. The nine PostgreSQL tests and the web checks were not run locally. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/52971033114) passed on the pull request.
 
 ## Next task
 
-**Review and merge M6.1, then build M6.2 — areas and targeting API.** Follow the [M6 split](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11). M6.4 can start in parallel on a separate branch.
+**Build M6.2 — areas and targeting API.** Follow the [M6 split](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11). M6.4 can start in parallel on a separate branch.
