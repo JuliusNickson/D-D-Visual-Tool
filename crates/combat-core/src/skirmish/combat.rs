@@ -5,9 +5,10 @@ use grid_engine::{
     surface::{SurfaceGraph, Waypoint},
     GridPosition,
 };
+use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     Draft,
     Active,
@@ -15,14 +16,14 @@ pub enum Phase {
     Completed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Resource {
     Action,
     BonusAction,
     Reaction,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Resources {
     pub action: bool,
     pub bonus_action: bool,
@@ -46,7 +47,7 @@ pub struct Turn {
     flight_feet: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
     Start,
     Pause,
@@ -225,6 +226,9 @@ impl Combat {
         Ok(self.board.fly(expected, id, to)?)
     }
 }
+
+mod snapshot;
+pub use snapshot::{InvalidSnapshot, Snapshot};
 
 #[cfg(test)]
 mod tests;

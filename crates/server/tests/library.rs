@@ -166,6 +166,10 @@ async fn isolated(admin: &PgPool, schema: &str) -> PgPool {
         .execute(admin)
         .await
         .unwrap();
+    reconnect(schema).await
+}
+
+async fn reconnect(schema: &str) -> PgPool {
     let setup = format!("SET search_path TO {schema}");
     PgPoolOptions::new()
         .after_connect(move |conn, _| {
@@ -408,6 +412,9 @@ async fn test_encounter_freezes_one_revision_until_successful_replacement() {
         .await
         .unwrap();
 }
+
+#[path = "library/combats.rs"]
+mod combats;
 
 #[path = "library/profiles.rs"]
 mod profiles;

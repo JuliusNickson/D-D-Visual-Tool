@@ -1,0 +1,103 @@
+use super::*;
+
+/// Mutable state only. Rebuild the draft from the original sources first so
+/// initiative ties, speed limits and footprints come from the captured roster.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Snapshot {
+    phase: Phase,
+    round: u32,
+    current: usize,
+    turns: Vec<Balance>,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Balance {
+    id: EntityId,
+    position: GridPosition,
+    walk: u32,
+    flight: u32,
+    resources: Resources,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct InvalidSnapshot;
+
+impl Combat {
+    pub fn snapshot(&self) -> Snapshot {
+        let turns = self
+            .order
+            .iter()
+            .map(|turn| {
+                // Every turn belongs to exactly one validated board member.
+                let c = &self.board.combatants[self.board.index(turn.id).expect("turn on board")];
+                Balance {
+                    id: turn.id,
+                    position: c.position,
+                    walk: c.remaining_feet,
+                    flight: c.remaining_flight_feet,
+                    resources: turn.resources,
+                }
+            })
+            .collect();
+        Snapshot {
+            phase: self.phase,
+            round: self.round,
+            current: self.current,
+            turns,
+        }
+    }
+
+    pub fn restore(
+        terrain: SurfaceGraph,
+        roster: Vec<(Combatant, i32)>,
+        revision: i32,
+        state: Snapshot,
+    ) -> Result<Self, InvalidSnapshot> {
+        let mut combat = Self::draft(terrain, roster).map_err(|_| InvalidSnapshot)?;
+        if state.phase == Phase::Draft {
+            return if revision == 1 && state == combat.snapshot() {
+                Ok(combat)
+            } else {
+                Err(InvalidSnapshot)
+            };
+        }
+        let count = combat.order.len();
+        if state.turns.len() != count || state.current >= count || state.round == 0 {
+            return Err(InvalidSnapshot);
+        }
+        // Creation, start, completed turns and any required phase change.
+        let minimum = 2
+            + u64::from(state.round - 1) * count as u64
+            + state.current as u64
+            + u64::from(state.phase != Phase::Active);
+        if i64::from(revision) < minimum as i64 {
+            return Err(InvalidSnapshot);
+        }
+        for (turn, b) in combat.order.iter_mut().zip(state.turns) {
+            if b.id != turn.id
+                || b.walk > turn.walk_feet
+                || b.flight > turn.flight_feet
+                || !(turn.walk_feet - b.walk).is_multiple_of(grid_engine::FEET_PER_CELL)
+                || !(turn.flight_feet - b.flight).is_multiple_of(grid_engine::FEET_PER_CELL)
+            {
+                return Err(InvalidSnapshot);
+            }
+            let index = combat.board.index(b.id).map_err(|_| InvalidSnapshot)?;
+            let c = &mut combat.board.combatants[index];
+            c.position = b.position;
+            c.remaining_feet = b.walk;
+            c.remaining_flight_feet = b.flight;
+            turn.resources = b.resources;
+        }
+        // Validate all final footprints together, including moves through vacated spaces.
+        combat.board = Skirmish::start(combat.board.terrain, combat.board.combatants)
+            .map_err(|_| InvalidSnapshot)?;
+        combat.board.revision = revision;
+        combat.phase = state.phase;
+        combat.round = state.round;
+        combat.current = state.current;
+        Ok(combat)
+    }
+}

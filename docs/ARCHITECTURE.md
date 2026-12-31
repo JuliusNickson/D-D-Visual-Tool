@@ -118,6 +118,14 @@ The editor projects pointer rays onto the active logical elevation, including ho
 ## 9. Storage
 Relational user, campaign, membership and assets tables; versioned map/template/encounter JSONB; snapshots plus combat_events unique(room_id, sequence) and unique scoped request id; server owns migrations and revision checking. Either persist all authoritative encounter state in a snapshot or define normalized child rows as canonical, not both as independent truth. Initial approach: snapshot as truth and projections for list views. Use transactions + optimistic revision compare; backups and restore drills before public deployment.
 
+### M5.2a saved combat
+
+[Migration 0004](../migrations/0004_saved_combats.sql) stores a private version 1 snapshot in `saved_combats`. The [Rust service](../crates/server/src/combats.rs) locks the chosen map and profiles for shared reading during capture. The immutable sources include source revisions, original positions, manual initiative and roster order. The mutable state holds phase, round, turn index, positions and balances. Loading rebuilds the graph and initiative order from the copies and checks the restored roster against them. The library can change or disappear independently.
+
+Creation writes revision 1. Later commands lock the encounter row, check the request ID and expected revision, run the core rules and commit the new state and one `combat_events` row together. The event records the accepted command, actor, request ID, revision and database time. The creation event refers to the immutable sources on the encounter. Recovery reads the current snapshot directly. Request IDs remain reserved for the life of the history. Creation retries identify the original encounter for the local DM. Command retries identify the original revision within that encounter.
+
+This is internal storage for the single local DM. The API must authorize access before calling it and project responses explicitly. Copied profiles can contain private notes. Existing movement practice, profile practice and demo rooms remain in memory.
+
 ## 10. Testing and deployment
 The [M1 acceptance record](CURSOR_HANDOFF.md) separates browser, client state and Rust socket checks. CI runs the preview tests. The live browser suite requires a fresh API and `VTT_EXPECT_API=1`. Follow the [development plan](DEVELOPMENT_PLAN.md) for M2 map editing and later milestones.
 

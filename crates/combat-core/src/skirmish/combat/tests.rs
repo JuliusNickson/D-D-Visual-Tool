@@ -248,3 +248,57 @@ fn solo_turn_wraps_and_overflow_never_partially_refreshes() {
         CombatError::Board(SkirmishError::RevisionExhausted),
     );
 }
+
+#[test]
+fn restored_turns_keep_initiative_distinct_from_board_order() {
+    let mut c = pair();
+    let a = creature(0).id;
+    let b = creature(8).id;
+    accept(&mut c, Start);
+    c.walk(c.revision(), a, at(1)).unwrap();
+    accept(&mut c, EndTurn(a));
+    accept(&mut c, Spend(b, BonusAction));
+    accept(&mut c, Spend(a, Reaction));
+    accept(&mut c, Pause);
+    let mut loaded = Combat::restore(
+        hall(),
+        vec![(creature(8), -1), (creature(0), 10)],
+        c.revision(),
+        c.snapshot(),
+    )
+    .unwrap();
+    assert_eq!(loaded, c);
+    assert_eq!(loaded.current(), Some(b));
+    accept(&mut loaded, Resume);
+    accept(&mut loaded, EndTurn(b));
+    assert_eq!(loaded.board().combatants()[1].remaining_feet, 10);
+    assert!(loaded.order()[0].resources.reaction);
+}
+
+#[test]
+fn restore_rejects_inconsistent_revisions_rosters_and_limits() {
+    let mut c = pair();
+    let roster = || vec![(creature(8), -1), (creature(0), 10)];
+    assert_eq!(
+        Combat::restore(hall(), roster(), 2, c.snapshot()),
+        Err(InvalidSnapshot)
+    );
+    accept(&mut c, Start);
+    c.walk(c.revision(), creature(0).id, at(1)).unwrap();
+    assert_eq!(
+        Combat::restore(hall(), roster(), 1, c.snapshot()),
+        Err(InvalidSnapshot)
+    );
+    let mut slow = roster();
+    slow[1].0.remaining_feet = 4;
+    let mut other = roster();
+    other[1].0.id = creature(7).id;
+    let mut reordered = roster();
+    reordered[0].1 = 20;
+    for bad in [slow, other, reordered] {
+        assert_eq!(
+            Combat::restore(hall(), bad, c.revision(), c.snapshot()),
+            Err(InvalidSnapshot)
+        );
+    }
+}

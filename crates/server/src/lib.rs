@@ -1,3 +1,4 @@
+pub mod combats;
 pub mod library;
 pub mod room;
 pub mod terrain;

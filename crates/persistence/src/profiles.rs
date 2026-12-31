@@ -54,6 +54,21 @@ pub async fn list(pool: &PgPool, after: Option<ProfileId>) -> Result<ProfilePage
     Ok(ProfilePage { items, next_cursor })
 }
 
+/// Keep the checked source stable until the encounter has been captured.
+pub async fn capture(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: ProfileId,
+) -> Result<SavedProfile, StoreError> {
+    sqlx::query_as::<_, Row>(&format!(
+        "SELECT {FIELDS} FROM character_profiles WHERE id=$1 AND owner='local_dm' FOR SHARE"
+    ))
+    .bind(id.0)
+    .fetch_optional(&mut **tx)
+    .await?
+    .ok_or(StoreError::Missing)?
+    .checked()
+}
+
 pub async fn get(pool: &PgPool, id: ProfileId) -> Result<SavedProfile, StoreError> {
     sqlx::query_as::<_, Row>(&format!(
         "SELECT {FIELDS} FROM character_profiles WHERE id=$1 AND owner='local_dm'"
