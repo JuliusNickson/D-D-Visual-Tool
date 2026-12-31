@@ -1,10 +1,10 @@
 //! Internal local-DM operations. Captured documents and audit data are private.
-use crate::terrain::walking_graph;
+use crate::terrain::combat_terrain;
 use combat_core::{
     skirmish::{
         combat::{
-            Combat, CombatError, Command, DamageKind, Defenses, Dice, HealthChange, Participant,
-            Snapshot,
+            Combat, CombatError, Command, DamageKind, Defenses, Dice, DoorChange, HealthChange,
+            Participant, Snapshot,
         },
         Combatant, Side, StartError, MAX_COMBATANTS,
     },
@@ -130,7 +130,7 @@ impl Sources {
         }
         let template = parse_template(encode(&self.map.document)?.as_bytes())
             .map_err(|_| StoreError::Unsupported)?;
-        let graph = walking_graph(&template).map_err(|_| StoreError::Unsupported)?;
+        let terrain = combat_terrain(&template).map_err(|_| StoreError::Unsupported)?;
         let mut roster = Vec::with_capacity(self.roster.len());
         for member in &self.roster {
             let p = &member.profile.document;
@@ -160,9 +160,9 @@ impl Sources {
             });
         }
         match saved {
-            None => Combat::draft(graph, roster).map_err(Error::Placement),
+            None => Combat::draft(terrain, roster).map_err(Error::Placement),
             Some((rev, state)) => {
-                Combat::restore(graph, roster, rev, state).map_err(|_| bad.into())
+                Combat::restore(terrain, roster, rev, state).map_err(|_| bad.into())
             }
         }
     }
@@ -362,6 +362,18 @@ pub async fn apply_with_dice(
             });
             Ok(())
         }
+        Action::Turn(cmd @ Command::Door(DoorChange::Use { actor, .. })) => {
+            let has_action = |c: &Combat| {
+                let mut order = c.order().iter();
+                order.any(|t| t.id == actor && t.resources.action)
+            };
+            let before = has_action(combat);
+            combat.apply(expected, cmd).map_err(Error::Rejected)?;
+            saved.outcome = Some(CombatOutcome::DoorUsed {
+                action_spent: before && !has_action(combat),
+            });
+            Ok(())
+        }
         Action::Turn(cmd) => combat.apply(expected, cmd),
         Action::Walk(actor, to) => combat.walk(expected, actor, to).map(|_| ()),
         Action::Fly(actor, to) => combat.fly(expected, actor, to).map(|_| ()),
@@ -388,4 +400,74 @@ pub async fn apply_with_dice(
     .advance(tx, expected)
     .await?;
     Ok(saved)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use combat_core::skirmish::combat::{
+        ConditionChange, ConditionKind, Door, DoorId, DoorState, Effect, Terrain,
+        MAX_CHANGED_DOORS, MAX_CONDITIONS,
+    };
+    use grid_engine::surface::SurfaceGraph;
+
+    #[test]
+    fn a_fight_at_every_limit_fits_the_saved_state_budget() {
+        let at = |x: usize| GridPosition {
+            x: x as i32,
+            y: 0,
+            z: 0,
+        };
+        let id = |n: usize| Uuid::from_u128(u128::MAX - n as u128);
+        let doors = (0..MAX_CHANGED_DOORS)
+            .map(|n| Door::new(DoorId(id(n)), (at(100 + n), at(101 + n)), true))
+            .collect();
+        let graph = SurfaceGraph::new((0..MAX_COMBATANTS).map(at), [], []).unwrap();
+        let roster = (0..MAX_COMBATANTS)
+            .map(|n| Participant {
+                creature: Combatant {
+                    id: EntityId(id(n)),
+                    side: Side::Players,
+                    size: Footprint::SINGLE,
+                    position: at(n),
+                    remaining_feet: 100,
+                    remaining_flight_feet: 100,
+                },
+                initiative: 0,
+                max_hp: 99_999,
+                defenses: Defenses::default(),
+            })
+            .collect();
+        let mut combat = Combat::draft(Terrain { graph, doors }, roster).unwrap();
+        let mut accept = |cmd| combat.apply(combat.revision(), cmd).unwrap();
+        accept(Command::Start);
+        for n in 0..MAX_COMBATANTS {
+            accept(Command::Health(
+                EntityId(id(n)),
+                HealthChange::Damage(11_111),
+            ));
+        }
+        for n in 0..MAX_CONDITIONS {
+            // Every character of the note doubles in JSON.
+            let note = format!("{n:02}{}", "\"".repeat(118));
+            accept(Command::Condition(ConditionChange::Apply(Effect {
+                kind: ConditionKind::Custom,
+                target: EntityId(id(0)),
+                source: Some(EntityId(id(1))),
+                concentration: None,
+                duration: None,
+                note,
+            })));
+        }
+        for n in 0..MAX_CHANGED_DOORS {
+            accept(Command::Door(DoorChange::Set(
+                DoorId(id(n)),
+                DoorState::Locked,
+            )));
+        }
+        let state = encode(&combat.snapshot()).unwrap();
+        // PostgreSQL measures jsonb text, which adds a space after separators.
+        let size = state.len() + state.matches([',', ':']).count();
+        assert!(size <= 65_536, "{size} bytes");
+    }
 }

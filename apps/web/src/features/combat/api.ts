@@ -1,4 +1,4 @@
-import type { CombatCommand, CombatIntent, CombatTurn, CombatView, DownStatus, CreateCombat, SavedTemplate } from '../../../../../shared/protocol'
+import type { CombatCommand, CombatIntent, CombatTurn, CombatView, DownStatus, CreateCombat, MapTemplate, SavedTemplate } from '../../../../../shared/protocol'
 import { localEditor, record, uuid } from '../../services/localEditor'
 import { coord } from '../maps/geometry'
 import { checkedDocument } from '../maps/portable'
@@ -21,10 +21,19 @@ function turn(t: unknown): CombatTurn {
     || (t.downStatus !== null && t.downStatus !== 'pending' && t.downStatus !== 'unconscious' && t.downStatus !== 'defeated')
     || ((t.currentHp === 0) !== (t.downStatus !== null))
     || !integer(t.temporaryHp, 0) || t.temporaryHp > 99999
-    || typeof t.action !== 'boolean' || typeof t.bonusAction !== 'boolean' || typeof t.reaction !== 'boolean')
+    || typeof t.action !== 'boolean' || typeof t.bonusAction !== 'boolean' || typeof t.reaction !== 'boolean'
+    || typeof t.interaction !== 'boolean')
     throw new Error('Invalid turn resources.')
   return { combatantId: t.combatantId, initiative: t.initiative, currentHp: t.currentHp, maximumHp: t.maximumHp,
-    downStatus: t.downStatus, temporaryHp: t.temporaryHp, action: t.action, bonusAction: t.bonusAction, reaction: t.reaction }
+    downStatus: t.downStatus, temporaryHp: t.temporaryHp, action: t.action, bonusAction: t.bonusAction, reaction: t.reaction,
+    interaction: t.interaction }
+}
+
+// The map can only show a locked door as closed.
+function checkedLocks(v: unknown, { mapData }: MapTemplate): string[] {
+  const closed = new Set(mapData.edges.filter(e => e.kind === 'door' && e.state === 'closed').map(e => e.id))
+  if (!Array.isArray(v) || new Set(v).size !== v.length || v.some(id => !closed.has(id))) throw new Error('Invalid locked doors.')
+  return v
 }
 
 export function checkedCombat(v: unknown, expected?: string): CombatView {
@@ -33,6 +42,7 @@ export function checkedCombat(v: unknown, expected?: string): CombatView {
     || !integer(v.revision) || !integer(v.round, 0)) throw new Error('Unexpected combat response.')
   const { id, templateId, sourceRevision, revision, round, phase, current } = v
   const document = checkedDocument(v.document)
+  const lockedDoors = checkedLocks(v.lockedDoors, document)
   const combatants = checkedRoster(v.combatants, document)
   const index = (key: string) => combatants.findIndex(c => c.id === key)
   if (!Array.isArray(v.order) || v.order.length !== combatants.length) throw new Error('Incomplete initiative order.')
@@ -47,7 +57,7 @@ export function checkedCombat(v: unknown, expected?: string): CombatView {
     || ((phase === 'active' || phase === 'paused') !== (current !== null))
     || (phase === 'draft') !== (round === 0) || (phase === 'draft') !== (revision === 1)
     || combatants.some(c => c.remainingFeet > c.speedFeet)
-    || (phase === 'draft' && (order.some(t => t.currentHp !== t.maximumHp || t.temporaryHp !== 0 || !t.action || !t.bonusAction || !t.reaction)
+    || (phase === 'draft' && (order.some(t => t.currentHp !== t.maximumHp || t.temporaryHp !== 0 || !t.action || !t.bonusAction || !t.reaction || !t.interaction)
       || combatants.some(c => c.remainingFeet !== c.speedFeet || c.remainingFlightFeet !== c.flightSpeedFeet))))
     throw new Error('Invalid combat state.')
   const conditions = checkedConditions(v.conditions, combatants.map(c => c.id), revision)
@@ -56,7 +66,7 @@ export function checkedCombat(v: unknown, expected?: string): CombatView {
     if (stopsMovement(effect.kind) && (c.speedFeet || c.flightSpeedFeet || c.remainingFeet || c.remainingFlightFeet))
       throw new Error('Invalid movement for immobilized creature.')
   }
-  return { id, templateId, sourceRevision, revision, round, phase, current, document, combatants, order, conditions }
+  return { id, templateId, sourceRevision, revision, round, phase, current, document, lockedDoors, combatants, order, conditions }
 }
 
 export function checkedReceipt(data: unknown, accepted: number, id?: string) {

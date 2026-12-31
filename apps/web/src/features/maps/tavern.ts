@@ -1,6 +1,10 @@
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
-import type { MapTemplate } from '../../../../../shared/protocol'
+import type { MapData, MapTemplate } from '../../../../../shared/protocol'
 
-/** Copies of the bundled tavern keep its floor names and decorative timber. */
-export const isTavern = ({ mapData }: MapTemplate) => mapData === lanternTavern.mapData
-  || JSON.stringify(mapData) === JSON.stringify(lanternTavern.mapData)
+const layout = (map: MapData) => JSON.stringify({
+  ...map, edges: map.edges.map(e => e.kind === 'door' ? { ...e, state: 'closed' } : e),
+})
+const original = layout(lanternTavern.mapData)
+
+/** Copies of the bundled tavern keep its floor names and decorative timber, even after a door opens. */
+export const isTavern = ({ mapData }: MapTemplate) => mapData === lanternTavern.mapData || layout(mapData) === original

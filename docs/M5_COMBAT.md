@@ -51,7 +51,7 @@ Use the map and profile IDs from the library. The example position supports a on
 
 ## Turn controls
 
-Render `combat.order` in server order, highest first with ties in placement order. Join each turn to `combatants` by `combatantId`. The roster retains placement order. Each turn has separate availability flags for `action`, `bonusAction` and `reaction`. The roster carries positions and both movement balances. The server returns the captured map and display fields only. Profile notes, private statistics and audit rows stay on the server.
+Render `combat.order` in server order, highest first with ties in placement order. Join each turn to `combatants` by `combatantId`. The roster retains placement order. Each turn has separate availability flags for `action`, `bonusAction`, `reaction` and `interaction`, its free object interaction. The roster carries positions and both movement balances. The server returns the captured map and display fields only. Profile notes, private statistics and audit rows stay on the server.
 
 | Command kind | Additional fields | Rule |
 | --- | --- | --- |
@@ -68,6 +68,8 @@ Render `combat.order` in server order, highest first with ties in placement orde
 | `applyCondition` | `effect` | Apply a [saved condition](M6_TARGETING.md#m64-saved-conditions) during active play. |
 | `editCondition` | `conditionId`, `duration`, `note` | Update the countdown and note. |
 | `removeCondition` | `conditionId` | Remove the effect and any concentration dependents. |
+| `useDoor` | `combatantId`, `doorId`, `open` | Open or close a [bordering door](M7_TERRAIN.md#m71-doors-in-a-saved-fight) on the current turn. |
+| `setDoor` | `doorId`, `state` | DM sets any door to `open`, `closed` or `locked`. |
 | `endCombat` | None | Finish active or paused play permanently. |
 
 The active and paused phases have a `current` combatant ID. Draft and completed phases have `current: null`. Saved combat returns confirmed positions without route previews.

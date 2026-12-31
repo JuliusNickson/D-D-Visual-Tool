@@ -18,12 +18,12 @@ test('a delayed measurement cannot replace a new template or survive a stale res
   const id = randomUUID()
   const ids = at.map(() => randomUUID())
   const view: CombatView = {
-    conditions: [],
+    conditions: [], lockedDoors: [],
     id, templateId: randomUUID(), revision: 2, sourceRevision: 1, document: lanternTavern,
     round: 1, phase: 'active', current: ids[0],
     combatants: ids.map((id, i) => ({ id, kind: 'player', name: 'Mage', emblem: 'hawk', position: at[i],
       speedFeet: 30, remainingFeet: 30, flightSpeedFeet: 0, remainingFlightFeet: 0, sizeCells: 1 })),
-    order: ids.map(combatantId => ({ combatantId, initiative: 8, action: true, bonusAction: true, reaction: true,
+    order: ids.map(combatantId => ({ combatantId, initiative: 8, action: true, bonusAction: true, reaction: true, interaction: true,
       currentHp: 15, maximumHp: 15, temporaryHp: 0, downStatus: null })),
   }
   const headers = { ETag: '"2"' }

@@ -13,6 +13,8 @@ pub use conditions::{
     Boundary, Condition, ConditionChange, ConditionId, ConditionKind, Countdown, Effect,
     MAX_CONDITIONS,
 };
+mod doors;
+pub use doors::{Door, DoorChange, DoorId, DoorState, Terrain, MAX_CHANGED_DOORS};
 mod damage;
 pub use damage::{DamageComponent, DamageKind, Defenses, Dice, Roll, MAX_DAMAGE_COMPONENTS};
 
@@ -36,6 +38,17 @@ pub struct Resources {
     pub action: bool,
     pub bonus_action: bool,
     pub reaction: bool,
+    /// One free object interaction. Omitted while available, as in saves made before M7.
+    #[serde(default = "available", skip_serializing_if = "is_available")]
+    pub interaction: bool,
+}
+
+fn available() -> bool {
+    true
+}
+
+fn is_available(interaction: &bool) -> bool {
+    *interaction
 }
 
 impl Resources {
@@ -43,6 +56,7 @@ impl Resources {
         action: true,
         bonus_action: true,
         reaction: true,
+        interaction: true,
     };
 }
 
@@ -143,6 +157,7 @@ impl HitPoints {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    Door(DoorChange),
     Condition(ConditionChange),
     Health(EntityId, HealthChange),
     Adjudicate(EntityId, Decision),
@@ -156,6 +171,12 @@ pub enum Command {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum CombatError {
+    UnknownDoor,
+    DoorOutOfReach,
+    DoorLocked,
+    DoorUnchanged,
+    DoorObstructed,
+    TooManyDoors,
     InvalidCondition,
     Immobilized,
     InvalidDice,
@@ -178,6 +199,7 @@ impl From<SkirmishError> for CombatError {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Combat {
+    doors: Vec<Door>,
     conditions: Vec<Condition>,
     board: Skirmish,
     order: Vec<Turn>,
@@ -188,7 +210,11 @@ pub struct Combat {
 
 impl Combat {
     /// Supply each creature at full speed with its initiative and profile maximum HP. Input order breaks ties.
-    pub fn draft(terrain: SurfaceGraph, roster: Vec<Participant>) -> Result<Self, StartError> {
+    pub fn draft(
+        terrain: impl Into<Terrain>,
+        roster: Vec<Participant>,
+    ) -> Result<Self, StartError> {
+        let Terrain { graph, doors } = terrain.into();
         if !(1..=MAX_COMBATANTS).contains(&roster.len())
             || roster.iter().any(|p| {
                 let c = p.creature;
@@ -199,7 +225,7 @@ impl Combat {
         {
             return Err(StartError::InvalidRoster);
         }
-        let board = Skirmish::start(terrain, roster.iter().map(|p| p.creature).collect())?;
+        let board = Skirmish::start(graph, roster.iter().map(|p| p.creature).collect())?;
         let mut order: Vec<_> = roster
             .into_iter()
             .map(|p| Turn {
@@ -219,6 +245,7 @@ impl Combat {
             .collect();
         order.sort_by_key(|turn| Reverse(turn.initiative));
         Ok(Self {
+            doors,
             board,
             order,
             conditions: Vec::new(),
@@ -289,6 +316,7 @@ impl Combat {
             (Phase::Active, Command::Condition(change)) => {
                 self.change_condition(change, revision)?
             }
+            (Phase::Active, Command::Door(change)) => self.change_door(change)?,
             (Phase::Active, Command::Health(id, change)) => {
                 let turn = self.target(id)?;
                 turn.hp = turn.hp.changed(change, turn.max_hp, &turn.defenses)?;

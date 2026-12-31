@@ -2,11 +2,15 @@
 
 Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as a regression test.
 
+## M7 — interactive terrain
+
+M7.2 adds door controls to the [saved combat screen](../apps/web/src/features/combat/Turns.tsx). Use the [door commands](M7_TERRAIN.md#m71-doors-in-a-saved-fight) and the returned `document`, `lockedDoors` and `interaction`. The client already validates them and describes them in the log. Show a locked door in text as well as in the scene. Keep a creature's `useDoor` separate from the DM's `setDoor`, and say when a use will cost the action. Route and targeting queries must refresh with the new revision.
+
 ## M6 — targeting and effects
 
 The [ruler and area preview](M6_TARGETING.md#m63-ruler-and-areas) use the generated contract and the captured abilities. Keep [preview queries](../apps/web/src/features/combat/useTargeting.ts) scoped to the fight, revision and request. Render the server cells and keep target overrides local. Preserve keyboard aiming, the floor filter, a separate damage confirmation and the [stacked tavern test](../apps/web/tests/targeting.spec.ts).
 
-[Condition controls](../apps/web/src/features/combat/Conditions.tsx) use confirmed IDs and countdowns. Preserve the [expiry and concentration tests](../apps/web/tests/targeting.spec.ts) and the same-revision combat log. Keep the HP editor and condition editor keys distinct.
+[Condition controls](../apps/web/src/features/combat/ConditionControls.tsx) use confirmed IDs and countdowns. Preserve the [expiry and concentration tests](../apps/web/tests/targeting.spec.ts) and the same-revision combat log. Keep the HP editor and condition editor keys distinct.
 
 ## M7 — interactive terrain
 

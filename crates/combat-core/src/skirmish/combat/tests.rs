@@ -1,3 +1,4 @@
+use super::doors::Door;
 use super::*;
 use crate::skirmish::Side;
 use grid_engine::surface::Footprint;
@@ -160,7 +161,8 @@ fn only_the_incoming_creature_refills_even_across_rounds() {
         Resources {
             action: false,
             bonus_action: false,
-            reaction: true
+            reaction: true,
+            interaction: true,
         }
     );
     accept(&mut c, Spend(a, Reaction));
@@ -958,4 +960,226 @@ mod conditions {
         c.conditions[0].effect.concentration = Some(ConditionId(3));
         assert_eq!(restore(&c), Err(InvalidSnapshot));
     }
+}
+
+fn door(n: u128, x: i32, open: bool) -> Door {
+    Door::new(DoorId(Uuid::from_u128(n)), (at(x), at(x + 1)), open)
+}
+
+/// A corridor with closed doors after squares 2 and 4, and an open one after 20.
+fn corridor() -> Terrain {
+    let shut = [(at(2), at(3)), (at(5), at(4))];
+    Terrain {
+        graph: SurfaceGraph::new((0..40).map(at), shut, [])
+            .unwrap()
+            .with_airspace(
+                grid_engine::GridBounds {
+                    width: 40,
+                    height: 1,
+                    min_elevation: 0,
+                    max_elevation: 1,
+                },
+                [],
+            ),
+        doors: vec![door(1, 2, false), door(2, 4, false), door(3, 20, true)],
+    }
+}
+
+fn travellers() -> Vec<Participant> {
+    let mut hero = creature(1);
+    hero.remaining_feet = 30;
+    vec![
+        participant(hero, 10, 24),
+        participant(creature(3), 5, 24),
+        participant(creature(21), 1, 24),
+    ]
+}
+
+fn handle(actor: Combatant, n: u128, open: bool) -> Command {
+    Command::Door(DoorChange::Use {
+        actor: actor.id,
+        door: DoorId(Uuid::from_u128(n)),
+        open,
+    })
+}
+
+fn rule(n: u128, state: DoorState) -> Command {
+    Command::Door(DoorChange::Set(DoorId(Uuid::from_u128(n)), state))
+}
+
+fn step(c: &mut Combat, who: Combatant, x: i32) -> Result<Vec<Waypoint>, CombatError> {
+    c.walk(c.revision(), who.id, at(x))
+}
+
+#[test]
+fn a_creature_opens_a_door_mid_move_and_keeps_walking() {
+    use grid_engine::surface::Cover;
+    let hero = creature(1);
+    let mut roster = travellers();
+    roster.remove(1);
+    let mut c = Combat::draft(corridor(), roster).unwrap();
+    reject(&mut c, handle(hero, 1, true), CombatError::WrongPhase);
+    accept(&mut c, Start);
+    let sight = |c: &Combat| {
+        let one = Footprint::SINGLE;
+        c.board.terrain.cover(at(2), one, at(3), one).unwrap()
+    };
+    // One square short of the door.
+    reject(&mut c, handle(hero, 1, true), CombatError::DoorOutOfReach);
+    step(&mut c, hero, 2).unwrap();
+    assert!(step(&mut c, hero, 3).is_err());
+    assert_eq!(sight(&c), Cover::Total);
+    accept(&mut c, handle(hero, 1, true));
+    assert_eq!(sight(&c), Cover::None);
+    assert_eq!(c.board().combatants()[0].remaining_feet, 25);
+    assert!(!c.order()[0].resources.interaction && c.order()[0].resources.action);
+    step(&mut c, hero, 4).unwrap();
+    assert_eq!(c.board().combatants()[0].remaining_feet, 15);
+
+    // The second door costs the action. A third use has nothing left to spend.
+    accept(&mut c, handle(hero, 2, true));
+    assert!(!c.order()[0].resources.action);
+    reject(&mut c, handle(hero, 2, false), CombatError::AlreadySpent);
+    step(&mut c, hero, 5).unwrap();
+    // Bonus action, reaction and other creatures' interactions are untouched.
+    assert!(c.order()[0].resources.bonus_action && c.order()[0].resources.reaction);
+    assert!(c.order()[1].resources.interaction);
+
+    accept(&mut c, EndTurn(hero.id));
+    assert!(!c.order()[0].resources.interaction);
+    accept(&mut c, EndTurn(creature(21).id));
+    assert_eq!(c.order()[0].resources, Resources::FULL);
+}
+
+#[test]
+fn door_use_checks_turn_lock_state_and_identity_and_the_dm_ignores_cost() {
+    let (hero, guard) = (creature(1), creature(3));
+    let mut c = Combat::draft(corridor(), travellers()).unwrap();
+    accept(&mut c, Start);
+    reject(&mut c, handle(guard, 1, true), CombatError::NotCurrentTurn);
+    reject(&mut c, handle(hero, 9, true), CombatError::UnknownDoor);
+    reject(&mut c, rule(9, DoorState::Open), CombatError::UnknownDoor);
+    reject(
+        &mut c,
+        rule(1, DoorState::Closed),
+        CombatError::DoorUnchanged,
+    );
+    step(&mut c, hero, 2).unwrap();
+    reject(&mut c, handle(hero, 1, false), CombatError::DoorUnchanged);
+    // The DM acts far away and out of turn without spending anything.
+    accept(&mut c, rule(1, DoorState::Locked));
+    accept(&mut c, rule(3, DoorState::Locked));
+    assert!(c.order().iter().all(|t| t.resources == Resources::FULL));
+    reject(&mut c, handle(hero, 1, true), CombatError::DoorLocked);
+    accept(&mut c, rule(1, DoorState::Closed));
+    accept(&mut c, handle(hero, 1, true));
+    accept(&mut c, Pause);
+    reject(&mut c, rule(1, DoorState::Closed), CombatError::WrongPhase);
+    accept(&mut c, Resume);
+    accept(&mut c, EndCombat);
+    reject(&mut c, rule(1, DoorState::Closed), CombatError::WrongPhase);
+}
+
+#[test]
+fn a_door_never_closes_on_a_wide_creature_in_the_doorway() {
+    let floor = (0..6).flat_map(|x| (0..2).map(move |y| GridPosition { x, y, z: 0 }));
+    let terrain = || Terrain {
+        graph: SurfaceGraph::new(floor.clone(), [], []).unwrap(),
+        doors: vec![door(1, 2, true)],
+    };
+    let mut ogre = creature(2);
+    ogre.size = Footprint::square(2).unwrap();
+    let roster = || vec![participant(ogre, 1, 24)];
+    let mut c = Combat::draft(terrain(), roster()).unwrap();
+    accept(&mut c, Start);
+    for cmd in [handle(ogre, 1, false), rule(1, DoorState::Locked)] {
+        reject(&mut c, cmd, CombatError::DoorObstructed);
+    }
+    // A save that closes the door on the creature is damaged.
+    let mut saved = c.snapshot();
+    assert!(Combat::restore(terrain(), roster(), c.revision(), c.snapshot()).is_ok());
+    saved.doors = vec![doors::ChangedDoor {
+        id: DoorId(Uuid::from_u128(1)),
+        state: DoorState::Closed,
+    }];
+    assert_eq!(
+        Combat::restore(terrain(), roster(), c.revision(), saved),
+        Err(InvalidSnapshot)
+    );
+    // Stepping through leaves it beside the door, where any covered square reaches.
+    step(&mut c, ogre, 3).unwrap();
+    accept(&mut c, handle(ogre, 1, false));
+    assert!(step(&mut c, ogre, 2).is_err());
+}
+
+#[test]
+fn doors_restore_as_differences_and_reject_damaged_saves() {
+    let hero = creature(1);
+    let mut c = Combat::draft(corridor(), travellers()).unwrap();
+    accept(&mut c, Start);
+    step(&mut c, hero, 2).unwrap();
+    accept(&mut c, handle(hero, 1, true));
+    accept(&mut c, rule(2, DoorState::Locked));
+    accept(&mut c, rule(3, DoorState::Closed));
+    accept(&mut c, rule(3, DoorState::Open));
+    let rev = c.revision();
+    let restore = |s| Combat::restore(corridor(), travellers(), rev, s);
+    // The reopened door matches the map again, so it is not stored.
+    assert_eq!(c.snapshot().doors.len(), 2);
+    let mut loaded = restore(c.snapshot()).unwrap();
+    assert_eq!(loaded, c);
+    assert!(!loaded.order()[0].resources.interaction);
+    // One door is open and the next is locked.
+    assert!(step(&mut loaded, hero, 5).is_err());
+    step(&mut loaded, hero, 4).unwrap();
+
+    let entry = |n, state| doors::ChangedDoor {
+        id: DoorId(Uuid::from_u128(n)),
+        state,
+    };
+    for bad in [
+        vec![entry(9, DoorState::Open)],
+        vec![entry(1, DoorState::Closed)],
+        vec![entry(1, DoorState::Open), entry(1, DoorState::Locked)],
+    ] {
+        let mut saved = c.snapshot();
+        saved.doors = bad;
+        assert_eq!(restore(saved), Err(InvalidSnapshot));
+    }
+    // A draft cannot have changed doors.
+    let draft = Combat::draft(corridor(), travellers()).unwrap();
+    let mut saved = draft.snapshot();
+    saved.doors = vec![entry(1, DoorState::Open)];
+    assert_eq!(
+        Combat::restore(corridor(), travellers(), 1, saved),
+        Err(InvalidSnapshot)
+    );
+}
+
+#[test]
+fn changed_doors_are_limited_until_one_returns_to_its_original_state() {
+    let max = MAX_CHANGED_DOORS as i32;
+    let cells = 0..max + 2;
+    let mut c = Combat::draft(
+        Terrain {
+            graph: SurfaceGraph::new(cells.map(at), [], []).unwrap(),
+            doors: (0..=max).map(|x| door(x as u128, x, true)).collect(),
+        },
+        vec![participant(creature(0), 1, 24)],
+    )
+    .unwrap();
+    accept(&mut c, Start);
+    for n in 0..max {
+        accept(&mut c, rule(n as u128, DoorState::Closed));
+    }
+    let last = max as u128;
+    reject(
+        &mut c,
+        rule(last, DoorState::Closed),
+        CombatError::TooManyDoors,
+    );
+    // A door that already changed can keep changing.
+    accept(&mut c, rule(0, DoorState::Locked));
+    accept(&mut c, rule(0, DoorState::Open));
+    accept(&mut c, rule(last, DoorState::Closed));
 }
