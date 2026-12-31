@@ -1,4 +1,5 @@
 //! Adapt validated authoring geometry without exposing map DTOs to the grid engine.
+use combat_core::skirmish::combat::{Door, DoorId, Terrain};
 use grid_engine::{
     surface::{InvalidFlight, SurfaceGraph},
     GridBounds, GridPosition,
@@ -29,6 +30,18 @@ pub fn walking_graph(template: &ValidatedTemplate) -> Result<SurfaceGraph, Inval
         z: s.z,
     });
     Ok(terrain.with_airspace(bounds, floors))
+}
+
+/// The walking graph together with the doors a saved fight can change.
+pub fn combat_terrain(template: &ValidatedTemplate) -> Result<Terrain, InvalidFlight> {
+    let doors = template
+        .doors()
+        .map(|(id, (a, b), open)| Door::new(DoorId(id.0), (cell(a), cell(b)), open))
+        .collect();
+    Ok(Terrain {
+        graph: walking_graph(template)?,
+        doors,
+    })
 }
 
 #[cfg(test)]

@@ -248,6 +248,12 @@ Local verification covered Rust formatting, Clippy, 113 workspace tests, ten Pos
 
 The multi-level Lantern Tavern scenario passed at phone width. It checks area targeting, damage, a timed condition, ending concentration and reloading. A separate restart check used three server processes with the same PostgreSQL database to reopen a snapshot without conditions, replay a linked effect and verify expiry across a round wrap. Local checks passed for formatting, Clippy, 119 Rust workspace tests, 11 PostgreSQL tests, lint, type checking, 208 web unit tests and production build. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/53012420754) passed on the pull request.
 
+## M7.1 — doors in a saved fight
+
+**On branch `feature/m7-1-doors`, not merged.** A creature can [open or close a bordering door](M7_TERRAIN.md#m71-doors-in-a-saved-fight) once per turn for free and keep walking. Another use costs its action. The DM can open, close or lock any door. Movement, sight and areas change in the same revision. Fights saved before M7 reopen unchanged. The web client validates and logs door changes, and has no door controls yet. No migration or new dependency.
+
+Formatting, Clippy, 126 workspace tests, 12 PostgreSQL 16 tests, web lint, type checking, 223 unit tests and the production build passed locally. All 11 saved combat and targeting browser tests passed against a fresh API and database. They do not use doors. Other browser tests were not run. `Conditions.tsx` became `ConditionControls.tsx` because it clashed with `conditions.ts` and broke the Windows build.
+
 ## Next task
 
-**Build M7.1 — doors in a saved fight.** Follow the [M7 rules and steps](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12). A creature opens a door beside it as a free interaction on its turn, and the DM can override any door. Verify that crossing and sight change together, survive reload and never change the reusable map. Preserve the existing targeting and condition tests. M7.3 adds destructible terrain and unsupported occupant handling.
+**Review and merge M7.1, then build M7.2 — door controls.** Follow the [M7 rules and steps](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12). Use the [door commands](M7_TERRAIN.md#m71-doors-in-a-saved-fight). Select a door by pointer or keyboard, show its state in text and keep the DM override separate. Preserve the existing targeting and condition tests. M7.3 adds destructible terrain and unsupported occupant handling.

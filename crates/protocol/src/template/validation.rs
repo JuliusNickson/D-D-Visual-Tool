@@ -67,6 +67,14 @@ impl ValidatedTemplate {
         self.barriers.iter().copied()
     }
 
+    /// Every door with the pair of cells beside it and whether it starts open.
+    pub fn doors(&self) -> impl Iterator<Item = (MapItemId, (MapCell, MapCell), bool)> + '_ {
+        let edges = self.document.map_data.edges.iter();
+        edges
+            .filter(|e| e.kind == EdgeKind::Door)
+            .map(|e| (e.id, edge_slot(e), e.state == EdgeState::Open))
+    }
+
     /// One pair per validated flight, ordered from the lower to the upper landing.
     pub fn slopes(&self) -> impl Iterator<Item = (MapCell, MapCell)> + '_ {
         self.links.iter().flat_map(|(&from, ends)| {

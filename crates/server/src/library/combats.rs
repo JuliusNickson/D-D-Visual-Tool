@@ -20,6 +20,7 @@ use protocol::{
 };
 
 mod conditions;
+mod doors;
 
 fn down_status(decision: Decision) -> DownStatus {
     match decision {
@@ -33,9 +34,10 @@ fn view(saved: Saved) -> CombatView {
     let Saved {
         id,
         combat,
-        sources,
+        mut sources,
         ..
     } = saved;
+    let locked_doors = doors::project(combat.doors(), &mut sources.map.document);
     let combatants = combat
         .board()
         .combatants()
@@ -79,6 +81,7 @@ fn view(saved: Saved) -> CombatView {
             action: t.resources.action,
             bonus_action: t.resources.bonus_action,
             reaction: t.resources.reaction,
+            interaction: t.resources.interaction,
         })
         .collect();
     CombatView {
@@ -88,6 +91,7 @@ fn view(saved: Saved) -> CombatView {
         template_id: sources.map.id,
         source_revision: sources.map.revision,
         document: sources.map.document,
+        locked_doors,
         combatants,
         order,
         round: combat.round(),
@@ -149,6 +153,18 @@ pub(super) fn failure(e: Failure) -> Error {
         Failure::Placement(e) => skirmishes::misplaced(e),
         Failure::Rejected(e) => match e {
             CombatError::InvalidCondition => rejected("Check condition, source, concentration, duration, note or duplicate. Limit 64 per fight."),
+            CombatError::UnknownDoor => Error::new(
+                Status::NOT_FOUND,
+                Code::NotFound,
+                "Door not found on this map.",
+            ),
+            CombatError::DoorOutOfReach => rejected("Move next to the door first."),
+            CombatError::DoorLocked => rejected("The door is locked. The DM can unlock it."),
+            CombatError::DoorUnchanged => rejected("The door is already in that state."),
+            CombatError::DoorObstructed => rejected("A creature is standing in the doorway."),
+            CombatError::TooManyDoors => {
+                rejected("Limit of 128 changed doors per fight. Return another door to its original state.")
+            }
             CombatError::Immobilized => rejected("Grappled or stunned creatures cannot walk or fly."),
             CombatError::InvalidDecision => {
                 rejected("Choose a different outcome for a creature at zero HP.")
@@ -256,6 +272,12 @@ fn action(cmd: CombatCommand) -> Action {
     use combat_core::skirmish::combat::{ConditionChange as Change, ConditionId as Id};
     use CombatCommand::*;
     Action::Turn(match cmd {
+        UseDoor {
+            combatant_id,
+            door_id,
+            open,
+        } => doors::used(combatant_id, door_id, open),
+        SetDoor { door_id, state } => doors::ruled(door_id, state),
         ApplyCondition { effect } => Command::Condition(Change::Apply(conditions::effect(effect))),
         EditCondition {
             condition_id,
@@ -394,6 +416,7 @@ fn command_of(action: Action) -> CombatCommand {
         },
         Action::Turn(command) => match command {
             Command::Condition(change) => conditions::command(change),
+            Command::Door(change) => doors::command(change),
             Command::Start => C::Start {},
             Command::Pause => C::Pause {},
             Command::Resume => C::Resume {},

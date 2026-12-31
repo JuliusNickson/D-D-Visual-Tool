@@ -151,6 +151,15 @@ impl SurfaceGraph {
         true
     }
 
+    /// Raise or remove one barrier, such as a door that closes or opens.
+    pub fn set_barrier(&mut self, (a, b): (Cell, Cell), blocks: bool) {
+        if blocks {
+            self.barriers.insert(boundary(a, b));
+        } else {
+            self.barriers.remove(&boundary(a, b));
+        }
+    }
+
     fn blocked(&self, a: Cell, b: Cell) -> bool {
         self.barriers.contains(&boundary(a, b))
     }

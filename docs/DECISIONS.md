@@ -39,6 +39,12 @@ Adopted decisions guide implementation. Prototype decisions apply only to the na
 | ADR-033 | Automate condition expiry, concentration links and zero speed for grappled and stunned. Show other conditions as reminders | Adopted | Table preference confirmed 2026-12-31. Other effects depend on the edition choice in ADR-010. |
 | ADR-034 | Walls, closed doors and floors shelter cells from an area unless a clear line runs from the center of its origin cell | Adopted | Table preference confirmed 2026-12-31. The DM can still add targets by hand. |
 | ADR-035 | Cones and lines point in eight directions, 45° apart. Cubes stay aligned to the grid | Adopted | Table preference confirmed 2026-12-31. Suits the grid and keyboard rotation. |
+| ADR-036 | The current creature can open or close one bordering door per turn as a free object interaction, without spending movement. Another one costs its action | Adopted | Table preference confirmed 2026-12-31. Applies to players and enemies. Player screens reuse the rule in M8. |
+| ADR-037 | The DM can open, close, lock or unlock any door during active play at no cost. Creatures cannot open a locked door | Adopted | Table preference confirmed 2026-12-31. Keeps rulings separate from a creature's own turn. |
+| ADR-038 | A door cannot close while a creature stands across the doorway | Adopted | Table preference confirmed 2026-12-31. Only creatures wider than one square can stand there. |
+| ADR-039 | Doors, walls and crates have HP only when the DM sets it. They break at 0 HP or by DM ruling | Adopted | Table preference confirmed 2026-12-31. Built in M7.3. |
+| ADR-040 | The DM picks the squares of a collapsing floor. Attached doors, walls and props go too. Stair and ramp landings are refused | Adopted | Table preference confirmed 2026-12-31. Built in M7.3. |
+| ADR-041 | Creatures left without a floor are flagged. The DM chooses where they land and any damage | Adopted | Table preference confirmed 2026-12-31. Built in M7.3. Nothing is automatic. |
 
 The [M2 specification](M2_MAP_EDITOR.md#approved-decisions) defines the scope and acceptance checks for ADR-019–024. The [draft recovery requirements](M2_MAP_EDITOR.md#automatic-draft-recovery) apply to new, imported and previously saved maps.
 

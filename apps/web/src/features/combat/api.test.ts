@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import type { CombatView } from '../../../../../shared/protocol'
+import { isTavern } from '../maps/tavern'
 import { checkedCombat, checkedReceipt, validScore } from './api'
 
 const id = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const view: CombatView = {
-  conditions: [],
+  conditions: [], lockedDoors: [],
   id: id(1), revision: 3, templateId: id(2), sourceRevision: 1, document: lanternTavern,
   phase: 'active', round: 1, current: id(3),
   combatants: [3, 4].map(n => ({ id: id(n), name: 'Hawk', kind: 'player', emblem: 'hawk', sizeCells: 1,
     speedFeet: 30, remainingFeet: 30, flightSpeedFeet: 0, remainingFlightFeet: 0, position: { x: n, y: 0, z: 0 } })),
-  order: [3, 4].map(n => ({ combatantId: id(n), initiative: 7, currentHp: 20, maximumHp: 20, temporaryHp: 0, downStatus: null, action: true, bonusAction: true, reaction: n === 3 })),
+  order: [3, 4].map(n => ({ combatantId: id(n), initiative: 7, currentHp: 20, maximumHp: 20, temporaryHp: 0, downStatus: null, action: true, bonusAction: true, reaction: n === 3, interaction: n === 4 })),
 }
 
 describe('saved combat', () => {
@@ -39,6 +40,29 @@ describe('saved combat', () => {
     { order: [view.order[0], { ...view.order[1], action: 1 }] },
     { combatants: [view.combatants[0], { ...view.combatants[1], remainingFeet: 100 }] },
   ])('rejects inconsistent state %#', change => {
+    expect(() => checkedCombat({ ...view, ...change })).toThrow()
+  })
+})
+
+describe('doors in a saved fight', () => {
+  const edges = lanternTavern.mapData.edges
+  const door = edges.find(e => e.kind === 'door')!
+  const opened = { ...lanternTavern, mapData: { ...lanternTavern.mapData,
+    edges: edges.map(e => e === door ? { ...e, state: 'open' as const } : e) } }
+  it('keeps the current door states and locks', () => {
+    expect(checkedCombat({ ...view, lockedDoors: [door.id] }).lockedDoors).toEqual([door.id])
+    expect(checkedCombat({ ...view, document: opened }).document).toEqual(opened)
+  })
+  it('keeps the tavern labels after a door opens but not after a wall breaks', () => {
+    expect(isTavern(opened)).toBe(true)
+    expect(isTavern({ ...lanternTavern, mapData: { ...lanternTavern.mapData,
+      edges: edges.map((e, i) => i ? e : { ...e, state: 'broken' as const }) } })).toBe(false)
+  })
+  it.each([
+    { lockedDoors: undefined }, { lockedDoors: [door.id, door.id] }, { lockedDoors: [edges[0].id] },
+    { lockedDoors: [id(9)] }, { document: opened, lockedDoors: [door.id] },
+    { order: [view.order[0], { ...view.order[1], interaction: undefined }] },
+  ])('rejects invalid locks or interactions %#', change => {
     expect(() => checkedCombat({ ...view, ...change })).toThrow()
   })
 })

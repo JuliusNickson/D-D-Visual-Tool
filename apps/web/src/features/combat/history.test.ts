@@ -5,7 +5,7 @@ import { checkedHistory, checkedOutcome, describe } from './history'
 
 const id = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const view: CombatView = {
-  conditions: [],
+  conditions: [], lockedDoors: [],
   id: id(1), revision: 3, templateId: id(2), sourceRevision: 1, document: lanternTavern, phase: 'active', round: 1, current: id(3),
   combatants: [3, 4].map(n => ({ id: id(n), name: 'Hawk ' + n, kind: 'player', emblem: 'hawk', sizeCells: 1,
     speedFeet: 30, remainingFeet: 30, flightSpeedFeet: 0, remainingFlightFeet: 0, position: { x: n, y: 0, z: 0 } })),
@@ -26,6 +26,26 @@ const log = {
     { revision: 1, at, command: null },
   ],
 }
+
+group('doors in the log', () => {
+  const doorId = lanternTavern.mapData.edges.find(e => e.kind === 'door')!.id
+  const use = { kind: 'useDoor', combatantId: id(3), doorId, open: true } as const
+  const lock = { kind: 'setDoor', doorId, state: 'locked' } as const
+  const used = (actionSpent: unknown) => ({ kind: 'doorUsed', actionSpent })
+  const read = (command: unknown, outcome?: unknown) =>
+    checkedHistory({ ...log, events: [{ revision: 3, at, command, outcome }, ...log.events.slice(1)] }, view)
+  it('says who used a door and when it cost an action', () => {
+    expect(read(use, used(false)).events[0]).toEqual({ revision: 3, at, command: use, outcome: used(false) })
+    expect(read(lock).events[0].command).toEqual(lock)
+    expect(describe(use, { kind: 'doorUsed', actionSpent: false }, names)).toBe('Hawk 3 opened a door.')
+    expect(describe({ ...use, open: false }, { kind: 'doorUsed', actionSpent: true }, names)).toBe('Hawk 3 closed a door with an action.')
+    expect(describe(lock, undefined, names)).toBe('DM locked a door.')
+  })
+  it.each([
+    [use, undefined], [use, used('yes')], [lock, used(false)], [{ ...use, open: 1 }, used(false)],
+    [{ ...use, doorId: lanternTavern.mapData.edges[0].id }, used(false)], [{ ...lock, state: 'broken' }, undefined],
+  ])('rejects an invalid door entry %#', (command, outcome) => expect(() => read(command, outcome)).toThrow())
+})
 
 group('dice and correction results', () => {
   it('keeps the confirmed faces, total and damage', () => {

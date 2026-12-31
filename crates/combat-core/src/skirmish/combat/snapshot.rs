@@ -11,6 +11,9 @@ pub struct Snapshot {
     turns: Vec<Balance>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     conditions: Vec<Condition>,
+    /// Only doors that differ from the captured map.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) doors: Vec<doors::ChangedDoor>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -65,12 +68,13 @@ impl Combat {
             round: self.round,
             current: self.current,
             conditions: self.conditions.clone(),
+            doors: self.saved_doors(),
             turns,
         }
     }
 
     pub fn restore(
-        terrain: SurfaceGraph,
+        terrain: impl Into<Terrain>,
         roster: Vec<Participant>,
         revision: i32,
         state: Snapshot,
@@ -125,7 +129,9 @@ impl Combat {
             turn.decision = b.decision;
             turn.resources = b.resources;
         }
-        // Validate all final footprints together, including moves through vacated spaces.
+        combat.restore_doors(state.doors)?;
+        // Validate all final footprints together, including moves through vacated spaces
+        // and creatures standing in open doorways.
         combat.board = Skirmish::start(combat.board.terrain, combat.board.combatants)
             .map_err(|_| InvalidSnapshot)?;
         combat.board.revision = revision;

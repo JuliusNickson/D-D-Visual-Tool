@@ -2,7 +2,7 @@
 use crate::{
     profile::{DamageKind, ProfileAbility, ProfileId},
     skirmish::{CombatantId, CombatantView},
-    template::{MapCell, MapTemplate, TemplateId},
+    template::{MapCell, MapItemId, MapTemplate, TemplateId},
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -58,6 +58,15 @@ pub enum DownStatus {
     Pending,
     Unconscious,
     Defeated,
+}
+
+/// A locked door is closed in the map document and listed in `lockedDoors`.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum DoorState {
+    Open,
+    Closed,
+    Locked,
 }
 
 /// Fight-scoped ID. Equal to the revision that created this condition.
@@ -119,6 +128,10 @@ pub struct ActiveCondition {
     deny_unknown_fields
 )]
 pub enum CombatOutcome {
+    /// False when the creature used its free object interaction.
+    DoorUsed {
+        action_spent: bool,
+    },
     ConditionsRemoved {
         condition_ids: Vec<ConditionId>,
     },
@@ -150,6 +163,17 @@ pub struct DamageTarget {
     deny_unknown_fields
 )]
 pub enum CombatCommand {
+    /// The current creature opens or closes a door beside it.
+    UseDoor {
+        combatant_id: CombatantId,
+        door_id: MapItemId,
+        open: bool,
+    },
+    /// DM ruling on any door, at no cost.
+    SetDoor {
+        door_id: MapItemId,
+        state: DoorState,
+    },
     ApplyCondition {
         effect: ConditionSpec,
     },
@@ -232,6 +256,8 @@ pub struct CombatTurn {
     pub action: bool,
     pub bonus_action: bool,
     pub reaction: bool,
+    /// One free object interaction each turn.
+    pub interaction: bool,
     pub current_hp: u32,
     pub maximum_hp: u32,
     pub temporary_hp: u32,
@@ -245,7 +271,9 @@ pub struct CombatView {
     pub revision: i32,
     pub template_id: TemplateId,
     pub source_revision: i32,
+    /// The captured map with the current door states.
     pub document: MapTemplate,
+    pub locked_doors: Vec<MapItemId>,
     pub combatants: Vec<CombatantView>,
     pub phase: CombatPhase,
     pub round: u32,
@@ -384,6 +412,7 @@ pub(crate) fn declarations() -> String {
         CombatResource::decl(),
         DamagePart::decl(),
         DownStatus::decl(),
+        DoorState::decl(),
         DamageTarget::decl(),
         ConditionId::decl(),
         ConditionKind::decl(),

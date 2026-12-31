@@ -6,13 +6,13 @@ import { checkedAbilities, checkedPreview, requestFor, type AimSettings } from '
 const origin = { x: 8, y: 3, z: 0 }
 const upper = { ...origin, z: 2 }
 const view: CombatView = {
-  conditions: [],
+  conditions: [], lockedDoors: [],
   id: 'fight', revision: 2, templateId: 'map', sourceRevision: 1, document: lanternTavern,
   phase: 'active', round: 1, current: 'a',
   combatants: ['a','b'].map(id => ({ id, name: 'Hawk', kind: 'player', emblem: 'hawk', sizeCells: 1,
     speedFeet: 30, remainingFeet: 30, flightSpeedFeet: 0, remainingFlightFeet: 0, position: id === 'a' ? origin : upper })),
   order: ['a','b'].map(combatantId => ({ combatantId, initiative: 7, currentHp: 20, maximumHp: 20,
-    temporaryHp: 0, downStatus: null, action: true, bonusAction: true, reaction: true })),
+    temporaryHp: 0, downStatus: null, action: true, bonusAction: true, reaction: true, interaction: true })),
 }
 const settings: AimSettings = { actor: 'a', target: 'b', origin, shape: 'sphere', feet: 20, facing: 7 }
 const target = { combatantId: 'b', distanceFt: 10, cover: 'total' }
