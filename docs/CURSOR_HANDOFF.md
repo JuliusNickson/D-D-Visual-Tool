@@ -10,7 +10,7 @@ The [Combat screen](../apps/web/src/features/combat/Combat.tsx) uses the [saved 
 
 [Health](../apps/web/src/features/combat/Health.tsx) uses the inspected combatant ID. Keep final damage separate from future typed damage so modifiers apply only once. Display confirmed totals and keep downed tokens selectable.
 
-Next, use the generated M5.3b/c contract when available to extend the inspector with typed damage and DM decisions, then add dice results, a combat log and reasoned overrides. Keep rolls and rule calculations in Rust. Preserve the phone test with two copies of one profile and complete the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution).
+M5.3b added [typed damage](M5_COMBAT.md#combatant-health-in-rust) inside Rust. The HTTP API still accepts final amounts. Once M5.3c publishes the generated contract, extend the inspector in M5.3d with typed damage, DM decisions, dice results, a combat log and overrides with a required reason. Keep rolls and rule calculations in Rust. Preserve the phone test with two copies of one profile and complete the [two-round gate](DEVELOPMENT_PLAN.md#m53--combat-resolution).
 
 ## Special movement controls
 

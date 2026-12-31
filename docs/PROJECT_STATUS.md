@@ -196,13 +196,13 @@ Formatting, Clippy, 87 workspace tests and nine isolated PostgreSQL 16 tests pas
 
 ## M5.3 — local DM health controls
 
-The [HP controls](M5_COMBAT.md#hit-points) bring the health portion of M5.3c and M5.3d forward. The generated contract exposes per-creature totals and revision-checked commands. Select any combatant to apply final damage, heal or replace temporary HP. At zero HP, **Down** prompts the DM and preserves the turn. No automated modifiers or dice yet.
+**Merged at `e5caccf` via [PR #32](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/32).** The [HP controls](M5_COMBAT.md#hit-points) bring the health portion of M5.3c and M5.3d forward. The generated contract exposes per-creature totals and revision-checked commands. Select any combatant to apply final damage, heal or replace temporary HP. At zero HP, **Down** prompts the DM and preserves the turn. The DM resolves modifiers and dice before entering damage.
 
 Formatting, Clippy, 87 Rust workspace tests, nine PostgreSQL checks, lint, type checking, 156 web unit tests and the production build passed. The [API test](../crates/server/tests/library/combat_api.rs) covers duplicate damage and stale healing. The [phone scenario](../apps/web/tests/combat.spec.ts) checks independent HP, reload and recovery from zero.
 
 ## M5.3b — damage types and defeat
 
-**Implemented on `feature/m5-3b-damage-types`.** The [Rust core](M5_COMBAT.md#combatant-health-in-rust) groups damage by type, applies defenses and flags zero HP for DM review. Defeated tokens retain their space and initiative. Saved fights use captured resistances. Vulnerability and immunity are available in the core only. No migration, public API or UI change.
+**Merged at `220aaeb` via [PR #33](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/33).** The [Rust core](M5_COMBAT.md#combatant-health-in-rust) groups damage by type, applies defenses and flags zero HP for DM review. Defeated tokens retain their space and initiative. Internal typed damage uses captured resistances. The browser still accepts final damage. Vulnerability and immunity are available in the core only. No migration, public API or UI change.
 
 Formatting, Clippy, 90 workspace tests and nine isolated PostgreSQL 16 tests passed. The recovery test applies resisted damage after source deletion and reconnection, then reloads a defeated combatant. Web and browser tests were not run.
 
