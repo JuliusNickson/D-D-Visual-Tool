@@ -10,6 +10,7 @@ export type GameplayNode = {
 export type GameplayHit = {
   cell: GridCell
   tokenId?: string
+  doorId?: string
 }
 
 export type HitSample = {
@@ -70,6 +71,10 @@ export function resolveGameplayHit(node: GameplayNode | null, instanceId: number
         const within = (value: number, start: number) => Math.min(Math.max(Math.floor(value), start), start + last)
         return { cell: { x: within(point.x, cell.x), y: within(point.z, cell.y), z: cell.z }, tokenId: data.tokenId }
       }
+    }
+    if (data.gameplay === 'door') {
+      const cell = readCell(data.cell)
+      return cell && typeof data.doorId === 'string' ? { cell, doorId: data.doorId } : null
     }
     if (data.gameplay === 'surface') {
       if (instanceId !== undefined) {

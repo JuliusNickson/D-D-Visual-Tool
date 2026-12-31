@@ -254,6 +254,12 @@ The multi-level Lantern Tavern scenario passed at phone width. It checks area ta
 
 Formatting, Clippy, 126 workspace tests, 12 PostgreSQL 16 tests, web lint, type checking, 223 unit tests and the production build passed locally. All 11 saved combat and targeting browser tests passed against a fresh API and database. They do not use doors. Other browser tests were not run. `Conditions.tsx` became `ConditionControls.tsx` because it clashed with `conditions.ts` and broke the Windows build. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/53025232737) passed on the pull request.
 
+## M7.2 — door controls
+
+**On branch `feature/m7-2-door-controls`, not merged.** The [Doors panel](M7_TERRAIN.md#m72-door-controls) on the saved combat screen opens and closes doors for the current creature, shows whether that is free or costs the action, and keeps DM changes separate. Doors can be chosen on the map or by keyboard. Locked doors are labeled. Targeting previews refresh after a change. No Rust, contract, migration or dependency change.
+
+Web lint, type checking, 229 unit tests and the production build passed locally. All 84 browser tests passed, 82 against a fresh API with PostgreSQL 16 and the two live-room checks against an API without a database. The three new [door tests](../apps/web/tests/doors.spec.ts) cover phone width, keyboard use, map picking, cover changes, reload and a stale tab. Rust tests were not rerun because no Rust code changed.
+
 ## Next task
 
-**Build M7.2 — door controls.** Follow the [M7 rules and steps](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12). Use the [door commands](M7_TERRAIN.md#m71-doors-in-a-saved-fight). Select a door by pointer or keyboard, show its state in text and keep the DM override separate. Preserve the existing targeting and condition tests. M7.3, breakable objects and floors, can start in parallel on a separate branch from current main.
+**Review and merge M7.2, then build M7.3 — breakable objects and floors.** Follow the [M7 rules and steps](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) and ADR-039 to ADR-041. Add object HP, broken doors, walls and crates, collapsed squares and a command to resolve each unsupported creature. A fight must reopen while a creature is unsupported. Preserve the door, targeting and condition tests.

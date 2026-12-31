@@ -7,6 +7,9 @@ import { TargetOverlay } from './TargetOverlay'
 import { TargetList, TargetingPanel } from './TargetingPanel'
 import { Conditions } from './ConditionControls'
 import { labels as conditionNames, stopsMovement } from './conditions'
+import { DoorOverlay } from './DoorOverlay'
+import { DoorPanel } from './DoorPanel'
+import { beside, doorsOf, sideNames } from './doors'
 import { Dice } from './Dice'
 import { Health } from './Health'
 import { Log } from './Log'
@@ -51,6 +54,11 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   const turn = order.find(t => t.combatantId === selected)
   const activeName = names[pieces.findIndex(p => p.id === current)]
   const locked = busy || offline
+  const doors = useMemo(() => doorsOf(view), [view])
+  const [doorChoice, setDoorChoice] = useState<{ id: string; turnKey: string } | null>(null)
+  const actor = combatants.find(c => c.id === current)
+  // Offer the door beside the current creature until the DM picks another one this turn.
+  const door = doors.find(d => doorChoice?.turnKey === turnKey ? d.id === doorChoice.id : actor && beside(spaceOf(actor), d))
   const aim = useTargeting(view, selected, locked)
   const details = useRef<HTMLHeadingElement>(null)
   const targeting = !!aim.tool
@@ -84,9 +92,15 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
     const piece = pieces.find(p => p.id === id)
     if (piece && tile.level !== null) tile.changeLevel(piece.at.z)
   }
-  function pick(at: MapCell | null) {
+  function chooseDoor(id: string) {
+    setDoorChoice({ id, turnKey })
+    const found = doors.find(d => d.id === id)
+    if (found && tile.level !== null) tile.changeLevel(found.edge.at.z)
+  }
+  function pick(at: MapCell | null, doorId?: string) {
     if (locked) return
     if (targeting) return aim.pick(at)
+    if (doorId) return chooseDoor(doorId)
     const piece = at && pieces.find(p => covers(p, at))
     if (piece && (piece.id !== current || !acting)) select(piece.id)
     else setChoice(moving && at ? { at, revision } : null)
@@ -98,7 +112,13 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   }
   const move = creature.flightSpeedFeet && flier === selected ? 'fly' : 'walk'
   const position = (at: MapCell) => tileName(at, tavern)
-  const say = { creature: (id: string) => names[combatants.findIndex(c => c.id === id)], place: position }
+  const say = {
+    creature: (id: string) => names[combatants.findIndex(c => c.id === id)], place: position,
+    door: (id: string) => {
+      const edge = doors.find(d => d.id === id)?.edge
+      return edge ? position(edge.at) + ', ' + sideNames[edge.side] + ' side' : 'an unknown square'
+    },
+  }
   const down = order.find(t => t.combatantId === current)?.currentHp === 0
   const phaseLabel = { draft: 'Draft', active: 'Active', paused: 'Paused', completed: 'Completed' }[phase]
   return <div className="map-preview skirmish combat">
@@ -162,10 +182,13 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
           aim={tile.aim && (moving || targeting) ? { at: tile.aim, sizeCells: targeting ? 1 : creature.sizeCells, blocked: false } : null}
           chosen={destination && { at: destination, sizeCells: creature.sizeCells, blocked: false }}
           tool={{
-            overlay: targeting && <TargetOverlay aim={aim} roster={combatants} level={tile.level} />,
+            overlay: <>
+              <DoorOverlay doors={doors} chosen={door?.id} level={tile.level} pickable={!targeting} />
+              {targeting && <TargetOverlay aim={aim} roster={combatants} level={tile.level} />}
+            </>,
             label: targeting ? 'Combat map. Arrows aim, brackets change floor, Enter targets, F and Shift+F rotate the template, Escape closes targeting.' : 'Combat map. Arrows aim, brackets change floor, Enter selects a creature or destination. Escape clears the destination.',
             hint: targeting ? 'Arrows aim · [ ] floor · Enter targets · Esc closes' : 'Arrows aim · [ ] floor · Enter selects · Esc clears',
-            onHover: tile.onHover, onPick: cell => { tile.byPointer(); pick(cell) },
+            onHover: tile.onHover, onPick: (cell, doorId) => { tile.byPointer(); pick(cell, doorId) },
             onKey: e => {
               if (e.ctrlKey || e.metaKey || e.altKey) return false
               if (targeting && aim.directional && e.key.toLowerCase() === 'f') {
@@ -185,6 +208,8 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
               return false
             },
           }} />
+        <DoorPanel view={view} doors={doors} door={door} choose={chooseDoor} place={say.door} name={say.creature}
+          locked={locked} send={send} />
         <TargetList aim={aim} view={view} names={names} inspect={id => {
           aim.inspect(id)
           select(id)
@@ -212,6 +237,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
         <div className="combat-balance" aria-live="polite">
           <span>Walk <b>{creature.remainingFeet} / {creature.speedFeet} ft</b></span>
           <span>Flight <b>{creature.remainingFlightFeet} / {creature.flightSpeedFeet} ft</b></span>
+          <span>Free interaction <b>{turn.interaction ? 'Available' : 'Used'}</b></span>
         </div>
         {moving && <>
           {creature.flightSpeedFeet > 0 && <div className="travel-modes">

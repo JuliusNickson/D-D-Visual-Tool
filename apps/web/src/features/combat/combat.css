@@ -115,3 +115,8 @@
 .effect-dialog input[type=checkbox] { accent-color: #e6c285; width: 18px; height: 18px; }
 .effect-dialog .walk-actions { justify-content: flex-end; }
 .condition-list :focus-visible { outline: 2px solid #f4d59c; outline-offset: 2px; }
+
+.targeting.door-panel { margin: 10px 0 0; }
+.door-panel .door-use { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.door-panel .door-use + .door-use { padding-top: 9px; border-top: 1px solid #43574e; }
+.door-panel button.gold { background: #dbbd82; color: #17221d; font-weight: 700; }

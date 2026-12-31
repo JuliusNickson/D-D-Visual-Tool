@@ -11,7 +11,8 @@ const view: CombatView = {
     speedFeet: 30, remainingFeet: 30, flightSpeedFeet: 0, remainingFlightFeet: 0, position: { x: n, y: 0, z: 0 } })),
   order: [],
 }
-const names = { creature: (key: string) => 'Hawk ' + key.slice(-1), place: ({ x, y }: { x: number; y: number }) => x + ',' + y }
+const names = { creature: (key: string) => 'Hawk ' + key.slice(-1), place: ({ x, y }: { x: number; y: number }) => x + ',' + y,
+  door: () => 'the hall' }
 const at = '2026-12-31T12:00:00Z'
 const roll = { kind: 'roll', diceCount: 2, dieSides: 6, bonus: 1 } as const
 const hit = { ...roll, target: { combatantId: id(4), damageType: 'fire' } } as const
@@ -37,9 +38,9 @@ group('doors in the log', () => {
   it('says who used a door and when it cost an action', () => {
     expect(read(use, used(false)).events[0]).toEqual({ revision: 3, at, command: use, outcome: used(false) })
     expect(read(lock).events[0].command).toEqual(lock)
-    expect(describe(use, { kind: 'doorUsed', actionSpent: false }, names)).toBe('Hawk 3 opened a door.')
-    expect(describe({ ...use, open: false }, { kind: 'doorUsed', actionSpent: true }, names)).toBe('Hawk 3 closed a door with an action.')
-    expect(describe(lock, undefined, names)).toBe('DM locked a door.')
+    expect(describe(use, { kind: 'doorUsed', actionSpent: false }, names)).toBe('Hawk 3 opened the door at the hall.')
+    expect(describe({ ...use, open: false }, { kind: 'doorUsed', actionSpent: true }, names)).toBe('Hawk 3 closed the door at the hall with an action.')
+    expect(describe(lock, undefined, names)).toBe('DM locked the door at the hall.')
   })
   it.each([
     [use, undefined], [use, used('yes')], [lock, used(false)], [{ ...use, open: 1 }, used(false)],
