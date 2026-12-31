@@ -2,17 +2,18 @@ import { describe as group, expect, it } from 'vitest'
 import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import type { CombatCommand, CombatView } from '../../../../../shared/protocol'
 import { checkedHistory, checkedOutcome, describe } from './history'
+import { objectNames, untouched } from './terrain'
 
 const id = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const view: CombatView = {
-  conditions: [], lockedDoors: [],
+  conditions: [], lockedDoors: [], terrain: untouched,
   id: id(1), revision: 3, templateId: id(2), sourceRevision: 1, document: lanternTavern, phase: 'active', round: 1, current: id(3),
   combatants: [3, 4].map(n => ({ id: id(n), name: 'Hawk ' + n, kind: 'player', emblem: 'hawk', sizeCells: 1,
     speedFeet: 30, remainingFeet: 30, flightSpeedFeet: 0, remainingFlightFeet: 0, position: { x: n, y: 0, z: 0 } })),
   order: [],
 }
 const names = { creature: (key: string) => 'Hawk ' + key.slice(-1), place: ({ x, y }: { x: number; y: number }) => x + ',' + y,
-  door: () => 'the hall' }
+  object: () => 'the door at the hall' }
 const at = '2026-12-31T12:00:00Z'
 const roll = { kind: 'roll', diceCount: 2, dieSides: 6, bonus: 1 } as const
 const hit = { ...roll, target: { combatantId: id(4), damageType: 'fire' } } as const
@@ -104,6 +105,40 @@ group('combat log', () => {
       .toBe('3 cold + 4 fire damage to Hawk 4 before defenses.')
     expect(say({ kind: 'damage', ...who, amount: 10 })).toBe('10 final damage to Hawk 4.')
     expect(say({ kind: 'adjudicate', ...who, status: 'defeated' })).toBe('Hawk 4 was marked defeated.')
+  })
+})
+
+group('broken terrain', () => {
+  const { edges, props } = lanternTavern.mapData
+  const wall = edges.find(e => e.kind === 'wall')!
+  const crate = props.find(p => p.assetId === 'dungeon_crate')!
+  const mapData = { ...lanternTavern.mapData, edges: edges.filter(e => e !== wall), props: props.filter(p => p !== crate) }
+  const fight = { ...view, document: { ...lanternTavern, mapData }, terrain: { ...untouched, brokenEdges: [wall], brokenProps: [crate] } }
+  const objects = objectNames(fight, names.place)
+  const say = { ...names, object: (id: string) => objects.get(id) ?? '' }
+  const cells = [{ x: 1, y: 2, z: 0 }, { x: 2, y: 2, z: 0 }]
+  it.each<[CombatCommand, unknown, string]>([
+    [{ kind: 'setObjectHp', objectId: crate.id, currentHp: 5, maximumHp: 9 }, undefined, 'DM set the crate at 2,2 to 5 of 9 HP.'],
+    [{ kind: 'damageObject', objectId: crate.id, amount: 4 }, { kind: 'objectDamaged', remainingHp: 1 }, '4 damage to the crate at 2,2. 1 HP left.'],
+    [{ kind: 'damageObject', objectId: crate.id, amount: 4 }, { kind: 'objectDamaged', remainingHp: 0 }, '4 damage to the crate at 2,2. It broke.'],
+    [{ kind: 'breakObject', objectId: wall.id }, undefined, 'DM broke ' + objects.get(wall.id) + '.'],
+    [{ kind: 'collapseFloor', cells }, { kind: 'floorCollapsed', unsupported: [id(4)] }, 'Floor collapsed at 1,2, 2,2. No floor under Hawk 4.'],
+    [{ kind: 'collapseFloor', cells }, { kind: 'floorCollapsed', unsupported: [] }, 'Floor collapsed at 1,2, 2,2.'],
+    [{ kind: 'landCreature', combatantId: id(4), destination: cells[0], damage: 6 }, undefined, 'Hawk 4 landed at 1,2 and took 6 damage.'],
+    [{ kind: 'landCreature', combatantId: id(4), destination: cells[0], damage: 0 }, undefined, 'Hawk 4 landed at 1,2.'],
+  ])('reads and describes %j', (command, outcome, text) => {
+    const events = [{ ...log.events[0], command, outcome }, ...log.events.slice(1)]
+    const event = checkedHistory({ ...log, events }, fight).events[0]
+    expect(describe(event.command, event.outcome, say)).toBe(text)
+  })
+  it.each<[unknown, unknown]>([
+    [{ kind: 'breakObject', objectId: id(9) }, undefined],
+    [{ kind: 'collapseFloor', cells: [] }, { kind: 'floorCollapsed', unsupported: [] }],
+    [{ kind: 'collapseFloor', cells }, undefined],
+    [{ kind: 'damageObject', objectId: crate.id, amount: 4 }, undefined],
+  ])('rejects %j', (command, outcome) => {
+    const events = [{ ...log.events[0], command, outcome }, ...log.events.slice(1)]
+    expect(() => checkedHistory({ ...log, events }, fight)).toThrow()
   })
 })
 

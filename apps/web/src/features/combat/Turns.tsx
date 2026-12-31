@@ -9,7 +9,8 @@ import { Conditions } from './ConditionControls'
 import { labels as conditionNames, stopsMovement } from './conditions'
 import { DoorOverlay } from './DoorOverlay'
 import { DoorPanel } from './DoorPanel'
-import { beside, doorsOf, sideNames } from './doors'
+import { beside, doorsOf } from './doors'
+import { objectNames } from './terrain'
 import { Dice } from './Dice'
 import { Health } from './Health'
 import { Log } from './Log'
@@ -112,12 +113,10 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   }
   const move = creature.flightSpeedFeet && flier === selected ? 'fly' : 'walk'
   const position = (at: MapCell) => tileName(at, tavern)
+  const objects = objectNames(view, position)
   const say = {
     creature: (id: string) => names[combatants.findIndex(c => c.id === id)], place: position,
-    door: (id: string) => {
-      const edge = doors.find(d => d.id === id)?.edge
-      return edge ? position(edge.at) + ', ' + sideNames[edge.side] + ' side' : 'an unknown square'
-    },
+    object: (id: string) => objects.get(id) ?? 'an unknown object',
   }
   const down = order.find(t => t.combatantId === current)?.currentHp === 0
   const phaseLabel = { draft: 'Draft', active: 'Active', paused: 'Paused', completed: 'Completed' }[phase]
@@ -208,7 +207,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
               return false
             },
           }} />
-        <DoorPanel view={view} doors={doors} door={door} choose={chooseDoor} place={say.door} name={say.creature}
+        <DoorPanel view={view} doors={doors} door={door} choose={chooseDoor} place={id => say.object(id).replace('the door at ', '')} name={say.creature}
           locked={locked} send={send} />
         <TargetList aim={aim} view={view} names={names} inspect={id => {
           aim.inspect(id)

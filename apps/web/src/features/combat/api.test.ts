@@ -3,10 +3,11 @@ import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import type { CombatView } from '../../../../../shared/protocol'
 import { isTavern } from '../maps/tavern'
 import { checkedCombat, checkedReceipt, validScore } from './api'
+import { untouched } from './terrain'
 
 const id = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const view: CombatView = {
-  conditions: [], lockedDoors: [],
+  conditions: [], lockedDoors: [], terrain: untouched,
   id: id(1), revision: 3, templateId: id(2), sourceRevision: 1, document: lanternTavern,
   phase: 'active', round: 1, current: id(3),
   combatants: [3, 4].map(n => ({ id: id(n), name: 'Hawk', kind: 'player', emblem: 'hawk', sizeCells: 1,
@@ -64,6 +65,32 @@ describe('doors in a saved fight', () => {
     { order: [view.order[0], { ...view.order[1], interaction: undefined }] },
   ])('rejects invalid locks or interactions %#', change => {
     expect(() => checkedCombat({ ...view, ...change })).toThrow()
+  })
+})
+
+describe('broken terrain in a saved fight', () => {
+  const { surfaces, edges, props } = lanternTavern.mapData
+  const hole = { x: 3, y: 0, z: 0 }
+  const crate = props.find(p => p.assetId === 'dungeon_crate')!
+  const lost = edges.filter(e => e.at.x === 3 && e.at.y === 0 && e.at.z === 0)
+  const document = { ...lanternTavern, mapData: { ...lanternTavern.mapData,
+    surfaces: surfaces.filter(s => s.x !== 3 || s.y !== 0 || s.z !== 0),
+    edges: edges.filter(e => !lost.includes(e)), props: props.filter(p => p !== crate) } }
+  const wall = document.mapData.edges[0]
+  const terrain = { objectHp: [{ objectId: wall.id, currentHp: 3, maximumHp: 9 }], brokenEdges: lost, brokenProps: [crate],
+    collapsed: [hole], unsupported: [id(3)] }
+  const fight = { ...view, document, terrain }
+  it('opens while a creature still has no floor', () => expect(checkedCombat(fight)).toEqual(fight))
+  it.each([
+    undefined, { ...terrain, unsupported: [] }, { ...terrain, unsupported: [id(3), id(4)] }, { ...terrain, unsupported: [id(3), id(3)] },
+    { ...terrain, unsupported: [id(3), id(9)] },
+    { ...terrain, collapsed: [hole, hole] }, { ...terrain, collapsed: [hole, { x: 4, y: 0, z: 0 }] }, { ...terrain, collapsed: [{ x: 99, y: 0, z: 0 }] },
+    { ...terrain, brokenEdges: [wall] }, { ...terrain, brokenProps: [{ ...crate, facing: 7 }] },
+    { ...terrain, objectHp: [{ objectId: crate.id, currentHp: 3, maximumHp: 9 }] },
+    { ...terrain, objectHp: [{ objectId: wall.id, currentHp: 0, maximumHp: 9 }] },
+    { ...terrain, objectHp: [...terrain.objectHp, ...terrain.objectHp] },
+  ])('rejects inconsistent terrain %#', changed => {
+    expect(() => checkedCombat({ ...fight, terrain: changed })).toThrow()
   })
 })
 

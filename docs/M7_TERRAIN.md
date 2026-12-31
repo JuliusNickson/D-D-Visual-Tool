@@ -32,6 +32,39 @@ The fight stores only the doors that differ from the captured map, up to 128. Re
 
 Run `cargo test --locked -p combat-core door` and the [API tests](../crates/server/tests/library/doors.rs) with `cargo test --locked -p server --test library doors`. Add `-- --include-ignored` and `DATABASE_URL` for the saved-fight test.
 
+## M7.3 breakable objects and floors
+
+The [breakage rules](../crates/combat-core/src/skirmish/combat/breakage.rs) use the same transaction and revision as doors. All five commands are DM rulings. They need active play, ignore distance and turn order, and cost a creature nothing. No screen sends them yet. M7.4 adds the controls.
+
+| Command kind | Additional fields | Rule |
+| --- | --- | --- |
+| `setObjectHp` | `objectId`, `currentHp`, `maximumHp` | Give a standing door, wall or prop 1–99,999 HP, or correct it. |
+| `damageObject` | `objectId`, `amount` | Apply final damage to an object with HP. It breaks at zero. |
+| `breakObject` | `objectId` | Break it directly, with or without HP. |
+| `collapseFloor` | `cells` | Remove the floor from 1–256 different squares. |
+| `landCreature` | `combatantId`, `destination`, `damage` | Put down a creature that lost its floor. `damage` is final and may be 0. |
+
+- `objectId` is the ID of a wall, door or prop in the fight's map. Crates and tables are both props. An unknown ID, or a wall the map already shows as broken, returns 404. Other rejections return 422.
+- A broken door or wall no longer blocks movement or sight. A broken prop leaves walkable floor. Door commands reject a broken door.
+- A prop falls when any of its squares collapses. A wall or door falls when neither side has a floor. It stays up while one side does.
+- Stair and ramp landings cannot collapse, and at least one square must remain. Floors above and below a collapsed square stay.
+- A creature is unsupported when any square of its space has no floor. It cannot walk or fly until it lands. Turns and other commands continue, and areas skip it unless they reach a square it still stands on.
+- A landing needs free floor for the whole space, on any level. It spends no movement. Nothing falls, lands or takes damage automatically.
+- There is no repair command. A broken object or collapsed square stays that way for the fight.
+
+### What the API returns for terrain
+
+- `document` leaves out collapsed squares, starts on them, broken doors and props, and everything that fell. It stays a valid map. A broken wall with a floor stays as `broken`. An edge whose own square collapsed is listed from its other side.
+- `terrain.objectHp` lists standing objects with HP. `terrain.collapsed` lists lost squares. `terrain.unsupported` lists creatures that still have to land.
+- `terrain.brokenEdges` and `terrain.brokenProps` keep the removed items as authored, so a screen can draw debris and name them in the log.
+- `damageObject` returns `{"kind":"objectDamaged","remainingHp":6}`. `collapseFloor` returns `{"kind":"floorCollapsed","unsupported":[]}` with the creatures that just lost their floor. The other commands have no outcome.
+
+### Saved terrain
+
+The fight stores up to 128 objects that have HP or are broken, and up to 256 collapsed squares. Fallen objects are worked out from the squares. A fight reopens with creatures still unsupported, but only over squares that collapsed in it. Older fights reopen unchanged. No migration is needed.
+
+Run `cargo test --locked -p combat-core breakage` and the [API tests](../crates/server/tests/library/breakage.rs) with `cargo test --locked -p server --test library breakage`. Add `-- --include-ignored` and `DATABASE_URL` for the saved-fight test.
+
 ## M7.2 door controls
 
 Open a [saved fight](M5_COMBAT.md#run-a-fight) on a map with a door. The **Doors** panel is below the board.

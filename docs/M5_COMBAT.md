@@ -20,7 +20,7 @@ Open [Combat](http://127.0.0.1:5173/battlefield/combat) and choose a saved map. 
 | --- | --- | --- |
 | `POST /api/v1/map-templates/{id}/combats` | `CreateCombat`, up to 16 KiB | 201 `CombatReceipt` for a new draft, 200 for a retry |
 | `GET /api/v1/combats/{id}` | Combat ID | 200 `CombatView` |
-| `POST /api/v1/combats/{id}/commands` | `CombatIntent`, up to 2 KiB, with quoted combat revision in `If-Match` | 200 `CombatReceipt` |
+| `POST /api/v1/combats/{id}/commands` | `CombatIntent`, up to 8 KiB, with quoted combat revision in `If-Match` | 200 `CombatReceipt` |
 | `GET /api/v1/combats/{id}/history` | Combat ID, optional `?before=` revision of 2 or more | 200 `CombatHistory` |
 
 Send JSON with a fresh nonzero UUID in `requestId` for each operation. Creation uses the saved map revision in `expectedRevision`. Provide 1–32 placements with the saved profile ID and revision, minimum footprint cell `at` and a signed 32-bit manual initiative score. Multiple placements can share one profile. Each gets a distinct combatant ID. The draft starts at revision 1, round 0.
@@ -70,6 +70,11 @@ Render `combat.order` in server order, highest first with ties in placement orde
 | `removeCondition` | `conditionId` | Remove the effect and any concentration dependents. |
 | `useDoor` | `combatantId`, `doorId`, `open` | Open or close a [bordering door](M7_TERRAIN.md#m71-doors-in-a-saved-fight) on the current turn. |
 | `setDoor` | `doorId`, `state` | DM sets any door to `open`, `closed` or `locked`. |
+| `setObjectHp` | `objectId`, `currentHp`, `maximumHp` | DM gives a [door, wall or prop](M7_TERRAIN.md#m73-breakable-objects-and-floors) HP. |
+| `damageObject` | `objectId`, `amount` | Damage an object. It breaks at zero HP. |
+| `breakObject` | `objectId` | Break an object directly. |
+| `collapseFloor` | `cells` | Remove the floor from chosen squares. |
+| `landCreature` | `combatantId`, `destination`, `damage` | Put down a creature that lost its floor. |
 | `endCombat` | None | Finish active or paused play permanently. |
 
 The active and paused phases have a `current` combatant ID. Draft and completed phases have `current: null`. Saved combat returns confirmed positions without route previews.

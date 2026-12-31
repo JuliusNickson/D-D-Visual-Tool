@@ -54,7 +54,7 @@ async fn combat_requires_local_dm_and_bounded_typed_requests() {
     let largest = intent(json!({"kind":"typedDamage","combatantId":id,
         "parts":vec![json!({"amount":99999,"damageType":"bludgeoning"});32]}));
     assert_eq!(c.call("POST", &cmd, tag, &largest).await.0, 503);
-    for (path, limit) in [(&cmd, 2048), (&create, 16384)] {
+    for (path, limit) in [(&cmd, 8192), (&create, 16384)] {
         assert_eq!(
             c.call("POST", path, tag, &" ".repeat(limit + 1)).await.0,
             413

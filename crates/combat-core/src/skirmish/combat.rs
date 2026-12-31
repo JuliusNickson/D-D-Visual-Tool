@@ -6,12 +6,17 @@ use grid_engine::{
     GridPosition,
 };
 use serde::{Deserialize, Serialize};
-use std::cmp::Reverse;
+use std::{cmp::Reverse, collections::BTreeSet};
 
 mod conditions;
 pub use conditions::{
     Boundary, Condition, ConditionChange, ConditionId, ConditionKind, Countdown, Effect,
     MAX_CONDITIONS,
+};
+mod breakage;
+pub use breakage::{
+    Object, ObjectHp, ObjectId, ObjectState, Place, TerrainChange, MAX_CHANGED_OBJECTS,
+    MAX_COLLAPSED,
 };
 mod doors;
 pub use doors::{Door, DoorChange, DoorId, DoorState, Terrain, MAX_CHANGED_DOORS};
@@ -158,6 +163,7 @@ impl HitPoints {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
     Door(DoorChange),
+    Terrain(TerrainChange),
     Condition(ConditionChange),
     Health(EntityId, HealthChange),
     Adjudicate(EntityId, Decision),
@@ -171,6 +177,19 @@ pub enum Command {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum CombatError {
+    UnknownObject,
+    ObjectBroken,
+    InvalidObjectHp,
+    NoObjectHp,
+    TooManyObjects,
+    /// Empty, repeated or missing squares.
+    InvalidCollapse,
+    StairLanding,
+    LastFloor,
+    TooManyCollapsed,
+    /// The creature must land before it can move.
+    NoFloor,
+    StillSupported,
     UnknownDoor,
     DoorOutOfReach,
     DoorLocked,
@@ -200,6 +219,8 @@ impl From<SkirmishError> for CombatError {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Combat {
     doors: Vec<Door>,
+    objects: Vec<Object>,
+    collapsed: BTreeSet<GridPosition>,
     conditions: Vec<Condition>,
     board: Skirmish,
     order: Vec<Turn>,
@@ -214,7 +235,11 @@ impl Combat {
         terrain: impl Into<Terrain>,
         roster: Vec<Participant>,
     ) -> Result<Self, StartError> {
-        let Terrain { graph, doors } = terrain.into();
+        let Terrain {
+            graph,
+            doors,
+            objects,
+        } = terrain.into();
         if !(1..=MAX_COMBATANTS).contains(&roster.len())
             || roster.iter().any(|p| {
                 let c = p.creature;
@@ -246,6 +271,8 @@ impl Combat {
         order.sort_by_key(|turn| Reverse(turn.initiative));
         Ok(Self {
             doors,
+            objects,
+            collapsed: BTreeSet::new(),
             board,
             order,
             conditions: Vec::new(),
@@ -317,6 +344,7 @@ impl Combat {
                 self.change_condition(change, revision)?
             }
             (Phase::Active, Command::Door(change)) => self.change_door(change)?,
+            (Phase::Active, Command::Terrain(change)) => self.change_terrain(change)?,
             (Phase::Active, Command::Health(id, change)) => {
                 let turn = self.target(id)?;
                 turn.hp = turn.hp.changed(change, turn.max_hp, &turn.defenses)?;
@@ -380,6 +408,7 @@ impl Combat {
         to: GridPosition,
     ) -> Result<Vec<Waypoint>, CombatError> {
         self.require_turn(id)?;
+        self.require_floor(id)?;
         if self.immobilized(id) {
             return Err(CombatError::Immobilized);
         }
@@ -393,6 +422,7 @@ impl Combat {
         to: GridPosition,
     ) -> Result<Vec<Waypoint>, CombatError> {
         self.require_turn(id)?;
+        self.require_floor(id)?;
         if self.immobilized(id) {
             return Err(CombatError::Immobilized);
         }

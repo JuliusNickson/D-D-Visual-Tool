@@ -8,6 +8,7 @@ use grid_engine::{
     surface::{Footprint, Occupants, Routes, SurfaceGraph, Waypoint},
     GridPosition, FEET_PER_CELL,
 };
+use std::collections::BTreeSet;
 
 pub const MAX_COMBATANTS: usize = 32;
 /// The log is never trimmed, so a full one refuses further overrides.
@@ -146,6 +147,25 @@ fn others<'a>(side: Side, rest: impl IntoIterator<Item = &'a Combatant>) -> Occu
 
 impl Skirmish {
     pub fn start(terrain: SurfaceGraph, combatants: Vec<Combatant>) -> Result<Self, StartError> {
+        Self::start_over(terrain, combatants, &BTreeSet::new())
+    }
+
+    /// A creature may lack a floor only where one of its squares collapsed.
+    fn start_over(
+        terrain: SurfaceGraph,
+        combatants: Vec<Combatant>,
+        collapsed: &BTreeSet<GridPosition>,
+    ) -> Result<Self, StartError> {
+        let fell = |c: &Combatant| {
+            let cells: Option<Vec<_>> = c.size.cells(c.position).collect();
+            cells.is_some_and(|cells| {
+                let gone = |p| collapsed.contains(p);
+                cells.iter().any(gone)
+                    && cells
+                        .iter()
+                        .all(|p| gone(p) || terrain.supports(*p, Footprint::SINGLE))
+            })
+        };
         if !(1..=MAX_COMBATANTS).contains(&combatants.len()) {
             return Err(StartError::InvalidRoster);
         }
@@ -154,7 +174,7 @@ impl Skirmish {
             if earlier.iter().any(|e| e.id == c.id) {
                 return Err(StartError::InvalidRoster);
             }
-            if !terrain.supports(c.position, c.size) {
+            if !terrain.supports(c.position, c.size) && !fell(c) {
                 return Err(StartError::Unsupported(i));
             }
             if !others(c.side, earlier).allow_stopping(c.position, c.size) {

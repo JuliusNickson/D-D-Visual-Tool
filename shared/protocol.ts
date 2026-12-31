@@ -106,19 +106,34 @@ export type ConditionBoundary = "targetStart" | "targetEnd" | "sourceStart" | "s
 export type ConditionDuration = { boundary: ConditionBoundary, remaining: number, };
 export type ConditionSpec = { kind: ConditionKind, targetId: CombatantId, sourceId: CombatantId | null, concentrationId: ConditionId | null, duration: ConditionDuration | null, note: string, };
 export type ActiveCondition = { id: ConditionId, effect: ConditionSpec, };
-export type CombatOutcome = { "kind": "doorUsed", actionSpent: boolean, } | { "kind": "conditionsRemoved", conditionIds: Array<ConditionId>, } | { "kind": "roll", faces: Array<number>, total: number, damage: number | null, } | { "kind": "overrideHp", previousHp: number, previousTemporaryHp: number, currentHp: number, temporaryHp: number, };
-export type CombatCommand = { "kind": "useDoor", combatantId: CombatantId, doorId: MapItemId, open: boolean, } | { "kind": "setDoor", doorId: MapItemId, state: DoorState, } | { "kind": "applyCondition", effect: ConditionSpec, } | { "kind": "editCondition", conditionId: ConditionId, duration: ConditionDuration | null, note: string, } | { "kind": "removeCondition", conditionId: ConditionId, } | { "kind": "roll", diceCount: number, dieSides: number, bonus: number, target?: DamageTarget, } | { "kind": "overrideHp", combatantId: CombatantId, currentHp: number, temporaryHp: number, reason: string, } | { "kind": "start", } | { "kind": "pause", } | { "kind": "resume", } | { "kind": "endCombat", } | { "kind": "endTurn", combatantId: CombatantId, } | { "kind": "spend", combatantId: CombatantId, resource: CombatResource, } | { "kind": "typedDamage", combatantId: CombatantId, parts: Array<DamagePart>, } | { "kind": "adjudicate", combatantId: CombatantId, status: DownStatus, } | { "kind": "damage", combatantId: CombatantId, amount: number, } | { "kind": "heal", combatantId: CombatantId, amount: number, } | { "kind": "setTemporaryHp", combatantId: CombatantId, amount: number, } | { "kind": "walk", combatantId: CombatantId, destination: MapCell, } | { "kind": "fly", combatantId: CombatantId, destination: MapCell, };
+export type CombatOutcome = { "kind": "doorUsed", actionSpent: boolean, } | { "kind": "objectDamaged", remainingHp: number, } | { "kind": "floorCollapsed", unsupported: Array<CombatantId>, } | { "kind": "conditionsRemoved", conditionIds: Array<ConditionId>, } | { "kind": "roll", faces: Array<number>, total: number, damage: number | null, } | { "kind": "overrideHp", previousHp: number, previousTemporaryHp: number, currentHp: number, temporaryHp: number, };
+export type CombatCommand = { "kind": "useDoor", combatantId: CombatantId, doorId: MapItemId, open: boolean, } | { "kind": "setDoor", doorId: MapItemId, state: DoorState, } | { "kind": "setObjectHp", objectId: MapItemId, currentHp: number, maximumHp: number, } | { "kind": "damageObject", objectId: MapItemId, amount: number, } | { "kind": "breakObject", objectId: MapItemId, } | { "kind": "collapseFloor", cells: Array<MapCell>, } | { "kind": "landCreature", combatantId: CombatantId, destination: MapCell, damage: number, } | { "kind": "applyCondition", effect: ConditionSpec, } | { "kind": "editCondition", conditionId: ConditionId, duration: ConditionDuration | null, note: string, } | { "kind": "removeCondition", conditionId: ConditionId, } | { "kind": "roll", diceCount: number, dieSides: number, bonus: number, target?: DamageTarget, } | { "kind": "overrideHp", combatantId: CombatantId, currentHp: number, temporaryHp: number, reason: string, } | { "kind": "start", } | { "kind": "pause", } | { "kind": "resume", } | { "kind": "endCombat", } | { "kind": "endTurn", combatantId: CombatantId, } | { "kind": "spend", combatantId: CombatantId, resource: CombatResource, } | { "kind": "typedDamage", combatantId: CombatantId, parts: Array<DamagePart>, } | { "kind": "adjudicate", combatantId: CombatantId, status: DownStatus, } | { "kind": "damage", combatantId: CombatantId, amount: number, } | { "kind": "heal", combatantId: CombatantId, amount: number, } | { "kind": "setTemporaryHp", combatantId: CombatantId, amount: number, } | { "kind": "walk", combatantId: CombatantId, destination: MapCell, } | { "kind": "fly", combatantId: CombatantId, destination: MapCell, };
 export type CombatIntent = { requestId: string, command: CombatCommand, };
 export type CombatTurn = { combatantId: CombatantId, initiative: number, action: boolean, bonusAction: boolean, reaction: boolean, 
 /**
  * One free object interaction each turn.
  */
 interaction: boolean, currentHp: number, maximumHp: number, temporaryHp: number, downStatus: DownStatus | null, };
+export type ObjectHp = { objectId: MapItemId, currentHp: number, maximumHp: number, };
+export type CombatTerrain = { 
+/**
+ * Only standing objects whose HP the DM set.
+ */
+objectHp: Array<ObjectHp>, 
+/**
+ * Broken doors, and walls or doors that fell, as they were authored.
+ * A broken wall that still has a floor stays in `document` as `broken`.
+ */
+brokenEdges: Array<MapEdge>, brokenProps: Array<MapProp>, collapsed: Array<MapCell>, 
+/**
+ * Creatures without a floor. Each needs a `landCreature` command before it can move.
+ */
+unsupported: Array<CombatantId>, };
 export type CombatView = { id: CombatId, revision: number, templateId: TemplateId, sourceRevision: number, 
 /**
- * The captured map with the current door states.
+ * The captured map with the current doors, walls, props and floors.
  */
-document: MapTemplate, lockedDoors: Array<MapItemId>, combatants: Array<CombatantView>, phase: CombatPhase, round: number, current: CombatantId | null, order: Array<CombatTurn>, conditions: Array<ActiveCondition>, };
+document: MapTemplate, lockedDoors: Array<MapItemId>, terrain: CombatTerrain, combatants: Array<CombatantView>, phase: CombatPhase, round: number, current: CombatantId | null, order: Array<CombatTurn>, conditions: Array<ActiveCondition>, };
 export type CombatReceipt = { revision: number, acceptedRevision: number, outcome?: CombatOutcome, combat: CombatView, };
 export type CombatEvent = { revision: number, at: string, command: CombatCommand | null, outcome?: CombatOutcome, };
 export type CombatHistory = { revision: number, events: Array<CombatEvent>, };

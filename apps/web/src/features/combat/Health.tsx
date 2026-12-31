@@ -6,7 +6,7 @@ import { MAX_HP, MAX_REASON } from './history'
 
 type Part = { damageType: DamageKind; input: string }
 const blankPart = (): Part => ({ damageType: 'slashing', input: '' })
-type Adjustment = 'typedDamage' | 'overrideHp' | Extract<CombatCommand, { amount: number }>['kind']
+type Adjustment = 'typedDamage' | 'overrideHp' | Extract<CombatCommand, { combatantId: string; amount: number }>['kind']
 
 export function Health({ turn, name, active, locked, send }: {
   turn: CombatTurn

@@ -1,4 +1,4 @@
-use super::doors::Door;
+use super::doors::{Door, Terrain};
 use super::*;
 use crate::skirmish::Side;
 use grid_engine::surface::Footprint;
@@ -982,6 +982,7 @@ fn corridor() -> Terrain {
                 [],
             ),
         doors: vec![door(1, 2, false), door(2, 4, false), door(3, 20, true)],
+        objects: Vec::new(),
     }
 }
 
@@ -1086,6 +1087,7 @@ fn a_door_never_closes_on_a_wide_creature_in_the_doorway() {
     let terrain = || Terrain {
         graph: SurfaceGraph::new(floor.clone(), [], []).unwrap(),
         doors: vec![door(1, 2, true)],
+        objects: Vec::new(),
     };
     let mut ogre = creature(2);
     ogre.size = Footprint::square(2).unwrap();
@@ -1164,6 +1166,7 @@ fn changed_doors_are_limited_until_one_returns_to_its_original_state() {
         Terrain {
             graph: SurfaceGraph::new(cells.map(at), [], []).unwrap(),
             doors: (0..=max).map(|x| door(x as u128, x, true)).collect(),
+            objects: Vec::new(),
         },
         vec![participant(creature(0), 1, 24)],
     )

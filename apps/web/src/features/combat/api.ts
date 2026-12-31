@@ -4,6 +4,7 @@ import { coord } from '../maps/geometry'
 import { checkedDocument } from '../maps/portable'
 import { checkedRoster, type Placed } from '../skirmish/roster'
 import { checkedConditions, stopsMovement } from './conditions'
+import { checkedTerrain } from './terrain'
 import { checkedHistory, checkedOutcome } from './history'
 
 export const downLabels: Record<DownStatus, string> = {
@@ -43,7 +44,8 @@ export function checkedCombat(v: unknown, expected?: string): CombatView {
   const { id, templateId, sourceRevision, revision, round, phase, current } = v
   const document = checkedDocument(v.document)
   const lockedDoors = checkedLocks(v.lockedDoors, document)
-  const combatants = checkedRoster(v.combatants, document)
+  const terrain = checkedTerrain(v.terrain, document)
+  const combatants = checkedRoster(v.combatants, document, terrain.unsupported)
   const index = (key: string) => combatants.findIndex(c => c.id === key)
   if (!Array.isArray(v.order) || v.order.length !== combatants.length) throw new Error('Incomplete initiative order.')
   const order = v.order.map(turn)
@@ -66,7 +68,7 @@ export function checkedCombat(v: unknown, expected?: string): CombatView {
     if (stopsMovement(effect.kind) && (c.speedFeet || c.flightSpeedFeet || c.remainingFeet || c.remainingFlightFeet))
       throw new Error('Invalid movement for immobilized creature.')
   }
-  return { id, templateId, sourceRevision, revision, round, phase, current, document, lockedDoors, combatants, order, conditions }
+  return { id, templateId, sourceRevision, revision, round, phase, current, document, lockedDoors, terrain, combatants, order, conditions }
 }
 
 export function checkedReceipt(data: unknown, accepted: number, id?: string) {

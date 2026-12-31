@@ -75,6 +75,20 @@ impl ValidatedTemplate {
             .map(|e| (e.id, edge_slot(e), e.state == EdgeState::Open))
     }
 
+    /// Every obstacle that can break or fall, with the cells it occupies. An open door counts.
+    /// A wall that was authored broken does not.
+    pub fn breakable_edges(&self) -> impl Iterator<Item = (MapItemId, (MapCell, MapCell))> + '_ {
+        let edges = self.document.map_data.edges.iter();
+        edges
+            .filter(|e| e.state != EdgeState::Broken)
+            .map(|e| (e.id, edge_slot(e)))
+    }
+
+    pub fn breakable_props(&self) -> impl Iterator<Item = (MapItemId, Vec<MapCell>)> + '_ {
+        let props = self.document.map_data.props.iter();
+        props.map(|p| (p.id, prop_cells(p).collect()))
+    }
+
     /// One pair per validated flight, ordered from the lower to the upper landing.
     pub fn slopes(&self) -> impl Iterator<Item = (MapCell, MapCell)> + '_ {
         self.links.iter().flat_map(|(&from, ends)| {
@@ -126,6 +140,15 @@ fn edge_slot(edge: &MapEdge) -> Boundary {
         EdgeSide::NegativeY => (0, -1),
     };
     boundary(edge.at, offset(edge.at, dx, dy))
+}
+
+fn prop_cells(p: &MapProp) -> impl Iterator<Item = MapCell> {
+    let end = match p.asset_id {
+        PropAsset::DungeonCrate => None,
+        PropAsset::TablePlaceholder if p.facing.is_multiple_of(2) => Some(offset(p.at, 1, 0)),
+        PropAsset::TablePlaceholder => Some(offset(p.at, 0, 1)),
+    };
+    std::iter::once(p.at).chain(end)
 }
 
 fn validate(mut doc: MapTemplate) -> Result<ValidatedTemplate, Issue> {
@@ -232,12 +255,7 @@ fn validate(mut doc: MapTemplate) -> Result<ValidatedTemplate, Issue> {
         if p.facing > 3 {
             return Err(Issue::new(path, InvalidFacing));
         }
-        let end = match p.asset_id {
-            PropAsset::DungeonCrate => None,
-            PropAsset::TablePlaceholder if p.facing % 2 == 0 => Some(offset(p.at, 1, 0)),
-            PropAsset::TablePlaceholder => Some(offset(p.at, 0, 1)),
-        };
-        for c in std::iter::once(p.at).chain(end) {
+        for c in prop_cells(p) {
             if !floors.contains(&c) {
                 return Err(Issue::new(path, MissingSurface));
             }
@@ -245,7 +263,10 @@ fn validate(mut doc: MapTemplate) -> Result<ValidatedTemplate, Issue> {
                 return Err(Issue::new(path, Occupied));
             }
         }
-        if end.is_some_and(|c| edges.contains(&boundary(p.at, c))) {
+        if prop_cells(p)
+            .nth(1)
+            .is_some_and(|c| edges.contains(&boundary(p.at, c)))
+        {
             return Err(Issue::new(path, EdgeInsideProp));
         }
     }

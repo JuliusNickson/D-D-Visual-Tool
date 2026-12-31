@@ -167,7 +167,7 @@ fn rotated_footprints_and_spawns() {
     for facing in 0..4 {
         rejects(Occupied, |m| {
             m.props[1].facing = facing;
-            m.spawns[0].at = if facing % 2 == 0 {
+            m.spawns[0].at = if facing.is_multiple_of(2) {
                 cell(4, 5, 0)
             } else {
                 cell(3, 6, 0)

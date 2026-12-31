@@ -2,7 +2,7 @@
 use crate::{
     profile::{DamageKind, ProfileAbility, ProfileId},
     skirmish::{CombatantId, CombatantView},
-    template::{MapCell, MapItemId, MapTemplate, TemplateId},
+    template::{MapCell, MapEdge, MapItemId, MapProp, MapTemplate, TemplateId},
 };
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -132,6 +132,14 @@ pub enum CombatOutcome {
     DoorUsed {
         action_spent: bool,
     },
+    /// HP left after `damageObject`. Zero means it broke.
+    ObjectDamaged {
+        remaining_hp: u32,
+    },
+    /// Creatures that lost their floor and still have to land.
+    FloorCollapsed {
+        unsupported: Vec<CombatantId>,
+    },
     ConditionsRemoved {
         condition_ids: Vec<ConditionId>,
     },
@@ -173,6 +181,29 @@ pub enum CombatCommand {
     SetDoor {
         door_id: MapItemId,
         state: DoorState,
+    },
+    /// Give a standing door, wall or prop hit points, or correct them. DM ruling.
+    SetObjectHp {
+        object_id: MapItemId,
+        current_hp: u32,
+        maximum_hp: u32,
+    },
+    /// Final damage to an object with HP. It breaks at zero.
+    DamageObject {
+        object_id: MapItemId,
+        amount: u32,
+    },
+    BreakObject {
+        object_id: MapItemId,
+    },
+    CollapseFloor {
+        cells: Vec<MapCell>,
+    },
+    /// Put down a creature that lost its floor. `damage` is final and may be zero.
+    LandCreature {
+        combatant_id: CombatantId,
+        destination: MapCell,
+        damage: u32,
     },
     ApplyCondition {
         effect: ConditionSpec,
@@ -266,14 +297,38 @@ pub struct CombatTurn {
 
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+pub struct ObjectHp {
+    pub object_id: MapItemId,
+    pub current_hp: u32,
+    pub maximum_hp: u32,
+}
+
+/// What the fight changed beyond doors. `document` already leaves out everything lost.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CombatTerrain {
+    /// Only standing objects whose HP the DM set.
+    pub object_hp: Vec<ObjectHp>,
+    /// Broken doors, and walls or doors that fell, as they were authored.
+    /// A broken wall that still has a floor stays in `document` as `broken`.
+    pub broken_edges: Vec<MapEdge>,
+    pub broken_props: Vec<MapProp>,
+    pub collapsed: Vec<MapCell>,
+    /// Creatures without a floor. Each needs a `landCreature` command before it can move.
+    pub unsupported: Vec<CombatantId>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct CombatView {
     pub id: CombatId,
     pub revision: i32,
     pub template_id: TemplateId,
     pub source_revision: i32,
-    /// The captured map with the current door states.
+    /// The captured map with the current doors, walls, props and floors.
     pub document: MapTemplate,
     pub locked_doors: Vec<MapItemId>,
+    pub terrain: CombatTerrain,
     pub combatants: Vec<CombatantView>,
     pub phase: CombatPhase,
     pub round: u32,
@@ -424,6 +479,8 @@ pub(crate) fn declarations() -> String {
         CombatCommand::decl(),
         CombatIntent::decl(),
         CombatTurn::decl(),
+        ObjectHp::decl(),
+        CombatTerrain::decl(),
         CombatView::decl(),
         CombatReceipt::decl(),
         CombatEvent::decl(),
