@@ -2,7 +2,7 @@
 use crate::terrain::walking_graph;
 use combat_core::{
     skirmish::{
-        combat::{Combat, CombatError, Command, Snapshot},
+        combat::{Combat, CombatError, Command, DamageKind, Defenses, Participant, Snapshot},
         Combatant, Side, StartError, MAX_COMBATANTS,
     },
     EncounterId, EntityId,
@@ -67,7 +67,7 @@ pub struct Saved {
     pub combat: Combat,
 }
 
-#[derive(Debug, Serialize, Clone, Copy)]
+#[derive(Debug, Serialize, Clone)]
 pub enum Action {
     Turn(Command),
     Walk(EntityId, GridPosition),
@@ -76,6 +76,25 @@ pub enum Action {
 
 fn encode(value: &impl Serialize) -> Result<String, StoreError> {
     serde_json::to_string(value).map_err(|_| StoreError::Unsupported)
+}
+
+fn damage_kind(kind: protocol::profile::DamageKind) -> DamageKind {
+    use protocol::profile::DamageKind as Wire;
+    match kind {
+        Wire::Acid => DamageKind::Acid,
+        Wire::Bludgeoning => DamageKind::Bludgeoning,
+        Wire::Cold => DamageKind::Cold,
+        Wire::Fire => DamageKind::Fire,
+        Wire::Force => DamageKind::Force,
+        Wire::Lightning => DamageKind::Lightning,
+        Wire::Necrotic => DamageKind::Necrotic,
+        Wire::Piercing => DamageKind::Piercing,
+        Wire::Poison => DamageKind::Poison,
+        Wire::Psychic => DamageKind::Psychic,
+        Wire::Radiant => DamageKind::Radiant,
+        Wire::Slashing => DamageKind::Slashing,
+        Wire::Thunder => DamageKind::Thunder,
+    }
 }
 
 impl Sources {
@@ -104,7 +123,15 @@ impl Sources {
                 remaining_feet: p.speeds.walk.into(),
                 remaining_flight_feet: p.speeds.fly.into(),
             };
-            roster.push((c, member.initiative, p.max_hp));
+            roster.push(Participant {
+                creature: c,
+                initiative: member.initiative,
+                max_hp: p.max_hp,
+                defenses: Defenses {
+                    resistances: p.resistances.iter().copied().map(damage_kind).collect(),
+                    ..Defenses::default()
+                },
+            });
         }
         match saved {
             None => Combat::draft(graph, roster).map_err(Error::Placement),

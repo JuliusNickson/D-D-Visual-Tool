@@ -65,7 +65,7 @@ impl Combat {
 
     pub fn restore(
         terrain: SurfaceGraph,
-        roster: Vec<(Combatant, i32, u32)>,
+        roster: Vec<Participant>,
         revision: i32,
         state: Snapshot,
     ) -> Result<Self, InvalidSnapshot> {

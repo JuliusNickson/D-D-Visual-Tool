@@ -1,5 +1,7 @@
 use super::*;
-use combat_core::skirmish::combat::{Command::*, HealthChange::*, Phase, Resource::*};
+use combat_core::skirmish::combat::{
+    Command::*, DamageComponent, DamageKind, HealthChange::*, Phase, Resource::*,
+};
 use grid_engine::GridPosition;
 use persistence::{
     profiles,
@@ -21,7 +23,9 @@ async fn saved_combat_is_atomic_and_resumes_without_the_library() {
         .await
         .unwrap();
     let doc = skirmishes::profile("Wolf", "enemy", 1, 30);
-    let profile = profiles::create(&pool, parse_profile(doc.as_bytes()).unwrap())
+    let mut doc: serde_json::Value = serde_json::from_str(&doc).unwrap();
+    doc["resistances"] = json!(["fire"]);
+    let profile = profiles::create(&pool, parse_profile(doc.to_string().as_bytes()).unwrap())
         .await
         .unwrap();
     let at = |x, y, z| GridPosition { x, y, z };
@@ -188,7 +192,23 @@ async fn saved_combat_is_atomic_and_resumes_without_the_library() {
         (mover.remaining_feet, mover.remaining_flight_feet),
         (30, 60)
     );
-    step(12, EndCombat).await.unwrap();
+    // The captured fire resistance still applies after source deletion and restart.
+    let fire = |amount| DamageComponent {
+        kind: DamageKind::Fire,
+        amount,
+    };
+    let hit = step(12, Health(b, TypedDamage(vec![fire(5), fire(7)])))
+        .await
+        .unwrap();
+    assert_eq!(hit.combat.order()[1].hp.current, max - 9);
+    assert_eq!(hit.combat.order()[1].hp.temporary, 0);
+    step(13, Health(b, TypedDamage(vec![fire(99)])))
+        .await
+        .unwrap();
+    let defeated = load(&pool, id).await.unwrap();
+    assert!(defeated.combat.order()[1].hp.is_defeated());
+    assert_eq!(defeated.combat.order()[0].hp.current, max);
+    step(14, EndCombat).await.unwrap();
     assert_eq!(
         load(&pool, id).await.unwrap().combat.phase(),
         Phase::Completed
@@ -197,11 +217,12 @@ async fn saved_combat_is_atomic_and_resumes_without_the_library() {
         .bind(id.0).fetch_all(&pool).await.unwrap();
     assert_eq!(
         history.iter().map(|e| e.0).collect::<Vec<_>>(),
-        (1..=13).collect::<Vec<_>>()
+        (1..=15).collect::<Vec<_>>()
     );
     assert!(history[2].1.contains("Reaction"));
     assert!(history[3].1.contains("Walk"));
     assert!(history[6].1.contains("Damage"));
+    assert!(history[12].1.contains("TypedDamage"));
     assert!(history[7].1.contains("ReplaceTemporary"));
     sqlx::query("UPDATE saved_combats SET state=jsonb_set(state,'{current}','32')")
         .execute(&pool)

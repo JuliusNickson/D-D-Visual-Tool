@@ -8,6 +8,9 @@ use grid_engine::{
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 
+mod damage;
+pub use damage::{DamageComponent, DamageKind, Defenses, MAX_DAMAGE_COMPONENTS};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     Draft,
@@ -38,8 +41,16 @@ impl Resources {
     };
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Participant {
+    pub creature: Combatant,
+    pub initiative: i32,
+    pub max_hp: u32,
+    pub defenses: Defenses,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Turn {
+    defenses: Defenses,
     pub max_hp: u32,
     pub hp: HitPoints,
     pub id: EntityId,
@@ -58,23 +69,41 @@ pub struct HitPoints {
 
 const MAX_HP: u32 = 99_999;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HealthChange {
+    /// Final, already adjudicated amount.
     Damage(u32),
+    TypedDamage(Vec<DamageComponent>),
     Heal(u32),
     ReplaceTemporary(u32),
 }
 
 impl HitPoints {
-    fn changed(self, change: HealthChange, max: u32) -> Result<Self, CombatError> {
+    /// A prompt for the DM. No automatic death saves or turn changes.
+    pub fn is_defeated(self) -> bool {
+        self.current == 0
+    }
+
+    fn damaged(self, amount: u32) -> Self {
+        Self {
+            temporary: self.temporary.saturating_sub(amount),
+            current: self
+                .current
+                .saturating_sub(amount.saturating_sub(self.temporary)),
+        }
+    }
+
+    fn changed(
+        self,
+        change: HealthChange,
+        max: u32,
+        defenses: &Defenses,
+    ) -> Result<Self, CombatError> {
         use HealthChange::*;
         let mut next = self;
         match change {
-            Damage(amount @ 1..=MAX_HP) => {
-                let absorbed = amount.min(self.temporary);
-                next.temporary -= absorbed;
-                next.current = self.current.saturating_sub(amount - absorbed);
-            }
+            Damage(amount @ 1..=MAX_HP) => next = self.damaged(amount),
+            TypedDamage(parts) => next = self.damaged(defenses.resolve(&parts)?),
             Heal(amount @ 1..=MAX_HP) => next.current = (self.current + amount).min(max),
             ReplaceTemporary(amount @ 0..=MAX_HP) => next.temporary = amount,
             _ => return Err(CombatError::InvalidAmount),
@@ -86,7 +115,7 @@ impl HitPoints {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
     Health(EntityId, HealthChange),
     Start,
@@ -125,33 +154,32 @@ pub struct Combat {
 
 impl Combat {
     /// Supply each creature at full speed with its initiative and profile maximum HP. Input order breaks ties.
-    pub fn draft(
-        terrain: SurfaceGraph,
-        roster: Vec<(Combatant, i32, u32)>,
-    ) -> Result<Self, StartError> {
+    pub fn draft(terrain: SurfaceGraph, roster: Vec<Participant>) -> Result<Self, StartError> {
         if !(1..=MAX_COMBATANTS).contains(&roster.len())
-            || roster.iter().any(|(c, _, hp)| {
-                !(1..=MAX_HP).contains(hp)
+            || roster.iter().any(|p| {
+                let c = p.creature;
+                !(1..=MAX_HP).contains(&p.max_hp)
                     || c.remaining_feet > MAX_FEET
                     || c.remaining_flight_feet > MAX_FEET
             })
         {
             return Err(StartError::InvalidRoster);
         }
-        let board = Skirmish::start(terrain, roster.iter().map(|(c, _, _)| *c).collect())?;
+        let board = Skirmish::start(terrain, roster.iter().map(|p| p.creature).collect())?;
         let mut order: Vec<_> = roster
             .into_iter()
-            .map(|(c, initiative, max_hp)| Turn {
-                max_hp,
+            .map(|p| Turn {
+                defenses: p.defenses,
+                max_hp: p.max_hp,
                 hp: HitPoints {
-                    current: max_hp,
+                    current: p.max_hp,
                     temporary: 0,
                 },
-                id: c.id,
-                initiative,
+                id: p.creature.id,
+                initiative: p.initiative,
                 resources: Resources::FULL,
-                walk_feet: c.remaining_feet,
-                flight_feet: c.remaining_flight_feet,
+                walk_feet: p.creature.remaining_feet,
+                flight_feet: p.creature.remaining_flight_feet,
             })
             .collect();
         order.sort_by_key(|turn| Reverse(turn.initiative));
@@ -221,7 +249,7 @@ impl Combat {
                     .iter_mut()
                     .find(|t| t.id == id)
                     .ok_or(SkirmishError::UnknownCombatant)?;
-                turn.hp = turn.hp.changed(change, turn.max_hp)?;
+                turn.hp = turn.hp.changed(change, turn.max_hp, &turn.defenses)?;
             }
             (Phase::Active, Command::Spend(id, resource)) => {
                 if resource != Resource::Reaction {
