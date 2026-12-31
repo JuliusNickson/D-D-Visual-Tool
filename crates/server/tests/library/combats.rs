@@ -1,5 +1,5 @@
 use super::*;
-use combat_core::skirmish::combat::{Command::*, Phase, Resource::*};
+use combat_core::skirmish::combat::{Command::*, HealthChange::*, Phase, Resource::*};
 use grid_engine::GridPosition;
 use persistence::{
     profiles,
@@ -150,7 +150,20 @@ async fn saved_combat_is_atomic_and_resumes_without_the_library() {
     step(3, Walk(a, at(8, 6, 1))).await.unwrap();
     step(4, Fly(a, at(8, 4, 2))).await.unwrap();
     step(5, Turn(Spend(a, Action))).await.unwrap();
-    let paused = step(6, Turn(Pause)).await.unwrap();
+    // Up to this point the saved turns have exactly the M5.2 shape.
+    let legacy: bool =
+        sqlx::query_scalar("SELECT NOT (state->'turns'->0 ? 'hp') FROM saved_combats WHERE id=$1")
+            .bind(id.0)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(legacy);
+    let max = profile.document.max_hp;
+    let hit = step(6, Turn(Health(b, Damage(7)))).await.unwrap();
+    assert_eq!(hit.combat.order()[0].hp.current, max);
+    assert_eq!(hit.combat.order()[1].hp.current, max - 7);
+    step(7, Turn(Health(b, ReplaceTemporary(4)))).await.unwrap();
+    let paused = step(8, Turn(Pause)).await.unwrap();
     pool.close().await;
 
     let pool = reconnect(&schema).await;
@@ -165,17 +178,17 @@ async fn saved_combat_is_atomic_and_resumes_without_the_library() {
     assert!(!recovered.combat.order()[1].resources.reaction);
     assert!(!recovered.combat.order()[0].resources.action);
     let step = |rev, cmd| apply(&pool, id, Uuid::new_v4(), rev, Turn(cmd));
-    step(7, Resume).await.unwrap();
-    let second = step(8, EndTurn(a)).await.unwrap();
+    step(9, Resume).await.unwrap();
+    let second = step(10, EndTurn(a)).await.unwrap();
     assert!(second.combat.order()[1].resources.reaction);
-    let next = step(9, EndTurn(b)).await.unwrap();
+    let next = step(11, EndTurn(b)).await.unwrap();
     assert_eq!(next.combat.round(), 2);
     let mover = next.combat.board().combatants()[0];
     assert_eq!(
         (mover.remaining_feet, mover.remaining_flight_feet),
         (30, 60)
     );
-    step(10, EndCombat).await.unwrap();
+    step(12, EndCombat).await.unwrap();
     assert_eq!(
         load(&pool, id).await.unwrap().combat.phase(),
         Phase::Completed
@@ -184,10 +197,12 @@ async fn saved_combat_is_atomic_and_resumes_without_the_library() {
         .bind(id.0).fetch_all(&pool).await.unwrap();
     assert_eq!(
         history.iter().map(|e| e.0).collect::<Vec<_>>(),
-        (1..=11).collect::<Vec<_>>()
+        (1..=13).collect::<Vec<_>>()
     );
     assert!(history[2].1.contains("Reaction"));
     assert!(history[3].1.contains("Walk"));
+    assert!(history[6].1.contains("Damage"));
+    assert!(history[7].1.contains("ReplaceTemporary"));
     sqlx::query("UPDATE saved_combats SET state=jsonb_set(state,'{current}','32')")
         .execute(&pool)
         .await

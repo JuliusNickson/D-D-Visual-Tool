@@ -40,6 +40,8 @@ impl Resources {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Turn {
+    pub max_hp: u32,
+    pub hp: HitPoints,
     pub id: EntityId,
     pub initiative: i32,
     pub resources: Resources,
@@ -48,7 +50,45 @@ pub struct Turn {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HitPoints {
+    pub current: u32,
+    pub temporary: u32,
+}
+
+const MAX_HP: u32 = 99_999;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HealthChange {
+    Damage(u32),
+    Heal(u32),
+    ReplaceTemporary(u32),
+}
+
+impl HitPoints {
+    fn changed(self, change: HealthChange, max: u32) -> Result<Self, CombatError> {
+        use HealthChange::*;
+        let mut next = self;
+        match change {
+            Damage(amount @ 1..=MAX_HP) => {
+                let absorbed = amount.min(self.temporary);
+                next.temporary -= absorbed;
+                next.current = self.current.saturating_sub(amount - absorbed);
+            }
+            Heal(amount @ 1..=MAX_HP) => next.current = (self.current + amount).min(max),
+            ReplaceTemporary(amount @ 0..=MAX_HP) => next.temporary = amount,
+            _ => return Err(CombatError::InvalidAmount),
+        }
+        if next == self {
+            return Err(CombatError::UnchangedHp);
+        }
+        Ok(next)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    Health(EntityId, HealthChange),
     Start,
     Pause,
     Resume,
@@ -59,6 +99,8 @@ pub enum Command {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum CombatError {
+    InvalidAmount,
+    UnchangedHp,
     WrongPhase,
     NotCurrentTurn,
     AlreadySpent,
@@ -82,19 +124,29 @@ pub struct Combat {
 }
 
 impl Combat {
-    /// Supply full profile speeds as the initial balances. Input order breaks ties.
-    pub fn draft(terrain: SurfaceGraph, roster: Vec<(Combatant, i32)>) -> Result<Self, StartError> {
+    /// Supply each creature at full speed with its initiative and profile maximum HP. Input order breaks ties.
+    pub fn draft(
+        terrain: SurfaceGraph,
+        roster: Vec<(Combatant, i32, u32)>,
+    ) -> Result<Self, StartError> {
         if !(1..=MAX_COMBATANTS).contains(&roster.len())
-            || roster
-                .iter()
-                .any(|(c, _)| c.remaining_feet > MAX_FEET || c.remaining_flight_feet > MAX_FEET)
+            || roster.iter().any(|(c, _, hp)| {
+                !(1..=MAX_HP).contains(hp)
+                    || c.remaining_feet > MAX_FEET
+                    || c.remaining_flight_feet > MAX_FEET
+            })
         {
             return Err(StartError::InvalidRoster);
         }
-        let board = Skirmish::start(terrain, roster.iter().map(|(c, _)| *c).collect())?;
+        let board = Skirmish::start(terrain, roster.iter().map(|(c, _, _)| *c).collect())?;
         let mut order: Vec<_> = roster
             .into_iter()
-            .map(|(c, initiative)| Turn {
+            .map(|(c, initiative, max_hp)| Turn {
+                max_hp,
+                hp: HitPoints {
+                    current: max_hp,
+                    temporary: 0,
+                },
                 id: c.id,
                 initiative,
                 resources: Resources::FULL,
@@ -162,6 +214,14 @@ impl Combat {
             (Phase::Active, Command::EndTurn(id)) => {
                 self.require_turn(id)?;
                 self.advance()?;
+            }
+            (Phase::Active, Command::Health(id, change)) => {
+                let turn = self
+                    .order
+                    .iter_mut()
+                    .find(|t| t.id == id)
+                    .ok_or(SkirmishError::UnknownCombatant)?;
+                turn.hp = turn.hp.changed(change, turn.max_hp)?;
             }
             (Phase::Active, Command::Spend(id, resource)) => {
                 if resource != Resource::Reaction {

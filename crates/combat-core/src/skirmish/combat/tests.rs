@@ -35,7 +35,7 @@ fn creature(n: u32) -> Combatant {
 }
 
 fn pair() -> Combat {
-    Combat::draft(hall(), vec![(creature(8), -1), (creature(0), 10)]).unwrap()
+    Combat::draft(hall(), vec![(creature(8), -1, 24), (creature(0), 10, 24)]).unwrap()
 }
 
 fn accept(c: &mut Combat, cmd: Command) {
@@ -72,10 +72,10 @@ fn signed_initiative_preserves_dm_order_for_ties() {
     let mut c = Combat::draft(
         hall(),
         vec![
-            (creature(0), i32::MIN),
-            (creature(3), 2),
-            (creature(1), 2),
-            (creature(2), i32::MAX),
+            (creature(0), i32::MIN, 24),
+            (creature(3), 2, 24),
+            (creature(1), 2, 24),
+            (creature(2), i32::MAX, 24),
         ],
     )
     .unwrap();
@@ -93,7 +93,7 @@ fn signed_initiative_preserves_dm_order_for_ties() {
 
 #[test]
 fn roster_limits_and_speeds_are_checked_before_start() {
-    let roster = |size| (0..size).map(|n| (creature(n), 0)).collect();
+    let roster = |size| (0..size).map(|n| (creature(n), 0, 24)).collect();
     for size in [0, MAX_COMBATANTS as u32 + 1] {
         assert_eq!(
             Combat::draft(hall(), roster(size)),
@@ -103,7 +103,7 @@ fn roster_limits_and_speeds_are_checked_before_start() {
     assert!(Combat::draft(hall(), roster(MAX_COMBATANTS as u32)).is_ok());
     let a = creature(1);
     assert_eq!(
-        Combat::draft(hall(), vec![(a, 3), (a, 4)]),
+        Combat::draft(hall(), vec![(a, 3, 24), (a, 4, 24)]),
         Err(StartError::InvalidRoster)
     );
     for (walk, flight) in [(MAX_FEET + 1, 0), (0, MAX_FEET + 1)] {
@@ -113,7 +113,7 @@ fn roster_limits_and_speeds_are_checked_before_start() {
             ..a
         };
         assert_eq!(
-            Combat::draft(hall(), vec![(invalid, 0)]),
+            Combat::draft(hall(), vec![(invalid, 0, 24)]),
             Err(StartError::InvalidRoster)
         );
     }
@@ -233,7 +233,7 @@ fn pause_preserves_spending_and_completion_is_terminal() {
 #[test]
 fn solo_turn_wraps_and_overflow_never_partially_refreshes() {
     let a = creature(0);
-    let mut c = Combat::draft(hall(), vec![(a, 0)]).unwrap();
+    let mut c = Combat::draft(hall(), vec![(a, 0, 24)]).unwrap();
     accept(&mut c, Start);
     accept(&mut c, Spend(a.id, Action));
     accept(&mut c, EndTurn(a.id));
@@ -262,7 +262,7 @@ fn restored_turns_keep_initiative_distinct_from_board_order() {
     accept(&mut c, Pause);
     let mut loaded = Combat::restore(
         hall(),
-        vec![(creature(8), -1), (creature(0), 10)],
+        vec![(creature(8), -1, 24), (creature(0), 10, 24)],
         c.revision(),
         c.snapshot(),
     )
@@ -278,7 +278,7 @@ fn restored_turns_keep_initiative_distinct_from_board_order() {
 #[test]
 fn restore_rejects_inconsistent_revisions_rosters_and_limits() {
     let mut c = pair();
-    let roster = || vec![(creature(8), -1), (creature(0), 10)];
+    let roster = || vec![(creature(8), -1, 24), (creature(0), 10, 24)];
     assert_eq!(
         Combat::restore(hall(), roster(), 2, c.snapshot()),
         Err(InvalidSnapshot)
@@ -301,4 +301,91 @@ fn restore_rejects_inconsistent_revisions_rosters_and_limits() {
             Err(InvalidSnapshot)
         );
     }
+}
+
+#[test]
+fn health_follows_target_across_turns_and_never_refills_with_resources() {
+    use HealthChange::*;
+    let mut c = pair();
+    let (a, b) = (creature(0).id, creature(8).id);
+    let hp = |c: &Combat| (c.order()[1].hp.current, c.order()[1].hp.temporary);
+    accept(&mut c, Start);
+    let original = c.order()[0];
+    accept(&mut c, Health(b, ReplaceTemporary(9)));
+    accept(&mut c, Health(b, ReplaceTemporary(5)));
+    accept(&mut c, Health(b, Damage(3)));
+    assert_eq!(hp(&c), (24, 2));
+    accept(&mut c, Health(b, Damage(9)));
+    assert_eq!(hp(&c), (17, 0));
+    assert_eq!(c.order()[0], original);
+    accept(&mut c, EndTurn(a));
+    assert_eq!(hp(&c), (17, 0));
+    accept(&mut c, Health(b, Damage(MAX_HP)));
+    assert_eq!(hp(&c), (0, 0));
+    reject(&mut c, Health(b, Damage(1)), CombatError::UnchangedHp);
+    accept(&mut c, Health(b, Heal(2)));
+    accept(&mut c, Health(b, ReplaceTemporary(MAX_HP)));
+    accept(&mut c, Health(b, Heal(MAX_HP)));
+    assert_eq!(hp(&c), (24, MAX_HP));
+    accept(&mut c, Health(b, ReplaceTemporary(0)));
+    assert_eq!(hp(&c), (24, 0));
+}
+
+#[test]
+fn invalid_health_commands_preserve_the_entire_turn_and_revision() {
+    use HealthChange::*;
+    let mut c = pair();
+    let a = creature(0).id;
+    let hit = Health(a, Damage(1));
+    reject(&mut c, hit, CombatError::WrongPhase);
+    accept(&mut c, Start);
+    let before = c.snapshot();
+    assert_eq!(
+        c.apply(1, hit),
+        Err(CombatError::Board(SkirmishError::Stale))
+    );
+    assert_eq!(c.snapshot(), before);
+    assert_eq!(c.revision(), 2);
+    for change in [
+        Damage(0),
+        Heal(0),
+        Damage(MAX_HP + 1),
+        Heal(u32::MAX),
+        ReplaceTemporary(MAX_HP + 1),
+    ] {
+        reject(&mut c, Health(a, change), CombatError::InvalidAmount);
+    }
+    reject(&mut c, Health(a, Heal(1)), CombatError::UnchangedHp);
+    reject(
+        &mut c,
+        Health(a, ReplaceTemporary(0)),
+        CombatError::UnchangedHp,
+    );
+    reject(
+        &mut c,
+        Health(creature(7).id, Damage(1)),
+        CombatError::Board(SkirmishError::UnknownCombatant),
+    );
+    accept(&mut c, Pause);
+    reject(&mut c, hit, CombatError::WrongPhase);
+    accept(&mut c, EndCombat);
+    reject(&mut c, hit, CombatError::WrongPhase);
+}
+
+#[test]
+fn recovered_health_is_bounded_by_the_captured_profile() {
+    let a = creature(0);
+    for max in [0, MAX_HP + 1] {
+        assert_eq!(
+            Combat::draft(hall(), vec![(a, 0, max)]),
+            Err(StartError::InvalidRoster)
+        );
+    }
+    let mut c = Combat::draft(hall(), vec![(a, 0, MAX_HP)]).unwrap();
+    accept(&mut c, Start);
+    accept(&mut c, Health(a.id, HealthChange::Damage(1)));
+    accept(&mut c, Health(a.id, HealthChange::ReplaceTemporary(3)));
+    let restore = |max| Combat::restore(hall(), vec![(a, 0, max)], c.revision(), c.snapshot());
+    assert_eq!(restore(MAX_HP).unwrap(), c);
+    assert_eq!(restore(10), Err(InvalidSnapshot));
 }

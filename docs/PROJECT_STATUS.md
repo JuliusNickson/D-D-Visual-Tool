@@ -2,7 +2,7 @@
 
 **Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
-M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. The [saved combat API](M5_COMBAT.md) is on main. The [Combat screen](M5_COMBAT.md#run-a-fight) is on the M5.2c branch.
+M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. The [saved combat API](M5_COMBAT.md) is on main. The [Combat screen](M5_COMBAT.md#run-a-fight) is also on main.
 
 ## M0 foundation
 
@@ -183,11 +183,17 @@ Rust formatting, Clippy, 83 workspace tests and eight opt-in PostgreSQL 16 tests
 
 ## M5.2c — combat UI
 
-**Implemented on `feature/m5-2c-combat-ui` from `3709ccd`.** The [Combat screen](M5_COMBAT.md#run-a-fight) shares setup and rendering with Skirmish. Enter initiative, arrange ties and save the draft before starting. Numbered tokens match the initiative ribbon. Actions, bonus actions, reactions, walking and flight use server-confirmed balances. Bookmark individual fights or reopen the last one from Combat. Skirmish remains independent.
+**Merged at `27af92b` via [PR #30](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/30).** The [Combat screen](M5_COMBAT.md#run-a-fight) shares setup and rendering with Skirmish. Enter initiative, arrange ties and save the draft before starting. Numbered tokens match the initiative ribbon. Actions, bonus actions, reactions, walking and flight use server-confirmed balances. Bookmark individual fights or reopen the last one from Combat. Skirmish remains independent.
 
 - Web lint, type checking, 153 unit tests and the production build passed. The fresh in-memory API run passed 42 browser tests including shared movement and rejoin. It skipped 31 editor and database cases. The separate PostgreSQL 16 run passed all 50 selected tests, including the new [combat checks](../apps/web/tests/combat.spec.ts). Vite still warns about bundle size and logs WebSocket teardown errors.
 - Verified a lost draft reply, keyboard setup, a tied round, an out-of-turn reaction, refresh, a stale tab, a lost command reply, reconnect and a 375-pixel screen. A separate two-process browser check paused round two, restarted the API, reopened the URL and resumed play. No Rust or contract changes.
 
+## M5.3a — combatant HP
+
+**Implemented on `feature/m5-3a-combat-hp` from `ebd7e9d`.** The [Rust combat core](../crates/combat-core/src/skirmish/combat.rs) tracks current and temporary HP by combatant ID. Older fights start at the captured profile maximum with no temporary HP. The [internal commands](M5_COMBAT.md#combatant-health-in-rust) use the existing revision and audit transaction. No migration, public API or screen changes.
+
+Formatting, Clippy, 87 workspace tests and nine isolated PostgreSQL 16 tests passed. The recovery test uses two copies of one profile, deletes the sources, applies damage and temporary HP, then reopens the paused fight through a new pool. Web and browser tests were not run.
+
 ## Next task
 
-**M5.3 — resolution.** Begin with independent combatant HP, temporary HP, damage and healing in the Rust combat core. Preserve saved M5.2 fights and reusable profiles. The [M5 plan](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) also calls for resistances, defeat, injected dice, logged DM edits and the two-round browser gate.
+**M5.3b — damage types and defeat** follows M5.3a. Resolve resistance, vulnerability and immunity once per damage type before temporary HP. Flag zero HP for DM adjudication, retain the token and keep death saves manual. See the [M5 plan](DEVELOPMENT_PLAN.md#m53--combat-resolution).

@@ -61,7 +61,7 @@ Render `combat.order` in server order, highest first with ties in placement orde
 | `walk`, `fly` | `combatantId`, `destination` with integer x, y, z | Move the current creature to a legal destination and charge the selected allowance. |
 | `endCombat` | None | Finish active or paused play permanently. |
 
-The active and paused phases have a `current` combatant ID. Draft and completed phases have `current: null`. Saved combat returns confirmed positions without route previews. HP changes and dice belong to M5.3.
+The active and paused phases have a `current` combatant ID. Draft and completed phases have `current: null`. Saved combat returns confirmed positions without route previews. The HTTP contract does not yet expose health changes or dice.
 
 ## Recovery
 
@@ -75,3 +75,9 @@ The quoted ETag matches the top-level `revision`. For a write, `combat.revision`
 ## Checks
 
 With `DATABASE_URL` pointing to disposable PostgreSQL, run `cargo test --locked -p server --test library combat_api -- --include-ignored`. The [tests](../crates/server/tests/library/combat_api.rs) rebuild the router, editor session and pool. For a process restart check, start combat, spend a reaction, move and pause. Save the ID and view, restart the API on the same database and read with a new editor session. Verify the view matches, resume and advance through round two.
+
+## Combatant health in Rust
+
+During active combat, an internal health command can target any roster member without spending turn resources. Damage and healing take a final amount from 1 to 99,999. Damage consumes temporary HP first and stops at zero current HP. Healing restores current HP up to the captured maximum, including from zero. Replacing temporary HP sets a value from 0 to 99,999. Zero clears it. A stale, invalid or unchanged result leaves the revision and history intact.
+
+Turn changes preserve both values. The private snapshot omits `hp` at full health with no temporary HP, matching M5.2 saves. Otherwise it stores both `current` and `temporary`. Loading validates them against the captured maximum and temporary HP limit. The reusable profile never receives combat updates.
