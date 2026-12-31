@@ -1,5 +1,6 @@
 //! Persistence boundary. The local schema is intentionally small.
 use sqlx::{postgres::PgPoolOptions, PgPool};
+pub mod combats;
 pub mod profiles;
 pub mod templates;
 

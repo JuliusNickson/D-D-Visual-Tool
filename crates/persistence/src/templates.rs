@@ -86,6 +86,21 @@ pub async fn list(pool: &PgPool, after: Option<TemplateId>) -> Result<TemplatePa
     Ok(TemplatePage { items, next_cursor })
 }
 
+/// Keep the checked source stable until the encounter has been captured.
+pub async fn capture(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    id: TemplateId,
+) -> Result<SavedTemplate, StoreError> {
+    sqlx::query_as::<_, Stored>(&format!(
+        "SELECT {FIELDS} FROM map_templates WHERE id=$1 FOR SHARE"
+    ))
+    .bind(id.0)
+    .fetch_optional(&mut **tx)
+    .await?
+    .ok_or(StoreError::Missing)?
+    .checked()
+}
+
 pub async fn get(pool: &PgPool, id: TemplateId) -> Result<SavedTemplate, StoreError> {
     sqlx::query_as::<_, Stored>(&format!("SELECT {FIELDS} FROM map_templates WHERE id=$1"))
         .bind(id.0)

@@ -167,6 +167,12 @@ Movement and turn commands share a revision. The [core tests](../crates/combat-c
 
 Rust formatting, Clippy and 81 workspace tests passed, including six new combat tests. Seven isolated PostgreSQL tests were ignored. Web and browser checks were not run for this Rust-only change.
 
+## M5.2a — combat persistence
+
+**Implemented locally on `feature/m5-2a-combat-persistence`.** Main remains at M5.1. [Migration 0004](../migrations/0004_saved_combats.sql) and the [internal Rust service](../crates/server/src/combats.rs) save a draft and each accepted change with an audit event. Loading restores the copied terrain, profiles, initiative ties, turn, round, resources and independent movement balances. [Storage details](ARCHITECTURE.md#m52a-saved-combat).
+
+Rust formatting, Clippy, 83 workspace tests and eight opt-in PostgreSQL 16 tests passed. The [recovery test](../crates/server/tests/library/combats.rs) deletes both sources, closes the connection pool, opens a new pool and resumes a paused fight into round two. It covers creation retries, competing commands, rejected actions, failed audit inserts and an invalid stored turn. No API routes, protocol or web changes. Browser tests were not run.
+
 ## Next task
 
-**M5.2 â€” saved combat.** Capture saved terrain and profiles in a new encounter. Persist the initial snapshot and each accepted transition with its audit event in one transaction. Add revision-checked DM commands and test restart, authorization and competing requests. Generate the shared contract for Cursorâ€™s initiative ribbon and turn controls. See the [M5 plan](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910).
+**M5.2b — combat API.** Guard local DM creation, reads and revision-checked commands. Project safe responses, handle retries, test access denial and recovery across API restarts, then generate the shared contract for Cursor’s M5.2c initiative ribbon and turn controls. See the [M5 plan](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910).

@@ -4,7 +4,7 @@ const PROFILES: &str = "/api/v1/profiles";
 const ONE: Option<&str> = Some(r#""1""#);
 const TWO: Option<&str> = Some(r#""2""#);
 
-fn profile(name: &str, kind: &str, size: u8, walk: u16) -> String {
+pub(super) fn profile(name: &str, kind: &str, size: u8, walk: u16) -> String {
     json!({"schemaVersion":1,"kind":kind,"emblem":"wolf","name":name,"sizeCells":size,"armorClass":13,
         "maxHp":24,"speeds":{"walk":walk,"climb":0,"fly":60,"swim":0,"burrow":0},
         "modifiers":{"str":3,"dex":1,"con":1,"int":-2,"wis":0,"cha":-1},
