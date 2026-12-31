@@ -1,6 +1,7 @@
 //! Several creatures on one immutable terrain snapshot. In practice, each
 //! creature spends its own allowance and the DM chooses who moves.
 pub mod combat;
+pub mod targeting;
 
 use crate::EntityId;
 use grid_engine::{
@@ -52,6 +53,8 @@ pub enum SkirmishError {
     InvalidDisplacement,
     OutOfRange,
     BlockedPush,
+    /// Aimed at a point beyond the edge or height of the map.
+    OutsideMap,
     /// An override must change something, so every log entry means something.
     Unchanged,
     LogFull,

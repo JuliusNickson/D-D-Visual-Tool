@@ -111,17 +111,17 @@ fn conflict() -> Error {
         "This request ID was already used with different input.",
     )
 }
-fn unavailable() -> Error {
+pub(super) fn unavailable() -> Error {
     Error::new(
         Status::SERVICE_UNAVAILABLE,
         Code::Unavailable,
         "Saved combat is unavailable.",
     )
 }
-fn rejected(message: &'static str) -> Error {
+pub(super) fn rejected(message: &'static str) -> Error {
     Error::new(Status::UNPROCESSABLE_ENTITY, Code::InvalidRequest, message)
 }
-fn failure(e: Failure) -> Error {
+pub(super) fn failure(e: Failure) -> Error {
     match e {
         Failure::Storage(StoreError::Missing) => Error::new(
             Status::NOT_FOUND,
@@ -218,7 +218,7 @@ pub(super) async fn create(
     }
 }
 
-fn encounter(raw: &str) -> Result<EncounterId, Error> {
+pub(super) fn encounter(raw: &str) -> Result<EncounterId, Error> {
     Uuid::parse_str(raw)
         .map(EncounterId)
         .map_err(|_| Error::bad())

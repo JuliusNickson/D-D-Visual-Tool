@@ -37,6 +37,8 @@ Adopted decisions guide implementation. Prototype decisions apply only to the na
 | ADR-031 | An area affects a cell when the cell's center is inside the shape, and a creature when any of its cells is affected | Adopted | Table preference confirmed 2026-12-31. One rule for the server and preview. The DM can correct targets. |
 | ADR-032 | Cover is a suggestion. The DM confirms its effect | Adopted | Table preference confirmed 2026-12-31. Applies no modifier until a rules profile is chosen. |
 | ADR-033 | Automate condition expiry, concentration links and zero speed for grappled and stunned. Show other conditions as reminders | Adopted | Table preference confirmed 2026-12-31. Other effects depend on the edition choice in ADR-010. |
+| ADR-034 | Walls, closed doors and floors shelter cells from an area unless a clear line runs from the center of its origin cell | Adopted | Table preference confirmed 2026-12-31. The DM can still add targets by hand. |
+| ADR-035 | Cones and lines point in eight directions, 45° apart. Cubes stay aligned to the grid | Adopted | Table preference confirmed 2026-12-31. Suits the grid and keyboard rotation. |
 
 The [M2 specification](M2_MAP_EDITOR.md#approved-decisions) defines the scope and acceptance checks for ADR-019–024. The [draft recovery requirements](M2_MAP_EDITOR.md#automatic-draft-recovery) apply to new, imported and previously saved maps.
 

@@ -85,6 +85,11 @@ impl SurfaceGraph {
         })
     }
 
+    /// A single line between two cell centers. Props do not block it.
+    pub(super) fn sees_center(&self, a: Cell, b: Cell) -> bool {
+        crosses(a, SAMPLES[0], b, SAMPLES[0], |a, b| self.sees_across(a, b))
+    }
+
     /// Whether the face shared by two adjacent cells is open.
     fn sees_across(&self, a: Cell, b: Cell) -> bool {
         if a.z == b.z {

@@ -120,6 +120,7 @@ pub(super) fn failure(e: SkirmishError) -> Error {
         }
         SkirmishError::InvalidDisplacement => unprocessable("Choose a range of 1–1000 ft or a unit push direction and a 5–1000 ft distance in 5 ft steps."),
         SkirmishError::OutOfRange => unprocessable("That square is beyond the teleport range."),
+        SkirmishError::OutsideMap => unprocessable("Aim at a square inside the map."),
         SkirmishError::BlockedPush => unprocessable("The first square of the push is blocked."),
         SkirmishError::TooManyFeet => unprocessable("Movement left must be 0–1000 ft."),
         SkirmishError::Unchanged => unprocessable("That would not change anything."),
