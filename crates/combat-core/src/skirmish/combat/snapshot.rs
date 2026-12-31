@@ -19,6 +19,18 @@ struct Balance {
     walk: u32,
     flight: u32,
     resources: Resources,
+    // Full health uses the original M5.2 representation (no HP field).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "read_hp"
+    )]
+    hp: Option<HitPoints>,
+}
+
+// Missing is valid, explicit null is not.
+fn read_hp<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<HitPoints>, D::Error> {
+    HitPoints::deserialize(d).map(Some)
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -38,6 +50,8 @@ impl Combat {
                     walk: c.remaining_feet,
                     flight: c.remaining_flight_feet,
                     resources: turn.resources,
+                    hp: (turn.hp.current != turn.max_hp || turn.hp.temporary != 0)
+                        .then_some(turn.hp),
                 }
             })
             .collect();
@@ -51,7 +65,7 @@ impl Combat {
 
     pub fn restore(
         terrain: SurfaceGraph,
-        roster: Vec<(Combatant, i32)>,
+        roster: Vec<(Combatant, i32, u32)>,
         revision: i32,
         state: Snapshot,
     ) -> Result<Self, InvalidSnapshot> {
@@ -89,6 +103,12 @@ impl Combat {
             c.position = b.position;
             c.remaining_feet = b.walk;
             c.remaining_flight_feet = b.flight;
+            if let Some(hp) = b.hp {
+                if hp.current > turn.max_hp || hp.temporary > MAX_HP {
+                    return Err(InvalidSnapshot);
+                }
+                turn.hp = hp;
+            }
             turn.resources = b.resources;
         }
         // Validate all final footprints together, including moves through vacated spaces.

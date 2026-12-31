@@ -104,7 +104,7 @@ impl Sources {
                 remaining_feet: p.speeds.walk.into(),
                 remaining_flight_feet: p.speeds.fly.into(),
             };
-            roster.push((c, member.initiative));
+            roster.push((c, member.initiative, p.max_hp));
         }
         match saved {
             None => Combat::draft(graph, roster).map_err(Error::Placement),

@@ -117,6 +117,8 @@ fn failure(e: Failure) -> Error {
         Failure::Storage(StoreError::Unavailable | StoreError::Unsupported) => unavailable(),
         Failure::Placement(e) => skirmishes::misplaced(e),
         Failure::Rejected(e) => match e {
+            CombatError::InvalidAmount => rejected("Invalid hit point amount."),
+            CombatError::UnchangedHp => rejected("Hit points would be unchanged."),
             CombatError::WrongPhase => {
                 rejected("This command is unavailable in the current combat phase.")
             }
