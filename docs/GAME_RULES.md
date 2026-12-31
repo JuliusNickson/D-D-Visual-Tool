@@ -51,7 +51,7 @@ A condition instance has stable ID, source ID (optional), target ID, definition 
 | Stunned | UI warning/action restriction; movement zero consistent with profile |
 | Burning (custom) | Typed damage prompt on configured boundary |
 | Concentrating | Link effect IDs; remove linked effects when ended |
-M6 automates expiry, concentration links and zero speed for grappled and stunned (ADR-033). Other conditions are reminders.
+The [M6 saved condition rules](M6_TARGETING.md#m64-saved-conditions) automate expiry, concentration links and zero walking and flying speed for grappled and stunned (ADR-033). Other conditions are reminders. The table above includes possible future automation. The DM still adjudicates actions, damage and checks. Each effect counts a single chosen boundary, including skipped turns. Round counts advance when initiative wraps. A linked effect ends with its caster’s concentration. A creature may have one concentration root at a time.
 Do not assume all effects stack. Concentration loss prompts DM when a check is required; selecting new concentration ends prior linked effects according to profile. Support manual remove/edit and custom durations, source tags and notes.
 
 ## Terrain interaction engine

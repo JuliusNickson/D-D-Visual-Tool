@@ -65,6 +65,9 @@ Render `combat.order` in server order, highest first with ties in placement orde
 | `adjudicate` | `combatantId`, `status` | Set `pending`, `unconscious` or `defeated` at zero HP during active combat. |
 | `roll` | `diceCount`, `dieSides`, `bonus`, optional `target` | Record a check or roll and apply typed damage together. |
 | `overrideHp` | `combatantId`, `currentHp`, `temporaryHp`, `reason` | Correct both totals and record the previous values. |
+| `applyCondition` | `effect` | Apply a [saved condition](M6_TARGETING.md#m64-saved-conditions) during active play. |
+| `editCondition` | `conditionId`, `duration`, `note` | Update the countdown and note. |
+| `removeCondition` | `conditionId` | Remove the effect and any concentration dependents. |
 | `endCombat` | None | Finish active or paused play permanently. |
 
 The active and paused phases have a `current` combatant ID. Draft and completed phases have `current: null`. Saved combat returns confirmed positions without route previews.

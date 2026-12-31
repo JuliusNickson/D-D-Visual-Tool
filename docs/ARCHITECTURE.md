@@ -130,6 +130,12 @@ This is internal storage for the single local DM. The API must authorize access 
 
 The local DM's [targeting reads](M6_TARGETING.md#targeting-api) use captured abilities and the current saved board. The web client validates both responses against the roster and revision. Each measurement query also includes the actor, optional ability and aim, so a delayed reply cannot replace a different preview. The board draws instanced tiles from the returned cells and filters by the visible floor. The DM can change the marked creatures independently. Only the existing explicit combat commands write changes.
 
+### M6 saved conditions
+
+The [combat aggregate](../crates/combat-core/src/skirmish/combat/conditions.rs) validates condition IDs, roster membership, duration and concentration references on write and restore. The version 1 snapshot omits an empty list and defaults a missing list to empty. Its 64-condition limit and bounded notes leave room for all 32 combatants within the 64 KiB state budget. No migration is required. Movement restrictions are projected over stored balances. The same restrictions apply inside both Rust movement commands.
+
+The condition ID is the fight revision that applied it. [Turn changes](M6_TARGETING.md#timing-and-history) update all countdowns together. The server records any removed IDs as the outcome of that command and returns the stored outcome on an identical retry. Only the local DM projection includes conditions and notes. The browser never runs its own expiry clock.
+
 ## 10. Testing and deployment
 The [M1 acceptance record](CURSOR_HANDOFF.md) separates browser, client state and Rust socket checks. CI runs the preview tests. The live browser suite requires a fresh API and `VTT_EXPECT_API=1`. Follow the [development plan](DEVELOPMENT_PLAN.md) for M2 map editing and later milestones.
 

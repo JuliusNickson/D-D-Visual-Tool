@@ -3,6 +3,7 @@ import { localEditor, record, uuid } from '../../services/localEditor'
 import { coord } from '../maps/geometry'
 import { checkedDocument } from '../maps/portable'
 import { checkedRoster, type Placed } from '../skirmish/roster'
+import { checkedConditions, stopsMovement } from './conditions'
 import { checkedHistory, checkedOutcome } from './history'
 
 export const downLabels: Record<DownStatus, string> = {
@@ -49,7 +50,13 @@ export function checkedCombat(v: unknown, expected?: string): CombatView {
     || (phase === 'draft' && (order.some(t => t.currentHp !== t.maximumHp || t.temporaryHp !== 0 || !t.action || !t.bonusAction || !t.reaction)
       || combatants.some(c => c.remainingFeet !== c.speedFeet || c.remainingFlightFeet !== c.flightSpeedFeet))))
     throw new Error('Invalid combat state.')
-  return { id, templateId, sourceRevision, revision, round, phase, current, document, combatants, order }
+  const conditions = checkedConditions(v.conditions, combatants.map(c => c.id), revision)
+  for (const { effect } of conditions) {
+    const c = combatants[index(effect.targetId)]
+    if (stopsMovement(effect.kind) && (c.speedFeet || c.flightSpeedFeet || c.remainingFeet || c.remainingFlightFeet))
+      throw new Error('Invalid movement for immobilized creature.')
+  }
+  return { id, templateId, sourceRevision, revision, round, phase, current, document, combatants, order, conditions }
 }
 
 export function checkedReceipt(data: unknown, accepted: number, id?: string) {

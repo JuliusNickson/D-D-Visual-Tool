@@ -5,6 +5,7 @@ import { checkedHistory, checkedOutcome, describe } from './history'
 
 const id = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const view: CombatView = {
+  conditions: [],
   id: id(1), revision: 3, templateId: id(2), sourceRevision: 1, document: lanternTavern, phase: 'active', round: 1, current: id(3),
   combatants: [3, 4].map(n => ({ id: id(n), name: 'Hawk ' + n, kind: 'player', emblem: 'hawk', sizeCells: 1,
     speedFeet: 30, remainingFeet: 30, flightSpeedFeet: 0, remainingFlightFeet: 0, position: { x: n, y: 0, z: 0 } })),
@@ -82,5 +83,21 @@ group('combat log', () => {
       .toBe('3 cold + 4 fire damage to Hawk 4 before defenses.')
     expect(say({ kind: 'damage', ...who, amount: 10 })).toBe('10 final damage to Hawk 4.')
     expect(say({ kind: 'adjudicate', ...who, status: 'defeated' })).toBe('Hawk 4 was marked defeated.')
+  })
+})
+
+group('condition events', () => {
+  const removed = { kind: 'conditionsRemoved', conditionIds: [3, 4] }
+  const remove = { kind: 'removeCondition', conditionId: 3 } as const
+  it('describes a cascade and automatic expiry without guessing from the current roster', () => {
+    const result = checkedOutcome(removed, remove)
+    expect(describe(remove, result, names)).toBe('Removed #3, #4.')
+    expect(describe({ kind: 'endTurn', combatantId: id(4) }, result, names)).toBe('Hawk 4’s turn ended. Removed #3, #4.')
+  })
+  it('rejects missing, repeated or unrelated removals', () => {
+    expect(() => checkedOutcome(undefined, remove)).toThrow()
+    expect(() => checkedOutcome(removed, { kind: 'pause' })).toThrow()
+    for (const conditionIds of [[], [3, 3], [5], [3, 2]])
+      expect(() => checkedOutcome({ ...removed, conditionIds }, remove)).toThrow()
   })
 })

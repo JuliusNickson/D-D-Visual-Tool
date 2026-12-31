@@ -25,7 +25,7 @@ export function Log({ view, names }: { view: CombatView; names: Names }) {
       <button disabled={log.isFetching} onClick={() => log.refetch()}>Reload log</button></p>}
     {!!events.length && <ol className="skirmish-log" tabIndex={0} aria-label="Accepted changes, newest first">
       {events.map(({ revision, at, command, outcome }) => <li key={revision}>
-        <span>{describe(command, outcome, names)}</span>
+        <span>{command?.kind === 'applyCondition' && '#' + revision + ' · '}{describe(command, outcome, names)}</span>
         {command?.kind === 'overrideHp' && <q>{command.reason}</q>}
         <small>Revision {revision} · <time dateTime={at}>{time(at)}</time></small>
       </li>)}

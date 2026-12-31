@@ -8,6 +8,11 @@ use grid_engine::{
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 
+mod conditions;
+pub use conditions::{
+    Boundary, Condition, ConditionChange, ConditionId, ConditionKind, Countdown, Effect,
+    MAX_CONDITIONS,
+};
 mod damage;
 pub use damage::{DamageComponent, DamageKind, Defenses, Dice, Roll, MAX_DAMAGE_COMPONENTS};
 
@@ -138,6 +143,7 @@ impl HitPoints {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Command {
+    Condition(ConditionChange),
     Health(EntityId, HealthChange),
     Adjudicate(EntityId, Decision),
     Start,
@@ -150,6 +156,8 @@ pub enum Command {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum CombatError {
+    InvalidCondition,
+    Immobilized,
     InvalidDice,
     InvalidReason,
     InvalidAmount,
@@ -170,6 +178,7 @@ impl From<SkirmishError> for CombatError {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Combat {
+    conditions: Vec<Condition>,
     board: Skirmish,
     order: Vec<Turn>,
     phase: Phase,
@@ -212,6 +221,7 @@ impl Combat {
         Ok(Self {
             board,
             order,
+            conditions: Vec::new(),
             phase: Phase::Draft,
             round: 0,
             current: 0,
@@ -276,6 +286,9 @@ impl Combat {
                 self.require_turn(id)?;
                 self.advance()?;
             }
+            (Phase::Active, Command::Condition(change)) => {
+                self.change_condition(change, revision)?
+            }
             (Phase::Active, Command::Health(id, change)) => {
                 let turn = self.target(id)?;
                 turn.hp = turn.hp.changed(change, turn.max_hp, &turn.defenses)?;
@@ -312,6 +325,7 @@ impl Combat {
     }
 
     fn advance(&mut self) -> Result<(), CombatError> {
+        let outgoing = self.order[self.current].id;
         let next = (self.current + 1) % self.order.len();
         let turn = &mut self.order[next];
         let index = self.board.index(turn.id)?;
@@ -326,6 +340,8 @@ impl Combat {
         let mover = &mut self.board.combatants[index];
         mover.remaining_feet = turn.walk_feet;
         mover.remaining_flight_feet = turn.flight_feet;
+        let incoming = turn.id;
+        self.tick_conditions(outgoing, incoming, next == 0);
         Ok(())
     }
 
@@ -336,6 +352,9 @@ impl Combat {
         to: GridPosition,
     ) -> Result<Vec<Waypoint>, CombatError> {
         self.require_turn(id)?;
+        if self.immobilized(id) {
+            return Err(CombatError::Immobilized);
+        }
         Ok(self.board.walk(expected, id, to)?)
     }
 
@@ -346,6 +365,9 @@ impl Combat {
         to: GridPosition,
     ) -> Result<Vec<Waypoint>, CombatError> {
         self.require_turn(id)?;
+        if self.immobilized(id) {
+            return Err(CombatError::Immobilized);
+        }
         Ok(self.board.fly(expected, id, to)?)
     }
 }

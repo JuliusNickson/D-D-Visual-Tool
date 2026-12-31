@@ -96,3 +96,22 @@
 @media (max-width: 730px) { .targeting select { min-height: 44px; } }
 .targeting.target-list { margin: 10px 0 0; }
 .targeting [role=status] { min-height: 30px; }
+
+.initiative .condition-badge { display: inline-block; margin: 5px 4px 0 0; border: 1px solid #776744;
+  background: #403823; color: #ffe2a3; border-radius: 4px; padding: 2px 5px; font-size: 11px; }
+.condition-list, .condition-list article, .effect-dialog form, .effect-dialog label { display: grid; gap: 8px; min-width: 0; }
+.condition-list { padding-top: 12px; border-top: 1px solid #43574e; }
+.condition-list article { padding: 10px; border-radius: 6px; gap: 5px; font-size: 13px; background: #17211d; }
+.condition-list strong { color: #f4d59c; }
+.condition-list > button, .condition-list article button { padding: 8px; background: #304137; border: 1px solid #62776b; border-radius: 5px; font-size: 13px; }
+.effect-dialog { width: min(390px, calc(100vw - 24px)); max-height: 92dvh; overflow: auto; margin: auto;
+  background: #202b26; color: #efe7d6; padding: 22px; border: 1px solid #758676; border-radius: 12px; }
+.effect-dialog::backdrop { background: #090e0ccc; }
+.effect-dialog form { gap: 13px; }
+.effect-dialog h2 { margin: 0; color: #f4d59c; }
+.effect-dialog label { font-size: 13px; gap: 5px; }
+.effect-dialog input, .effect-dialog select { padding: 10px; min-width: 0; border-radius: 5px; background: #151b19; color: #f0eadc; border: 1px solid #62776b; }
+.effect-dialog .link-effect { display: flex; align-items: center; gap: 8px; }
+.effect-dialog input[type=checkbox] { accent-color: #e6c285; width: 18px; height: 18px; }
+.effect-dialog .walk-actions { justify-content: flex-end; }
+.condition-list :focus-visible { outline: 2px solid #f4d59c; outline-offset: 2px; }

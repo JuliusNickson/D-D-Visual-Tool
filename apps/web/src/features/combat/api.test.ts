@@ -5,6 +5,7 @@ import { checkedCombat, checkedReceipt, validScore } from './api'
 
 const id = (n: number) => '00000000-0000-4000-8000-00000000000' + n
 const view: CombatView = {
+  conditions: [],
   id: id(1), revision: 3, templateId: id(2), sourceRevision: 1, document: lanternTavern,
   phase: 'active', round: 1, current: id(3),
   combatants: [3, 4].map(n => ({ id: id(n), name: 'Hawk', kind: 'player', emblem: 'hawk', sizeCells: 1,
@@ -39,5 +40,24 @@ describe('saved combat', () => {
     { combatants: [view.combatants[0], { ...view.combatants[1], remainingFeet: 100 }] },
   ])('rejects inconsistent state %#', change => {
     expect(() => checkedCombat({ ...view, ...change })).toThrow()
+  })
+})
+
+describe('saved conditions', () => {
+  const focus = { id: 3, effect: { kind: 'concentrating', sourceId: id(3), targetId: id(3), concentrationId: null,
+    duration: null, note: 'Hold' } }
+  const linked = { id: 4, effect: { kind: 'poisoned', sourceId: id(3), targetId: id(4), concentrationId: 3,
+    duration: { boundary: 'targetEnd', remaining: 2 }, note: 'Cloud' } }
+  const fight = { ...view, revision: 4, conditions: [focus, linked] }
+  it('retains the source, target and countdown', () => expect(checkedCombat(fight)).toEqual(fight))
+  it.each([
+    [linked], [focus, focus], [focus, { ...linked, id: 5 }], [focus, { ...linked, id: 2 }],
+    [focus, { ...linked, effect: { ...linked.effect, targetId: id(9) } }],
+    [focus, { ...linked, effect: { ...linked.effect, sourceId: id(4) } }],
+    [focus, { ...linked, effect: { ...linked.effect, duration: { boundary: 'sourceStart', remaining: 0 } } }],
+    [focus, { ...linked, effect: { ...linked.effect, kind: 'grappled' } }],
+    [focus, { ...linked, effect: { ...linked.effect, kind: 'other' } }],
+  ].map(conditions => ({ conditions })))('rejects invalid links, timers or movement %#', change => {
+    expect(() => checkedCombat({ ...fight, ...change })).toThrow()
   })
 })

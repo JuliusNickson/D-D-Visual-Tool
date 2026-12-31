@@ -691,3 +691,271 @@ fn dm_corrections_require_a_reason_and_valid_totals() {
         }
     );
 }
+
+mod conditions {
+    use super::*;
+    use Boundary::*;
+    use ConditionChange::{Apply, Edit, Remove};
+    use ConditionKind::*;
+
+    fn effect(kind: ConditionKind, boundary: Option<Boundary>) -> Effect {
+        Effect {
+            kind,
+            source: Some(creature(0).id),
+            target: creature(8).id,
+            note: String::new(),
+            concentration: None,
+            duration: boundary.map(|boundary| Countdown {
+                boundary,
+                remaining: 1,
+            }),
+        }
+    }
+    fn put(c: &mut Combat, e: Effect) -> ConditionId {
+        accept(c, Command::Condition(Apply(e)));
+        ConditionId(c.revision())
+    }
+    fn active() -> Combat {
+        let mut c = pair();
+        accept(&mut c, Start);
+        c
+    }
+
+    #[test]
+    fn precise_boundaries_even_when_skipping_downed_creatures() {
+        let mut c = active();
+        let a = creature(0).id;
+        let b = creature(8).id;
+        for (kind, boundary) in [
+            (Poisoned, TargetStart),
+            (Prone, SourceEnd),
+            (Grappled, SourceStart),
+            (Burning, TargetEnd),
+            (Stunned, RoundStart),
+        ] {
+            put(&mut c, effect(kind, Some(boundary)));
+        }
+        accept(&mut c, Health(b, HealthChange::Damage(24)));
+        accept(&mut c, Pause);
+        let before = c.snapshot();
+        reject(
+            &mut c,
+            Command::Condition(Remove(ConditionId(3))),
+            CombatError::WrongPhase,
+        );
+        assert_eq!(before, c.snapshot());
+        accept(&mut c, Resume);
+        reject(&mut c, EndTurn(b), CombatError::NotCurrentTurn);
+        assert_eq!(c.conditions.len(), 5);
+        accept(&mut c, EndTurn(a));
+        assert_eq!(
+            c.conditions
+                .iter()
+                .map(|v| v.effect.kind)
+                .collect::<Vec<_>>(),
+            [Grappled, Burning, Stunned]
+        );
+        accept(&mut c, EndTurn(b));
+        assert_eq!(c.round(), 2);
+        assert!(c.conditions.is_empty());
+    }
+
+    #[test]
+    fn one_creature_ticks_once_and_edit_keeps_id() {
+        let a = creature(0);
+        let mut c = Combat::draft(hall(), vec![participant(a, 1, 24)]).unwrap();
+        accept(&mut c, Start);
+        let id = put(
+            &mut c,
+            Effect {
+                target: a.id,
+                ..effect(Prone, None)
+            },
+        );
+        accept(
+            &mut c,
+            Command::Condition(Edit(
+                id,
+                Some(Countdown {
+                    boundary: SourceStart,
+                    remaining: 2,
+                }),
+                "Trip".into(),
+            )),
+        );
+        accept(&mut c, EndTurn(a.id));
+        assert_eq!(c.conditions[0].id, id);
+        assert_eq!(c.conditions[0].effect.duration.unwrap().remaining, 1);
+        accept(&mut c, EndTurn(a.id));
+        assert!(c.conditions.is_empty());
+    }
+
+    #[test]
+    fn links_follow_only_their_own_root_on_replacement_and_expiry() {
+        let mut c = active();
+        let a = creature(0).id;
+        let b = creature(8).id;
+        let root = Effect {
+            target: a,
+            ..effect(Concentrating, Some(SourceEnd))
+        };
+        let id = put(&mut c, root.clone());
+        let linked = Effect {
+            concentration: Some(id),
+            ..effect(Prone, None)
+        };
+        put(&mut c, linked.clone());
+        let other = put(
+            &mut c,
+            Effect {
+                source: Some(b),
+                ..effect(Concentrating, None)
+            },
+        );
+        put(
+            &mut c,
+            Effect {
+                source: Some(b),
+                concentration: Some(other),
+                ..effect(Prone, None)
+            },
+        );
+        let before = c.snapshot();
+        reject(
+            &mut c,
+            Command::Condition(Apply(Effect {
+                source: None,
+                ..root.clone()
+            })),
+            CombatError::InvalidCondition,
+        );
+        assert_eq!(before, c.snapshot());
+        let replacement = put(&mut c, root);
+        assert_eq!(c.conditions.len(), 3);
+        reject(
+            &mut c,
+            Command::Condition(Apply(linked.clone())),
+            CombatError::InvalidCondition,
+        );
+        reject(
+            &mut c,
+            Command::Condition(Apply(Effect {
+                concentration: Some(other),
+                ..linked.clone()
+            })),
+            CombatError::InvalidCondition,
+        );
+        put(
+            &mut c,
+            Effect {
+                concentration: Some(replacement),
+                ..linked
+            },
+        );
+        accept(&mut c, EndTurn(a));
+        assert_eq!(c.conditions.len(), 2);
+        accept(&mut c, Command::Condition(Remove(other)));
+        assert!(c.conditions.is_empty());
+    }
+
+    #[test]
+    fn zero_speed_cannot_refund_spent_movement_or_clear_other_locks() {
+        let mut c = active();
+        let a = creature(0).id;
+        c.walk(c.revision(), a, at(1)).unwrap();
+        let bind = |kind| Effect {
+            target: a,
+            ..effect(kind, None)
+        };
+        let g = put(&mut c, bind(Grappled));
+        let s = put(&mut c, bind(Stunned));
+        let before = c.snapshot();
+        assert_eq!(
+            c.walk(c.revision(), a, at(2)),
+            Err(CombatError::Immobilized)
+        );
+        assert_eq!(c.fly(c.revision(), a, at(2)), Err(CombatError::Immobilized));
+        assert_eq!(before, c.snapshot());
+        accept(&mut c, Command::Condition(Remove(g)));
+        assert!(c.immobilized(a));
+        accept(&mut c, Command::Condition(Remove(s)));
+        assert!(!c.immobilized(a));
+        assert_eq!(c.board.combatants()[1].remaining_feet, 5);
+        c.fly(c.revision(), a, at(2)).unwrap();
+    }
+
+    #[test]
+    fn invalid_conditions_duplicates_and_overflow_are_atomic() {
+        let mut c = active();
+        let base = effect(Prone, None);
+        put(&mut c, base.clone());
+        for e in [
+            base.clone(),
+            Effect {
+                note: "\n".into(),
+                ..effect(Stunned, None)
+            },
+            Effect {
+                target: creature(7).id,
+                ..effect(Poisoned, None)
+            },
+            Effect {
+                source: None,
+                ..effect(Prone, Some(SourceEnd))
+            },
+            Effect {
+                duration: Some(Countdown {
+                    boundary: TargetEnd,
+                    remaining: 0,
+                }),
+                ..effect(Stunned, None)
+            },
+            effect(Custom, None),
+        ] {
+            reject(
+                &mut c,
+                Command::Condition(Apply(e)),
+                CombatError::InvalidCondition,
+            );
+        }
+        for i in 1..MAX_CONDITIONS {
+            put(
+                &mut c,
+                Effect {
+                    note: i.to_string(),
+                    ..effect(Custom, None)
+                },
+            );
+        }
+        let before = c.snapshot();
+        reject(
+            &mut c,
+            Command::Condition(Apply(effect(Poisoned, None))),
+            CombatError::InvalidCondition,
+        );
+        assert_eq!(before, c.snapshot());
+    }
+
+    #[test]
+    fn restore_rejects_dangling_links_and_impossible_ids() {
+        let mut c = active();
+        put(&mut c, effect(Prone, None));
+        let restore = |c: &Combat| {
+            Combat::restore(
+                hall(),
+                vec![
+                    participant(creature(8), -1, 24),
+                    participant(creature(0), 10, 24),
+                ],
+                c.revision(),
+                c.snapshot(),
+            )
+        };
+        assert_eq!(restore(&c).unwrap(), c);
+        c.conditions[0].id = ConditionId(4);
+        assert_eq!(restore(&c), Err(InvalidSnapshot));
+        c.conditions[0].id = ConditionId(3);
+        c.conditions[0].effect.concentration = Some(ConditionId(3));
+        assert_eq!(restore(&c), Err(InvalidSnapshot));
+    }
+}

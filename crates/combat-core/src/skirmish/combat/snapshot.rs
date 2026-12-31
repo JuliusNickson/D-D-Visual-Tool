@@ -9,6 +9,8 @@ pub struct Snapshot {
     round: u32,
     current: usize,
     turns: Vec<Balance>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    conditions: Vec<Condition>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -62,6 +64,7 @@ impl Combat {
             phase: self.phase,
             round: self.round,
             current: self.current,
+            conditions: self.conditions.clone(),
             turns,
         }
     }
@@ -80,6 +83,10 @@ impl Combat {
                 Err(InvalidSnapshot)
             };
         }
+        if !combat.valid_conditions(&state.conditions, revision) {
+            return Err(InvalidSnapshot);
+        }
+        combat.conditions = state.conditions;
         let count = combat.order.len();
         if state.turns.len() != count || state.current >= count || state.round == 0 {
             return Err(InvalidSnapshot);

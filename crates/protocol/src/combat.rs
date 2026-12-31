@@ -60,6 +60,57 @@ pub enum DownStatus {
     Defeated,
 }
 
+/// Fight-scoped ID. Equal to the revision that created this condition.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+pub struct ConditionId(pub i32);
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ConditionKind {
+    Grappled,
+    Stunned,
+    Poisoned,
+    Prone,
+    Burning,
+    Concentrating,
+    Custom,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ConditionBoundary {
+    TargetStart,
+    TargetEnd,
+    SourceStart,
+    SourceEnd,
+    RoundStart,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ConditionDuration {
+    pub boundary: ConditionBoundary,
+    pub remaining: u16,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ConditionSpec {
+    pub kind: ConditionKind,
+    pub target_id: CombatantId,
+    pub source_id: Option<CombatantId>,
+    pub concentration_id: Option<ConditionId>,
+    pub duration: Option<ConditionDuration>,
+    pub note: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ActiveCondition {
+    pub id: ConditionId,
+    pub effect: ConditionSpec,
+}
+
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(
     tag = "kind",
@@ -68,6 +119,9 @@ pub enum DownStatus {
     deny_unknown_fields
 )]
 pub enum CombatOutcome {
+    ConditionsRemoved {
+        condition_ids: Vec<ConditionId>,
+    },
     Roll {
         faces: Vec<u8>,
         total: i32,
@@ -96,6 +150,17 @@ pub struct DamageTarget {
     deny_unknown_fields
 )]
 pub enum CombatCommand {
+    ApplyCondition {
+        effect: ConditionSpec,
+    },
+    EditCondition {
+        condition_id: ConditionId,
+        duration: Option<ConditionDuration>,
+        note: String,
+    },
+    RemoveCondition {
+        condition_id: ConditionId,
+    },
     Roll {
         dice_count: u8,
         die_sides: u8,
@@ -186,6 +251,7 @@ pub struct CombatView {
     pub round: u32,
     pub current: Option<CombatantId>,
     pub order: Vec<CombatTurn>,
+    pub conditions: Vec<ActiveCondition>,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
@@ -319,6 +385,12 @@ pub(crate) fn declarations() -> String {
         DamagePart::decl(),
         DownStatus::decl(),
         DamageTarget::decl(),
+        ConditionId::decl(),
+        ConditionKind::decl(),
+        ConditionBoundary::decl(),
+        ConditionDuration::decl(),
+        ConditionSpec::decl(),
+        ActiveCondition::decl(),
         CombatOutcome::decl(),
         CombatCommand::decl(),
         CombatIntent::decl(),
