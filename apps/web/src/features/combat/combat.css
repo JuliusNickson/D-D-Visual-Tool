@@ -120,3 +120,23 @@
 .door-panel .door-use { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .door-panel .door-use + .door-use { padding-top: 9px; border-top: 1px solid #43574e; }
 .door-panel button.gold { background: #dbbd82; color: #17221d; font-weight: 700; }
+
+/* Terrain controls share the ruler's keyboard and narrow-width layout. */
+.terrain-tools { margin-bottom: 10px; }
+.terrain-tools > button { width: 100%; text-align: left; padding: 10px 12px; color: #f5dbab; font-weight: 600;
+  background: #24312c; border: 1px solid #52685b; border-radius: 7px; }
+.terrain-tools > button:hover, .terrain-tools > button[aria-expanded=true] { background: #304038; border-color: #a28f66; }
+.terrain-tools > button::after { content: '+'; float: right; }
+.terrain-tools > button[aria-expanded=true]::after { content: '−'; }
+.terrain-panel { margin-top: 6px; grid-template-columns: minmax(0, 1fr); }
+.terrain-panel :is(input, select) { min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; }
+.terrain-panel input { border: 1px solid #62776b; border-radius: 5px; background: #141d19; padding: 8px; color: #efe7d6; }
+.terrain-panel summary { cursor: pointer; padding: 8px 0; }
+.terrain-panel ul { max-height: 10rem; overflow: auto; }
+.terrain-panel li, .terrain-panel b { overflow-wrap: anywhere; }
+.terrain-panel [role=status] { overflow-wrap: anywhere; }
+.terrain-panel .terrain-danger, .terrain-panel.falls { border-color: #e99367; }
+.terrain-panel .terrain-danger { background: #733c2b; }
+.terrain-panel.falls strong { color: #ffc09f; }
+.terrain-panel.falls fieldset b { flex-basis: 100%; }
+.terrain-panel fieldset label.terrain-wide { flex-basis: 260px; }

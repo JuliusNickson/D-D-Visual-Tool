@@ -34,7 +34,7 @@ Run `cargo test --locked -p combat-core door` and the [API tests](../crates/serv
 
 ## M7.3 breakable objects and floors
 
-The [breakage rules](../crates/combat-core/src/skirmish/combat/breakage.rs) use the same transaction and revision as doors. All five commands are DM rulings. They need active play, ignore distance and turn order, and cost a creature nothing. No screen sends them yet. M7.4 adds the controls.
+The [breakage rules](../crates/combat-core/src/skirmish/combat/breakage.rs) use the same transaction and revision as doors. All five commands are DM rulings. They need active play, ignore distance and turn order, and cost a creature nothing. Use the [destruction controls](#m74-destruction-controls) to send them.
 
 | Command kind | Additional fields | Rule |
 | --- | --- | --- |
@@ -77,3 +77,34 @@ Open a [saved fight](M5_COMBAT.md#run-a-fight) on a map with a door. The **Doors
 The panel stays open beside **Ruler & areas**, and a door change refreshes the preview. While targeting is open, clicks on the map aim the template and never pick a door. An open door is clickable at its sill, so the squares behind it stay reachable. After a change in another tab, the fight refreshes and the command is not repeated.
 
 Run `npm --prefix apps/web run test:e2e -- doors.spec.ts` with the [disposable library](../README.md#local-dm-library) and `VTT_EXPECT_LIBRARY=1`.
+
+## M7.4 destruction controls
+
+Open **Terrain & destruction** above the board. Changes apply only to this fight. The server must confirm each change before the board, HP and combat log update. Objects and floors cannot be repaired.
+
+### Object HP
+
+1. Select a door, wall, table or crate by its position. Check the highlighted edge or footprint and its current HP. The separate **Doors** panel still handles ordinary door actions.
+2. Fill both HP fields with **HP preset** or enter your own values. Choose **Set object HP** to save. HP is optional. The door, wall and bridge support shortcuts fill in 20, 50 and 30 respectively. A support is an existing object the DM designates for that purpose. A floor span itself has no HP. Breaking a support and collapsing its floor are separate actions in M7.4.
+3. For objects with HP, enter final damage. The optional type and save selectors are DM aids. The panel blocks poison, psychic and effects requiring saves other than Strength or Dexterity. The object fails those two saves. Only the final amount reaches the server. A lethal hit and **Break object** both require confirmation.
+4. Inspect **Broken or fallen objects** to see the losses by name and location. Broken walls use the broken wall model. Broken doors and props leave wood fragments on surviving floors.
+
+The size presets fill fixed HP. The dice are a reference for the DM.
+
+| Size | Fragile | Resilient |
+| --- | --- | --- |
+| Tiny | 2 (1d4) | 5 (2d4) |
+| Small | 3 (1d6) | 10 (3d6) |
+| Medium | 4 (1d8) | 18 (4d8) |
+| Large | 5 (1d10) | 27 (5d10) |
+
+### Collapse and landing
+
+1. Close targeting and choose **Preview collapse**. Click squares on the map, choose them in the list, or focus the board and use arrows and Enter. Brackets change level. Toggle a square again to remove it. Escape cancels the preview.
+2. Review the crosses, coordinates, objects that will fall and creatures that will lose support. A wall or door with a floor on either side stays. Losing either half of a table drops it. Losing any part of a creature’s footprint requires a landing. Stairs, ramps and the last remaining square are protected.
+3. Choose **Confirm collapse** and approve the permanent change. Dismissing the confirmation keeps the preview. A different accepted revision clears it, including when a stale tab refreshes. No command is automatically retried.
+4. Each unsupported creature has a **Pending falls** entry even after reloading. Pick a free landing on any floor and enter final damage, including zero. Choose **Land creature**. Turns may continue while a fall is pending. That creature cannot walk or fly until it lands. Leave enough landing space for large creatures before confirming a collapse.
+
+For a stacked-floor check, put one creature at (8, 3) on the Lantern Tavern balcony and another directly below. Preview only the balcony square. Verify only the upper creature is listed. Confirm, reload, land on a free ground square and check the damage in the log. Reopen the original map to verify it is unchanged.
+
+Run the [browser tests](../apps/web/tests/terrain.spec.ts) with `VTT_EXPECT_LIBRARY=1 npm --prefix apps/web run test:e2e -- terrain.spec.ts doors.spec.ts targeting.spec.ts` against the [disposable library](../README.md#local-dm-library).

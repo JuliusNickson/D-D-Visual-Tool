@@ -151,6 +151,8 @@ To [track conditions](docs/M6_TARGETING.md#m65-running-conditions), select a cre
 
 To [use a door](docs/M7_TERRAIN.md#m72-door-controls), start a fight on a map with a door between two rooms. Walk a creature next to it, open it from the **Doors** panel and keep walking. The first use each turn is free.
 
+To [break objects and collapse floors](docs/M7_TERRAIN.md#m74-destruction-controls), open **Terrain & destruction** above the map in an active fight. Assign HP, enter damage or break an object directly. **Preview collapse** shows the squares, objects and creatures at risk before you confirm. **Pending falls** lets you choose a landing and final damage for each creature.
+
 ### Checks
 
 Run from the repository root. Stop any running Vite process in this checkout before reinstalling dependencies with `npm ci`.
@@ -192,7 +194,7 @@ $env:VTT_EXPECT_API = '1'
 try { npm --prefix apps/web run test:e2e } finally { $env:VTT_EXPECT_API = $previous }
 ```
 
-Run the database browser tests separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- combat.spec.ts targeting.spec.ts doors.spec.ts library.spec.ts floors.spec.ts geometry.spec.ts portable.spec.ts template.spec.ts encounter.spec.ts profiles.spec.ts stacked-picking.spec.ts walking-contract.spec.ts skirmish.spec.ts`. This also replaces the active practice walk. It creates and deletes test maps and profiles. It checks stale edits, independent imports, delayed saves across tabs, encounter isolation and HP changes. The [profile test](apps/web/tests/profiles.spec.ts) attaches `profile-practice.png`. The [tavern test](apps/web/tests/encounter.spec.ts) writes `tavern-comparison.png` under Playwright’s test results. A later run replaces that directory.
+Run the database browser tests separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- combat.spec.ts targeting.spec.ts doors.spec.ts terrain.spec.ts library.spec.ts floors.spec.ts geometry.spec.ts portable.spec.ts template.spec.ts encounter.spec.ts profiles.spec.ts stacked-picking.spec.ts walking-contract.spec.ts skirmish.spec.ts`. This also replaces the active practice walk. It creates and deletes test maps and profiles. It checks stale edits, independent imports, delayed saves across tabs, encounter isolation and HP changes. The [profile test](apps/web/tests/profiles.spec.ts) attaches `profile-practice.png`. The [tavern test](apps/web/tests/encounter.spec.ts) writes `tavern-comparison.png` under Playwright’s test results. A later run replaces that directory.
 
 See the [M1 acceptance record](docs/CURSOR_HANDOFF.md) for coverage and [project status](docs/PROJECT_STATUS.md) for results.
 

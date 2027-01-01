@@ -10,6 +10,9 @@ import { labels as conditionNames, stopsMovement } from './conditions'
 import { DoorOverlay } from './DoorOverlay'
 import { DoorPanel } from './DoorPanel'
 import { beside, doorsOf } from './doors'
+import { standing, toggleSquare, type Preview } from './destruction'
+import { TerrainOverlay } from './TerrainOverlay'
+import { TerrainPanel } from './TerrainPanel'
 import { objectNames } from './terrain'
 import { Dice } from './Dice'
 import { Health } from './Health'
@@ -41,7 +44,9 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
     ...spaceOf(c), id: c.id, kind: c.kind,
     label: String(order.findIndex(t => t.combatantId === c.id) + 1),
   })), [combatants, order])
-  const levels = useMemo(() => levelsOf(document.mapData), [document])
+  // Keep a level selectable even if the last square beneath a creature fell.
+  const levels = useMemo(() => [...new Set([...levelsOf(document.mapData), ...view.terrain.collapsed.map(c => c.z)])]
+    .sort((a, b) => a - b), [document, view.terrain.collapsed])
   const tavern = useMemo(() => isTavern(document), [document])
   const tile = useTileAim(document.mapData, levels)
   // Keep the inspected target through HP edits, then follow the next turn.
@@ -65,7 +70,15 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   const targeting = !!aim.tool
   const acting = phase === 'active' && current === selected
   const immobilized = view.conditions.some(c => c.effect.targetId === selected && stopsMovement(c.effect.kind))
-  const moving = acting && !targeting && !immobilized
+  const [terrainOpen, setTerrainOpen] = useState(false)
+  const [fixtureId, setFixtureId] = useState('')
+  const items = useMemo(() => standing(view), [view])
+  const fixture = items.find(i => i.id === (fixtureId || door?.id)) ?? items[0]
+  const [draft, setDraft] = useState<Preview | null>(null)
+  // A preview belongs to one revision. A stale-tab refresh must never reapply it.
+  const preview = draft?.revision === revision && !targeting ? draft : null
+  const unsupported = view.terrain.unsupported.includes(selected)
+  const moving = acting && !targeting && !immobilized && !unsupported && !preview
   const canAdjust = phase === 'active' && (!targeting || !!aim.recipient)
   const destination = moving && choice?.revision === revision ? choice.at : null
   const status = useRef<HTMLDivElement>(null)
@@ -95,12 +108,17 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   }
   function chooseDoor(id: string) {
     setDoorChoice({ id, turnKey })
+    setFixtureId(id)
     const found = doors.find(d => d.id === id)
     if (found && tile.level !== null) tile.changeLevel(found.edge.at.z)
   }
   function pick(at: MapCell | null, doorId?: string) {
     if (locked) return
     if (targeting) return aim.pick(at)
+    if (preview) {
+      if (at) setDraft(toggleSquare(view, preview.cells, at))
+      return
+    }
     if (doorId) return chooseDoor(doorId)
     const piece = at && pieces.find(p => covers(p, at))
     if (piece && (piece.id !== current || !acting)) select(piece.id)
@@ -109,6 +127,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
 
   function toggleTargeting() {
     setChoice(null)
+    setDraft(null)
     aim.toggle()
   }
   const move = creature.flightSpeedFeet && flier === selected ? 'fly' : 'walk'
@@ -163,6 +182,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
             <Emblem emblem={combatants[n].emblem} />
             <span><b>{names[n]}</b><small>{active ? 'Current · ' : ''}Initiative {t.initiative}</small>
               <small className={t.currentHp === 0 ? 'down' : ''}>{t.currentHp} / {t.maximumHp} HP{t.temporaryHp > 0 && ' · +' + t.temporaryHp + ' temp'}{t.downStatus && ' · ' + downLabels[t.downStatus]}</small>
+              {view.terrain.unsupported.includes(t.combatantId) && <small>Needs landing</small>}
               {view.conditions.filter(c => c.effect.targetId === t.combatantId).map(({ id, effect }) =>
                 <small key={id} className="condition-badge">{conditionNames[effect.kind]}{effect.duration && ' · ' + effect.duration.remaining}</small>)}
             </span>
@@ -175,18 +195,30 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
       <div className="combat-field">
         <TargetingPanel aim={aim} view={view} names={names} position={position} cursor={tile.aim} locked={locked}
           refresh={refresh} />
+        <TerrainPanel view={view} names={say} send={send} locked={locked || phase !== 'active'} items={items}
+          open={terrainOpen} selected={fixture} targeting={targeting} preview={preview}
+          choose={id => {
+            const item = items.find(i => i.id === id)
+            setFixtureId(id)
+            if (item && tile.level !== null) tile.changeLevel(item.at.z)
+          }}
+          toggle={() => { setTerrainOpen(!terrainOpen); setDraft(null) }}
+          begin={() => { setChoice(null); setDraft({ revision, cells: [] }) }}
+          pick={pick} cancel={() => setDraft(null)} />
         {levels.length > 1 && <FloorPicker levels={levels} level={tile.level} tavern={tavern}
           onChange={z => { setChoice(null); tile.changeLevel(z) }} />}
-        <SkirmishBoard document={document} level={tile.level} pieces={pieces} selected={selected} notice={phaseLabel}
-          aim={tile.aim && (moving || targeting) ? { at: tile.aim, sizeCells: targeting ? 1 : creature.sizeCells, blocked: false } : null}
+        <SkirmishBoard document={document} problems={new Set(view.terrain.unsupported)} level={tile.level} pieces={pieces} selected={selected} notice={phaseLabel}
+          aim={tile.aim && (moving || targeting || preview) ? { at: tile.aim, sizeCells: targeting || preview ? 1 : creature.sizeCells, blocked: false } : null}
           chosen={destination && { at: destination, sizeCells: creature.sizeCells, blocked: false }}
           tool={{
             overlay: <>
-              <DoorOverlay doors={doors} chosen={door?.id} level={tile.level} pickable={!targeting} />
+              <DoorOverlay doors={doors} chosen={door?.id} level={tile.level} pickable={!targeting && !preview} />
+              <TerrainOverlay view={view} level={tile.level} preview={preview?.cells}
+                item={terrainOpen && !preview && !targeting ? fixture : undefined} />
               {targeting && <TargetOverlay aim={aim} roster={combatants} level={tile.level} />}
             </>,
-            label: targeting ? 'Combat map. Arrows aim, brackets change floor, Enter targets, F and Shift+F rotate the template, Escape closes targeting.' : 'Combat map. Arrows aim, brackets change floor, Enter selects a creature or destination. Escape clears the destination.',
-            hint: targeting ? 'Arrows aim · [ ] floor · Enter targets · Esc closes' : 'Arrows aim · [ ] floor · Enter selects · Esc clears',
+            label: preview ? 'Combat map. Arrows aim, brackets change floor, Enter toggles a collapse square, Escape cancels.' : targeting ? 'Combat map. Arrows aim, brackets change floor, Enter targets, F and Shift+F rotate the template, Escape closes targeting.' : 'Combat map. Arrows aim, brackets change floor, Enter selects a creature or destination. Escape clears the destination.',
+            hint: preview ? 'Arrows aim · Enter toggles a square · Esc cancels collapse' : targeting ? 'Arrows aim · [ ] floor · Enter targets · Esc closes' : 'Arrows aim · [ ] floor · Enter selects · Esc clears',
             onHover: tile.onHover, onPick: (cell, doorId) => { tile.byPointer(); pick(cell, doorId) },
             onKey: e => {
               if (e.ctrlKey || e.metaKey || e.altKey) return false
@@ -198,9 +230,10 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
                 if (e.key === '[' || e.key === ']') setChoice(null)
                 return true
               }
-              if (e.key === 'Enter') { if (!e.repeat) pick(tile.aim); return true }
+              if (e.key === 'Enter') { if (!e.repeat) pick(tile.aim ?? (preview ? { ...creature.position, z: tile.level ?? creature.position.z } : null)); return true }
               if (e.key === 'Escape') {
-                if (targeting) toggleTargeting()
+                if (preview) setDraft(null)
+                else if (targeting) toggleTargeting()
                 else setChoice(null)
                 return true
               }
@@ -238,6 +271,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
           <span>Flight <b>{creature.remainingFlightFeet} / {creature.flightSpeedFeet} ft</b></span>
           <span>Free interaction <b>{turn.interaction ? 'Available' : 'Used'}</b></span>
         </div>
+        {unsupported && <small>Resolve this creature’s fall before moving it.</small>}
         {moving && <>
           {creature.flightSpeedFeet > 0 && <div className="travel-modes">
             <button aria-pressed={move === 'walk'} onClick={() => setFlier(null)}>Walk</button>
