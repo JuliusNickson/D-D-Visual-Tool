@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) in progress · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen. Use [Ruler & areas](M6_TARGETING.md#m63-ruler-and-areas) to measure a creature or preview an area before choosing recipients.
 
@@ -268,10 +268,18 @@ Formatting, Clippy, 149 Rust tests including 13 against PostgreSQL 16, web lint,
 
 ## M7.4 — destruction controls
 
-The [terrain panel](M7_TERRAIN.md#m74-destruction-controls) in a saved fight supports optional HP presets, corrections, final damage and breaking an object. A local preview lists selected squares, affected creatures and objects. Confirming sends one revision-checked command. The map marks unsupported creatures and the DM can land each with final damage. Confirmed losses persist in the map and log.
+**Merged via [PR #44](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/44).** The [terrain panel](M7_TERRAIN.md#m74-destruction-controls) in a saved fight supports optional HP presets, corrections, final damage and breaking an object. A local preview lists selected squares, affected creatures and objects. Confirming sends one revision-checked command. The map marks unsupported creatures and the DM can land each with final damage. Confirmed losses persist in the map and log.
 
 [Unit tests](../apps/web/src/features/combat/destruction.test.ts) cover presets, damage guidance, multi-square creatures, support and landing checks. The [database browser tests](../apps/web/tests/terrain.spec.ts) exercise keyboard selection, confirmation, phone width, reopening a pending fall and a stale tab. Run with the door and targeting tests. No change to the M7.3 API or storage. Local checks passed for 260 web unit tests and 11 browser tests across terrain, doors and targeting. The first phone run exposed a changing accessible name on the expand button. The label now stays the same in both states.
 
+## M7.5 — linked supports
+
+A [collapse link](M7_TERRAIN.md#m75-linked-supports) connects a standing object to floor squares in a saved fight. A direct break or damage reaching zero drops those squares in the same revision. Rust rejects overlapping links, loops and unsafe cascades. No schema migration is needed. The DM still decides each landing and any damage.
+
+The end-to-end check used four API processes with the same PostgreSQL database. A creature walked, opened a door and kept walking. A 30 HP support survived 29 damage. The last hit dropped two balcony squares without affecting the creature below. Retrying the hit after a restart applied it once. The landing, ten history entries and untouched source map survived another restart.
+
+Local verification included 261 web unit tests and 12 Chromium tests covering saved doors, targeting and terrain. The linked bridge test checks the final hit sends exactly one command and the log still identifies the collapse after reload.
+
 ## Next task
 
-**M7.5 — simple triggers.** Follow the [M7 plan](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12). Start with a support breaking and dropping selected floor squares. Codex owns the bounded Rust transition, persistence and generated contract. Cursor connects the preview and confirmation after the contract is available. Reject loops, apply consequences atomically and verify replay after restart. Keep DM landing and damage decisions explicit.
+**M8.1 — multiplayer permissions and filtered views.** Follow the [M8 plan](DEVELOPMENT_PLAN.md#m8--complete-multiplayer-weeks-1314) and [Cursor handoff](CURSOR_HANDOFF.md). Choose the authentication approach, define room membership and token ownership, then test a single fight projected for a DM, a player and a read-only spectator. Check hidden data in snapshots, events, history, errors and asset references before exposing saved fights to network clients. The full M8 gate requires one DM and five players plus reconnect recovery.

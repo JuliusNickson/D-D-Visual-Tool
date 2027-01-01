@@ -40,6 +40,9 @@ function checkedCommand(v: unknown, view: CombatView): CombatCommand {
     case 'setObjectHp': return { kind: v.kind, objectId: object(v.objectId), currentHp: hp(v.currentHp, 1), maximumHp: hp(v.maximumHp, 1) }
     case 'damageObject': return { kind: v.kind, objectId: object(v.objectId), amount: hp(v.amount, 1) }
     case 'breakObject': return { kind: v.kind, objectId: object(v.objectId) }
+    case 'setBreakTrigger':
+      if (!Array.isArray(v.cells) || v.cells.length > 64) throw new Error('Unexpected break trigger.')
+      return { kind: v.kind, objectId: object(v.objectId), cells: v.cells.map(cell) }
     case 'collapseFloor':
       if (!Array.isArray(v.cells) || !whole(v.cells.length, 1, 256)) throw new Error('Unexpected combat log entry.')
       return { kind: v.kind, cells: v.cells.map(cell) }
@@ -78,6 +81,14 @@ function checkedCommand(v: unknown, view: CombatView): CombatCommand {
   }
 }
 
+function lostSupport(ids: unknown): string[] {
+  if (!Array.isArray(ids) || ids.length > 32) throw new Error('Unexpected fall result.')
+  return ids.map((id: unknown) => {
+    if (typeof id !== 'string' || !uuid.test(id)) throw new Error('Unexpected fall result.')
+    return id
+  })
+}
+
 /** Match a server result to its command. Never fill in or recalculate a missing one. */
 export function checkedOutcome(v: unknown, command: CombatCommand | null): CombatOutcome | undefined {
   const bad = () => new Error('Unexpected combat result.')
@@ -105,17 +116,18 @@ export function checkedOutcome(v: unknown, command: CombatCommand | null): Comba
     if (!record(v) || v.kind !== 'doorUsed' || typeof v.actionSpent !== 'boolean') throw bad()
     return { kind: 'doorUsed', actionSpent: v.actionSpent }
   }
+  if (record(v) && v.kind === 'triggeredCollapse') {
+    if ((command?.kind !== 'damageObject' && command?.kind !== 'breakObject')
+      || !Array.isArray(v.cells) || !whole(v.cells.length, 1, 64)) throw bad()
+    return { kind: v.kind, cells: v.cells.map(cell), unsupported: lostSupport(v.unsupported) }
+  }
   if (command?.kind === 'damageObject') {
     if (!record(v) || v.kind !== 'objectDamaged') throw bad()
     return { kind: 'objectDamaged', remainingHp: hp(v.remainingHp) }
   }
   if (command?.kind === 'collapseFloor') {
-    if (!record(v) || v.kind !== 'floorCollapsed' || !Array.isArray(v.unsupported) || !whole(v.unsupported.length, 0, 32)) throw bad()
-    const unsupported = v.unsupported.map((id: unknown) => {
-      if (typeof id !== 'string' || !uuid.test(id)) throw bad()
-      return id
-    })
-    return { kind: 'floorCollapsed', unsupported }
+    if (!record(v) || v.kind !== 'floorCollapsed') throw bad()
+    return { kind: 'floorCollapsed', unsupported: lostSupport(v.unsupported) }
   }
   if (command?.kind === 'overrideHp') {
     if (!record(v) || v.kind !== 'overrideHp' || v.currentHp !== command.currentHp || v.temporaryHp !== command.temporaryHp) throw bad()
@@ -148,6 +160,12 @@ export type Names = { creature: (id: string) => string; place: (at: MapCell) => 
 /** One sentence per confirmed change. Amounts come from the command or the server's result. */
 export function describe(command: CombatCommand | null, outcome: CombatOutcome | undefined, { creature, place, object }: Names): string {
   if (!command) return 'Combat created.'
+  if (outcome?.kind === 'triggeredCollapse' && (command.kind === 'breakObject' || command.kind === 'damageObject')) {
+    const fell = outcome.unsupported.map(creature)
+    return (command.kind === 'damageObject' ? command.amount + ' damage broke ' : 'DM broke ') + object(command.objectId) +
+      '. Linked floor collapsed at ' + outcome.cells.map(place).join(', ') + '.' +
+      (fell.length ? ' No floor under ' + fell.join(', ') + '.' : '')
+  }
   const removed = outcome?.kind === 'conditionsRemoved'
     ? ' Removed ' + outcome.conditionIds.map(id => '#' + id).join(', ') + '.' : ''
   switch (command.kind) {
@@ -160,6 +178,9 @@ export function describe(command: CombatCommand | null, outcome: CombatOutcome |
     case 'editCondition': return 'Edited #' + command.conditionId + ' · ' + expiry(command.duration) + (command.note ? ' · ' + command.note : '')
     case 'removeCondition': return removed.trim() || 'Removed #' + command.conditionId + '.'
     case 'setDoor': return 'DM ' + { open: 'opened', closed: 'closed', locked: 'locked' }[command.state] + ' ' + object(command.doorId) + '.'
+    case 'setBreakTrigger': return command.cells.length
+      ? 'Linked ' + object(command.objectId) + ' to ' + command.cells.map(place).join(', ') + '.'
+      : 'Removed the collapse link from ' + object(command.objectId) + '.'
     case 'setObjectHp': return 'DM set ' + object(command.objectId) + ' to ' + command.currentHp + ' of ' + command.maximumHp + ' HP.'
     case 'damageObject': {
       const left = outcome?.kind === 'objectDamaged' ? outcome.remainingHp : null

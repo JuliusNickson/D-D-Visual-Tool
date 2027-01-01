@@ -5,7 +5,7 @@ import { edgeCells } from './doors'
 import { MAX_COLLAPSED } from './terrain'
 
 export type Fixture = MapEdge | MapProp
-export type Preview = { revision: number; cells: MapCell[]; problem?: string }
+export type Preview = { support?: string; revision: number; cells: MapCell[]; problem?: string }
 
 export const presets: [string, number][] = [
   ['Door', 20], ['Wall', 50], ['Bridge support', 30],

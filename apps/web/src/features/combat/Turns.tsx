@@ -74,6 +74,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   const [fixtureId, setFixtureId] = useState('')
   const items = useMemo(() => standing(view), [view])
   const fixture = items.find(i => i.id === (fixtureId || door?.id)) ?? items[0]
+  const linked = view.terrain.breakTriggers?.find(t => t.objectId === fixture?.id)
   const [draft, setDraft] = useState<Preview | null>(null)
   // A preview belongs to one revision. A stale-tab refresh must never reapply it.
   const preview = draft?.revision === revision && !targeting ? draft : null
@@ -116,7 +117,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
     if (locked) return
     if (targeting) return aim.pick(at)
     if (preview) {
-      if (at) setDraft(toggleSquare(view, preview.cells, at))
+      if (at) setDraft({ ...toggleSquare(view, preview.cells, at), support: preview.support })
       return
     }
     if (doorId) return chooseDoor(doorId)
@@ -203,7 +204,10 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
             if (item && tile.level !== null) tile.changeLevel(item.at.z)
           }}
           toggle={() => { setTerrainOpen(!terrainOpen); setDraft(null) }}
-          begin={() => { setChoice(null); setDraft({ revision, cells: [] }) }}
+          begin={support => {
+            setChoice(null)
+            setDraft({ revision, support, cells: support ? linked?.cells ?? [] : [] })
+          }}
           pick={pick} cancel={() => setDraft(null)} />
         {levels.length > 1 && <FloorPicker levels={levels} level={tile.level} tavern={tavern}
           onChange={z => { setChoice(null); tile.changeLevel(z) }} />}
@@ -213,7 +217,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
           tool={{
             overlay: <>
               <DoorOverlay doors={doors} chosen={door?.id} level={tile.level} pickable={!targeting && !preview} />
-              <TerrainOverlay view={view} level={tile.level} preview={preview?.cells}
+              <TerrainOverlay view={view} level={tile.level} preview={preview?.cells ?? (terrainOpen && !targeting ? linked?.cells : undefined)}
                 item={terrainOpen && !preview && !targeting ? fixture : undefined} />
               {targeting && <TargetOverlay aim={aim} roster={combatants} level={tile.level} />}
             </>,

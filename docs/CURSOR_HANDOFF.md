@@ -2,11 +2,17 @@
 
 Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as a regression test.
 
+## M8.1 — next task
+
+Codex defines room membership, ownership and role-specific server projections. Review the authentication choice and agree on a generated contract before connecting clients. Cursor can plan the lobby, role-specific layout and disconnected states. Keep the full DM combat view in the local library. A player or spectator must never receive hidden objects, enemy statistics, private support links, traps, DM-only asset references or private log entries.
+
+Start browser verification with a DM and a player in separate contexts. Inspect actual payloads, attempt an unowned action, disconnect during a command and verify one accepted revision on reconnect. Then cover spectators and the full five-player scenario. Preserve both existing battlefield modes.
+
 ## M7 — interactive terrain
 
 The [door panel](../apps/web/src/features/combat/DoorPanel.tsx) and [overlay](../apps/web/src/features/combat/DoorOverlay.tsx) follow the [M7.2 behavior](M7_TERRAIN.md#m72-door-controls). [Door helpers](../apps/web/src/features/combat/doors.ts) only explain what the server would refuse. Rust decides. Door targets are the one overlay object that opts in to [picking](../apps/web/src/engine/picking.ts). Keep a creature's `useDoor` separate from the DM's `setDoor`, and preserve the [browser tests](../apps/web/tests/doors.spec.ts) for phone width, map picking and stale tabs. The [destruction controls](M7_TERRAIN.md#m74-destruction-controls) preview consequences locally. Only confirmed terrain changes the board. Preserve the [browser tests](../apps/web/tests/terrain.spec.ts) for phone width, stacked floors, keyboard selection and stale revisions.
 
-Next is M7.5. Coordinate with Codex on a bounded trigger for breaking a support and dropping a set of floor squares. Reuse the preview and show the consequences before confirmation. Rust must validate and apply the full change atomically. Do not send a second collapse from a browser effect.
+[Support links](M7_TERRAIN.md#m75-linked-supports) use the same preview. Keep the lethal-hit browser check. The server returns one outcome for the whole collapse. Never send a follow-up collapse from React.
 
 ## M6 — targeting and effects
 

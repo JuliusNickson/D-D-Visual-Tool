@@ -170,6 +170,7 @@ pub(super) fn failure(e: Failure) -> Error {
             CombatError::TooManyObjects => {
                 rejected("Limit of 128 objects with HP or broken per fight.")
             }
+            CombatError::InvalidTrigger => rejected("Check the link. Use up to 8 supports and 64 distinct squares. Unlink overlapping floors or threatened supports first."),
             CombatError::InvalidCollapse => {
                 rejected("Choose one or more different squares that still have a floor.")
             }
@@ -316,6 +317,7 @@ fn action(cmd: CombatCommand) -> Action {
         } => breakage::hp(object_id, current_hp, maximum_hp),
         DamageObject { object_id, amount } => breakage::damage(object_id, amount),
         BreakObject { object_id } => breakage::smash(object_id),
+        SetBreakTrigger { object_id, cells } => breakage::link(object_id, cells),
         CollapseFloor { cells } => breakage::collapse(cells),
         LandCreature {
             combatant_id,

@@ -371,3 +371,96 @@ fn terrain_changes_need_active_play_and_respect_the_limits() {
         CombatError::TooManyCollapsed,
     );
 }
+
+#[test]
+fn break_trigger_consumes_once_on_direct_or_lethal_break() {
+    use TerrainChange::*;
+    for lethal in [false, true] {
+        let mut c = fight();
+        let gap = at(1, 0, 2);
+        accept(&mut c, Link(id(CRATE), vec![gap]));
+        accept(&mut c, SetHp(id(CRATE), hp(30, 30)));
+        accept(&mut c, Damage(id(CRATE), 29));
+        assert!(c.collapsed().is_empty());
+        assert!(c.unsupported().next().is_none());
+        let before = c.revision();
+        accept(
+            &mut c,
+            if lethal {
+                Damage(id(CRATE), 1)
+            } else {
+                Break(id(CRATE))
+            },
+        );
+        assert_eq!(c.revision(), before + 1);
+        assert!(c.break_triggers().next().is_none());
+        assert_eq!(c.unsupported().collect::<Vec<_>>(), vec![who(1)]);
+        assert!(c.collapsed().contains(&gap));
+        assert!(!steps(&c, at(0, 0, 2), gap));
+        reject(&mut c, Break(id(CRATE)), CombatError::ObjectBroken);
+    }
+}
+
+#[test]
+fn trigger_rejects_self_and_cross_dependencies_and_preserves_other_links() {
+    use TerrainChange::*;
+    let mut c = fight();
+    let gap = at(1, 0, 2);
+    let base = at(11, 3, 2);
+    reject(
+        &mut c,
+        Link(id(CRATE), vec![base]),
+        CombatError::InvalidTrigger,
+    );
+    accept(&mut c, Link(id(CRATE), vec![at(10, 0, 2)]));
+    reject(
+        &mut c,
+        Link(id(TABLE), vec![base]),
+        CombatError::InvalidTrigger,
+    );
+    accept(&mut c, Link(id(CRATE), vec![gap]));
+    reject(
+        &mut c,
+        Link(id(TABLE), vec![gap]),
+        CombatError::InvalidTrigger,
+    );
+    reject(&mut c, Collapse(vec![base]), CombatError::InvalidTrigger);
+    reject(&mut c, Collapse(vec![gap]), CombatError::InvalidTrigger);
+    accept(&mut c, Link(id(TABLE), vec![at(3, 0, 2)]));
+    accept(&mut c, Break(id(TABLE)));
+    assert_eq!(
+        c.break_triggers().collect::<Vec<_>>(),
+        vec![(id(CRATE), vec![gap])]
+    );
+    accept(&mut c, Link(id(CRATE), vec![]));
+    accept(&mut c, Collapse(vec![base]));
+    assert!(!c.collapsed().contains(&gap));
+}
+
+#[test]
+fn trigger_bounds_and_malformed_snapshot_are_rejected() {
+    use TerrainChange::*;
+    let mut c = fight();
+    let squares = (0..65).map(|i| at(i % 12, i / 12, 0)).collect();
+    reject(
+        &mut c,
+        Link(id(CRATE), squares),
+        CombatError::InvalidTrigger,
+    );
+    reject(
+        &mut c,
+        Link(id(CRATE), vec![at(2, 0, 2); 2]),
+        CombatError::InvalidTrigger,
+    );
+    accept(&mut c, Link(id(CRATE), vec![at(1, 0, 2)]));
+    let mut snap = c.snapshot();
+    snap.triggers[0].1 = vec![(11, 3, 2)];
+    assert_eq!(
+        Combat::restore(terrain(), roster(), c.revision(), snap),
+        Err(InvalidSnapshot)
+    );
+    accept(&mut c, Link(id(CRATE), vec![at(2, 0, 2)]));
+    accept(&mut c, Break(id(CRATE)));
+    assert!(c.collapsed().contains(&at(2, 0, 2)));
+    assert!(!c.collapsed().contains(&at(1, 0, 2)));
+}

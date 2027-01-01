@@ -3,7 +3,7 @@ import { lanternTavern } from '../../../../../shared/lantern-tavern'
 import type { CombatView, MapCell, MapEdge } from '../../../../../shared/protocol'
 import { coord } from '../maps/geometry'
 import { consequences, damageAdvice, landingOptions, presets, standing, toggleSquare } from './destruction'
-import { untouched } from './terrain'
+import { checkedTerrain, untouched } from './terrain'
 
 const at = (x: number, y: number, z = 0) => ({ x, y, z })
 const edge: MapEdge = { id: 'door', at: at(8, 3), kind: 'door', state: 'closed', side: 'positiveX' }
@@ -50,6 +50,17 @@ describe('DM terrain preview', () => {
     expect(toggleSquare(full, [], surface).problem).toContain('256')
     const last = { ...view, document: { ...view.document, mapData: { ...view.document.mapData, surfaces: [surface] } } }
     expect(toggleSquare(last, [], surface).problem).toContain('one floor')
+  })
+
+  it('validates links against the surviving objects and squares before rendering', () => {
+    const objectId = lanternTavern.mapData.props[0].id
+    const link = { objectId, cells: [at(8, 3, 2)] }
+    const check = (breakTriggers: unknown) => checkedTerrain({ ...untouched, breakTriggers }, lanternTavern)
+    expect(check([link]).breakTriggers).toEqual([link])
+    expect(() => check([link, link])).toThrow()
+    expect(() => check([{ ...link, objectId: 'unknown' }])).toThrow()
+    expect(() => check([{ ...link, cells: [at(0, 0, 8)] }])).toThrow()
+    expect(() => check([{ ...link, cells: [] }])).toThrow()
   })
 
   it('checks full landing areas, occupants, standing props and internal door edges', () => {

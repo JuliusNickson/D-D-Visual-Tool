@@ -51,7 +51,15 @@ pub(super) fn project(combat: &rules::Combat, document: &mut MapTemplate) -> Com
         }
         !gone
     });
+    let links: Vec<_> = combat
+        .break_triggers()
+        .map(|(id, cells)| BreakTrigger {
+            object_id: MapItemId(id.0),
+            cells: cells.into_iter().map(cell).collect(),
+        })
+        .collect();
     CombatTerrain {
+        break_triggers: (!links.is_empty()).then_some(links),
         object_hp: combat
             .objects()
             .iter()
@@ -102,6 +110,12 @@ pub(super) fn damage(id: MapItemId, amount: u32) -> Command {
 pub(super) fn smash(id: MapItemId) -> Command {
     Command::Terrain(rules::TerrainChange::Break(rules::ObjectId(id.0)))
 }
+pub(super) fn link(id: MapItemId, cells: Vec<MapCell>) -> Command {
+    Command::Terrain(rules::TerrainChange::Link(
+        rules::ObjectId(id.0),
+        cells.into_iter().map(position).collect(),
+    ))
+}
 pub(super) fn collapse(cells: Vec<MapCell>) -> Command {
     Command::Terrain(rules::TerrainChange::Collapse(
         cells.into_iter().map(position).collect(),
@@ -118,6 +132,10 @@ pub(super) fn land(who: CombatantId, to: MapCell, damage: u32) -> Command {
 pub(super) fn command(change: rules::TerrainChange) -> CombatCommand {
     use rules::TerrainChange::*;
     match change {
+        Link(id, cells) => CombatCommand::SetBreakTrigger {
+            object_id: MapItemId(id.0),
+            cells: cells.into_iter().map(cell).collect(),
+        },
         SetHp(id, hp) => CombatCommand::SetObjectHp {
             object_id: MapItemId(id.0),
             current_hp: hp.current,

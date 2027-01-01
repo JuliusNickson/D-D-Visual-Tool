@@ -19,6 +19,8 @@ pub struct Snapshot {
     pub(super) objects: Vec<breakage::ChangedObject>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) collapsed: Vec<breakage::SavedCell>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) triggers: Vec<breakage::Trigger>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -76,6 +78,7 @@ impl Combat {
             doors: self.saved_doors(),
             objects: self.saved_objects(),
             collapsed: self.saved_collapse(),
+            triggers: self.triggers.clone(),
             turns,
         }
     }
@@ -140,6 +143,9 @@ impl Combat {
         combat.restore_doors(state.doors)?;
         combat
             .restore_terrain(&state.objects, &state.collapsed)
+            .map_err(|_| InvalidSnapshot)?;
+        combat
+            .restore_triggers(state.triggers)
             .map_err(|_| InvalidSnapshot)?;
         // Nothing saved may name an object that is also gone.
         if combat.saved_doors().len() != doors
