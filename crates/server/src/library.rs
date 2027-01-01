@@ -1,5 +1,6 @@
 //! Opt-in, single-DM development routes. Never mount these on the demo sockets.
 pub(crate) mod combats;
+pub mod guests;
 mod practice;
 mod profiles;
 mod skirmishes;
@@ -27,6 +28,7 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub struct Editor {
     port: u16,
+    rooms: Option<guests::Rooms>,
     key: Uuid,
     walk: Arc<Mutex<Option<walks::Session>>>,
     skirmish: Arc<Mutex<Option<skirmishes::Session>>>,
@@ -35,9 +37,14 @@ pub struct Editor {
 }
 
 impl Editor {
+    pub fn with_rooms(mut self, rooms: guests::Rooms) -> Self {
+        self.rooms = Some(rooms);
+        self
+    }
     pub fn new(port: u16) -> Option<Self> {
         (port != 0).then(|| Self {
             port,
+            rooms: None,
             key: Uuid::new_v4(),
             encounter: Arc::default(),
             practice: Arc::default(),
@@ -166,6 +173,7 @@ async fn guard(State(editor): State<Editor>, req: Request, next: Next) -> Respon
 }
 
 pub fn routes(db: Option<PgPool>, editor: Editor) -> Router {
+    let admin = editor.rooms.clone().map(guests::admin).unwrap_or_default();
     Router::new()
         .route("/api/v1/map-templates/{id}/combats", any(combats::create))
         .route("/api/v1/combats/{id}", any(combats::read))
@@ -207,6 +215,7 @@ pub fn routes(db: Option<PgPool>, editor: Editor) -> Router {
                 .route("/api/v1/test-encounters/{id}", any(read_encounter))
                 .with_state(editor.clone()),
         )
+        .merge(admin)
         .route_layer(middleware::from_fn_with_state(editor.clone(), guard))
         .merge(
             Router::new()

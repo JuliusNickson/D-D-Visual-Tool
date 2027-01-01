@@ -2,11 +2,11 @@
 
 Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as a regression test.
 
-## M8.2 — next task
+## M8.3 — synchronized updates and recovery
 
-Read [M8 multiplayer](M8_MULTIPLAYER.md). The Rust-only M8.1 foundation exports AudienceCombatView. It is a sparse allowlisted view and not a MapTemplate or full CombatView. No saved room network API exists yet. Codex owns invite/session and guarded read-only routes; Cursor can plan lobby, role layouts, sparse rendering and disconnect UX, but must wait for the actual generated endpoint contract. Do not simulate permissions by filtering the DM payload. The DM-only local library and M1 public demo remain separate and loopback-only.
+Read [the loopback guest API](M8_MULTIPLAYER.md#m82--guest-api) and the generated InviteSpec, RoomInvitation, RedeemInvitation, AudienceSession and AudienceCombatView types. Keep the guest application on the guest origin. It must never request the editor session. Preserve sparse visibility and keep credentials in memory. No credentials in query strings, screenshots or telemetry. M8.2 is read-only and has no guest HTML yet.
 
-The user selected expiring DM-created invitations, with no external accounts in the prototype. Do not add authentication providers, invent credential formats or mount public routes on the local editor. Preserve the approved role/ownership/reveal matrix. Start browser verification once routes exist with a DM and a player in separate contexts and inspect network payloads. Then cover spectators, revoked membership, reconnect, and five players. Player writes, history and targeting must wait for their own non-leaking contract. Animations are deferred.
+Coordinate per-view sequencing and request IDs with Codex before live updates or player commands. Test independent contexts for the DM, players and spectator. Check revocation, silent hidden changes, reconnect and interrupted requests. Preserve existing local modes and keep animations deferred.
 
 ## M7 — interactive terrain
 

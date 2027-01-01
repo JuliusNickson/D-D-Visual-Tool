@@ -2,7 +2,7 @@
 
 ## 1. Product boundary
 
-This document describes the target system. The [current implementation](PROJECT_STATUS.md) supports a local DM library, a bundled map template, the offline battlefield and one local demo room. Saved combat encounters persist in PostgreSQL. M8.1 adds internal role-filtered projections; authenticated room access and campaigns are still planned.
+This document describes the target system. The [current implementation](PROJECT_STATUS.md) supports a local DM library, a bundled map template, the offline battlefield and one local demo room. Saved combat encounters persist in PostgreSQL. M8.1 adds internal role-filtered projections; M8.2 adds local invitation sessions. Remote hosting and campaigns remain planned.
 
 One campaign contains reusable maps, character templates, assets and encounters. A DM builds a battlefield, spawns combatants, starts a room, controls hidden information, and adjudicates combat. Players join with assigned characters and request movement/actions. Full character leveling and lore management remain in Aurora/Obsidian. In-person screen mode may show party-filtered state without control.
 
@@ -102,7 +102,7 @@ DM: edit terrain, spawn, reveal, override and resolve combat. Player: assigned t
 
 ### M8.1 internal permission boundary
 
-[RoomPermissions](../crates/server/src/multiplayer.rs) binds trusted actor IDs to one saved fight. Its separate audience projection omits private terrain, source documents, exact unowned resources, hidden tokens, condition details, audit data and global revision. Read the [role matrix and invitation plan](M8_MULTIPLAYER.md). The projection is internal; no new auth or network routes are mounted. A player command precheck alone cannot authorize a mutation. Future room writers must resolve sessions, check membership atomically, and prevent hidden-obstacle oracles before executing or returning details.
+[RoomPermissions](../crates/server/src/multiplayer.rs) binds trusted actor IDs to one saved fight. Its separate audience projection omits private terrain, source documents, exact unowned resources, hidden tokens, condition details, audit data and global revision. Read the [role matrix and invitation plan](M8_MULTIPLAYER.md). The [M8.2 guest API](M8_MULTIPLAYER.md#m82--guest-api) exposes only invitation redemption and filtered reads on a separate opt-in loopback listener. Room management uses the local editor guard. The in-memory registry serializes invitation exchange and revocation and rechecks access after PostgreSQL reads. A player command precheck alone cannot authorize a mutation. Future room writers must resolve sessions, check membership atomically, and prevent hidden-obstacle oracles before executing or returning details.
 
 ## 8. Frontend
 
