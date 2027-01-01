@@ -65,7 +65,7 @@ Object states use explicit definitions: door closed/open/locked/destroyed; bridg
 Trigger list: enter surface, interact, object reaches zero HP, turn/round boundary, manual. Effect list: change object state, reveal, damage/heal, apply effect, spawn, toggle edge/surface. Limit cascade depth and detect repeated events. No arbitrary user code. DM approval for destructive changes when rules uncertain.
 
 ## Visibility and overrides
-DM view is full; players only own/visible authorized information. Shared party vision default, manual reveal tools; spectator is no-write. Unauthorized commands fail without revealing secrets. DM can measure from any token, edit HP, teleport, toggle condition/turn, reveal or override. An override includes actor, reason, old/new values and revision as authorized audit data.
+DM view is full; players only own/visible authorized information. Shared party vision is the intended default; the M8.1 internal projection starts with an empty per-member reveal set for safety. See [the role matrix](M8_MULTIPLAYER.md#m81--roles-ownership-and-visibility). Spectator is no-write. Unauthorized commands fail without revealing secrets. DM can measure from any token, edit HP, teleport, toggle condition/turn, reveal or override. An override includes actor, reason, old/new values and revision as authorized audit data.
 Undo initially: DM may revert only most recent safe mutation if no dependent actions occurred, through a new audited compensating mutation or snapshot restore; never erase event history. Full branching history later.
 
 ## Test fixtures

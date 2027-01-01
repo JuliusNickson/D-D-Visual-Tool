@@ -1,5 +1,6 @@
 pub mod combats;
 pub mod library;
+pub mod multiplayer;
 pub mod room;
 pub mod terrain;
 use axum::{

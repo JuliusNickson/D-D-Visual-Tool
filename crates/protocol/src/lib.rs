@@ -1,5 +1,6 @@
 //! Public wire contracts for health, connectivity and the local demo.
 pub mod combat;
+pub mod multiplayer;
 pub mod profile;
 pub mod skirmish;
 pub mod template;
@@ -174,6 +175,7 @@ pub fn typescript() -> String {
     source.push_str(&walking::declarations());
     source.push_str(&skirmish::declarations());
     source.push_str(&combat::declarations());
+    source.push_str(&multiplayer::declarations());
     source
 }
 

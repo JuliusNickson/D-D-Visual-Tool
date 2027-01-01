@@ -153,3 +153,8 @@ cover: SuggestedCover, };
 export type TargetingPreview = { revision: number, distanceFt: number, cover: SuggestedCover, inRange: boolean | null, cells: Array<MapCell>, targets: Array<SuggestedTarget>, };
 export type CombatantAbilities = { combatantId: CombatantId, abilities: Array<ProfileAbility>, };
 export type CombatAbilities = { revision: number, combatants: Array<CombatantAbilities>, };
+export type AudienceRole = "player" | "spectator";
+export type VisibleCombatant = { id: CombatantId, name: string, kind: ProfileKind, emblem: TokenEmblem, sizeCells: number, position: MapCell, controlled: boolean, };
+export type OwnedCombatant = { id: CombatantId, currentHp: number, maximumHp: number, temporaryHp: number, remainingFeet: number, remainingFlightFeet: number, action: boolean, bonusAction: boolean, reaction: boolean, interaction: boolean, };
+export type VisibleBattlefield = { width: number, height: number, surfaces: Array<Surface>, edges: Array<MapEdge>, connections: Array<MapConnection>, props: Array<MapProp>, };
+export type AudienceCombatView = { id: CombatId, role: AudienceRole, battlefield: VisibleBattlefield, combatants: Array<VisibleCombatant>, owned: Array<OwnedCombatant>, phase: CombatPhase, round: number, current: CombatantId | null, order: Array<CombatantId>, };

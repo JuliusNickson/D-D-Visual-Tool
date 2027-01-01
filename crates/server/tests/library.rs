@@ -435,3 +435,6 @@ mod walks;
 
 #[path = "library/breakage.rs"]
 mod breakage;
+
+#[path = "library/multiplayer.rs"]
+mod multiplayer;

@@ -15,7 +15,7 @@ Adopted decisions guide implementation. Prototype decisions apply only to the na
 | ADR-009 | Logical object state changes, no rigid-body destruction | Adopted | Deterministic combat |
 | ADR-010 | MVP is 2014/2024-neutral; choose edition/profile before automation | Pending | Rule differences must be explicit |
 | ADR-011 | M4 horizontal diagonals cost 5 ft and require both routes around the corner clear | Adopted | Table preference confirmed 2026-12-30. Check the entire token footprint. |
-| ADR-012 | Auth provider and player invitation scheme | Pending | Decide after local prototype; never ship anonymous write access |
+| ADR-012 | DM-created rooms with expiring player/spectator invitations, no external account for prototype | Prototype | User choice 2027-01-01. Production DM identity and deployment remain open; see M8_MULTIPLAYER.md. Never ship anonymous write access. |
 | ADR-013 | Hosting, database backups and asset storage provider | Pending | Cost and region unknown |
 | ADR-014 | Asset palette and target model budget | Proposed | Validate with a sample scene |
 | ADR-015 | Public release/licensing and SRD content | Pending | Audit relevant licenses before distribution |
@@ -46,6 +46,7 @@ Adopted decisions guide implementation. Prototype decisions apply only to the na
 | ADR-040 | The DM picks the squares of a collapsing floor. Attached doors, walls and props go too. Stair and ramp landings are refused | Adopted | Table preference confirmed 2026-12-31. Built in M7.3. |
 | ADR-041 | Creatures left without a floor are flagged. The DM chooses where they land and any damage | Adopted | Table preference confirmed 2026-12-31. Built in M7.3. Nothing is automatic. |
 | ADR-042 | A direct break can drop a [linked set of floor squares](M7_TERRAIN.md#m75-linked-supports) in one revision | Prototype | One automatic step. Reject links that could drop another linked support. Eight links and 64 squares total share the existing snapshot budget. Review limits after playtesting. |
+| ADR-043 | Explicit per-member reveal and exclusive PC assignment; audience uses a sparse allowlisted projection | Prototype | M8.1 fail-closed default, no network exposure. Public board dimensions, phase, round and revealed token labels; exact resources for owned visible PCs only. No global revision in audience JSON. Review before public deployment. |
 
 The [M2 specification](M2_MAP_EDITOR.md#approved-decisions) defines the scope and acceptance checks for ADR-019–024. The [draft recovery requirements](M2_MAP_EDITOR.md#automatic-draft-recovery) apply to new, imported and previously saved maps.
 

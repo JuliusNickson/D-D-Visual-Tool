@@ -2,7 +2,7 @@
 
 ## 1. Product boundary
 
-This document describes the target system. The [current implementation](PROJECT_STATUS.md) supports a local DM library, a bundled map template, the offline battlefield and one local demo room. Campaigns, persistent encounters and role-based access are planned.
+This document describes the target system. The [current implementation](PROJECT_STATUS.md) supports a local DM library, a bundled map template, the offline battlefield and one local demo room. Saved combat encounters persist in PostgreSQL. M8.1 adds internal role-filtered projections; authenticated room access and campaigns are still planned.
 
 One campaign contains reusable maps, character templates, assets and encounters. A DM builds a battlefield, spawns combatants, starts a room, controls hidden information, and adjudicates combat. Players join with assigned characters and request movement/actions. Full character leveling and lore management remain in Aurora/Obsidian. In-person screen mode may show party-filtered state without control.
 
@@ -99,6 +99,10 @@ M1 serves `GET /health`, `GET /api/v1/maps/demo`, the sidebar handshake at `/api
 
 REST (planned): /api/v1/campaigns, /maps, /characters, /assets, /encounters, /rooms, room invites and membership; query by authorized owner/campaign. WS: /api/v1/rooms/:id/ws. Use same-origin production proxy, TLS, secure session/token scheme, expiration and revocation. No secrets in URLs/logs. Invite codes should expire and be scoped; validate WebSocket origin and every message. Bound message size, map size, upload type/size, and rate. Use private files or token-gated asset delivery when assets reveal hidden state.
 DM: edit terrain, spawn, reveal, override and resolve combat. Player: assigned tokens only and visible battlefield. Spectator: no writes. Check permission for every command including undo, history and measurement. Reconnect uses filtered snapshot and resumes; no hidden data in browser devtools.
+
+### M8.1 internal permission boundary
+
+[RoomPermissions](../crates/server/src/multiplayer.rs) binds trusted actor IDs to one saved fight. Its separate audience projection omits private terrain, source documents, exact unowned resources, hidden tokens, condition details, audit data and global revision. Read the [role matrix and invitation plan](M8_MULTIPLAYER.md). The projection is internal; no new auth or network routes are mounted. A player command precheck alone cannot authorize a mutation. Future room writers must resolve sessions, check membership atomically, and prevent hidden-obstacle oracles before executing or returning details.
 
 ## 8. Frontend
 

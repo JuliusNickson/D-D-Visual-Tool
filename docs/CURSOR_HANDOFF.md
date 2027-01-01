@@ -2,11 +2,11 @@
 
 Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as a regression test.
 
-## M8.1 — next task
+## M8.2 — next task
 
-Codex defines room membership, ownership and role-specific server projections. Review the authentication choice and agree on a generated contract before connecting clients. Cursor can plan the lobby, role-specific layout and disconnected states. Keep the full DM combat view in the local library. A player or spectator must never receive hidden objects, enemy statistics, private support links, traps, DM-only asset references or private log entries.
+Read [M8 multiplayer](M8_MULTIPLAYER.md). The Rust-only M8.1 foundation exports AudienceCombatView. It is a sparse allowlisted view and not a MapTemplate or full CombatView. No saved room network API exists yet. Codex owns invite/session and guarded read-only routes; Cursor can plan lobby, role layouts, sparse rendering and disconnect UX, but must wait for the actual generated endpoint contract. Do not simulate permissions by filtering the DM payload. The DM-only local library and M1 public demo remain separate and loopback-only.
 
-Start browser verification with a DM and a player in separate contexts. Inspect actual payloads, attempt an unowned action, disconnect during a command and verify one accepted revision on reconnect. Then cover spectators and the full five-player scenario. Preserve both existing battlefield modes.
+The user selected expiring DM-created invitations, with no external accounts in the prototype. Do not add authentication providers, invent credential formats or mount public routes on the local editor. Preserve the approved role/ownership/reveal matrix. Start browser verification once routes exist with a DM and a player in separate contexts and inspect network payloads. Then cover spectators, revoked membership, reconnect, and five players. Player writes, history and targeting must wait for their own non-leaking contract. Animations are deferred.
 
 ## M7 — interactive terrain
 

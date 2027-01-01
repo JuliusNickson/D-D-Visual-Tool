@@ -1,5 +1,5 @@
 //! Opt-in, single-DM development routes. Never mount these on the demo sockets.
-mod combats;
+pub(crate) mod combats;
 mod practice;
 mod profiles;
 mod skirmishes;
