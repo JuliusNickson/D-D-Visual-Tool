@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) complete · [M8.3 live snapshots](M8_MULTIPLAYER.md#m83--live-snapshots-and-player-turns) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) complete · [M8.4 lobby](M8_MULTIPLAYER.md#m84--local-lobby-and-guest-table) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen. Use [Ruler & areas](M6_TARGETING.md#m63-ruler-and-areas) to measure a creature or preview an area before choosing recipients. Use [Doors](M7_TERRAIN.md#m72-door-controls) and [Terrain & destruction](M7_TERRAIN.md#m74-destruction-controls) to change the battlefield during a fight.
 
@@ -298,6 +298,10 @@ Local verification passed for Rust formatting, Clippy, 148 workspace tests, 14 P
 
 Local checks passed for formatting, Clippy, 148 Rust workspace tests, 14 PostgreSQL tests, TypeScript and 261 web unit tests. The saved-fight integration test uses a real WebSocket for silent hidden damage, turn updates, reconnect and revocation, and in-process HTTP for concurrent duplicate commands, stale input, changed retries, spectator denial and DM history. Browser checks are left to CI.
 
+## M8.4 — local multiplayer UI
+
+The [lobby and guest table](M8_MULTIPLAYER.md#m84--local-lobby-and-guest-table) support invitation management, per-member reveal, filtered 3D views and player turns. Guest sessions survive socket interruptions within the same tab.
+
 ## Next task
 
-**M8.4 — lobby and guest UI.** Follow [M8 multiplayer](M8_MULTIPLAYER.md) and [Cursor handoff](CURSOR_HANDOFF.md). Build DM room controls and live refresh, then a separate guest entry point for players and spectators. Verify interrupted requests across independent browser contexts before the one-DM, five-player gate.
+**M8 acceptance** · Verify one DM and five independent players in the same room, reconnect, hidden edits and saved fight recovery before M9. See [Cursor handoff](CURSOR_HANDOFF.md).

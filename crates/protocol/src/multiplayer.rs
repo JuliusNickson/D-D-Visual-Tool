@@ -77,6 +77,7 @@ pub(crate) fn declarations() -> String {
         VisibleBattlefield::decl(),
         AudienceCombatView::decl(),
         SavedRoom::decl(),
+        RoomMember::decl(),
         InviteSpec::decl(),
         RoomInvitation::decl(),
         RedeemInvitation::decl(),
@@ -95,9 +96,19 @@ pub(crate) fn declarations() -> String {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SavedRoom {
     pub room_id: uuid::Uuid,
+    pub guest_port: u16,
+    pub members: Vec<RoomMember>,
 }
 
 #[derive(Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RoomMember {
+    pub member_id: uuid::Uuid,
+    pub active: bool,
+    pub spec: InviteSpec,
+}
+
+#[derive(Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct InviteSpec {
     pub role: AudienceRole,

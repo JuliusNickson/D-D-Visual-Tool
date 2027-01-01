@@ -37,11 +37,22 @@ function starterKitPlugin(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  build:
+    mode === 'guest'
+      ? {
+          outDir: 'dist/guest',
+          emptyOutDir: true,
+          rollupOptions: {
+            input: 'guest.html',
+            output: { inlineDynamicImports: true, entryFileNames: 'guest.js', assetFileNames: 'guest.[ext]' },
+          },
+        }
+      : {},
   plugins: [react(), tailwindcss(), starterKitPlugin()],
   server: {
     host: '127.0.0.1',
     fs: { allow: [path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')] },
     proxy: { '/health': api, '/api': { target: api, ws: true } },
   },
-})
+}))

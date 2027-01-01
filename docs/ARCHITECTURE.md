@@ -166,3 +166,7 @@ The [M1 acceptance record](CURSOR_HANDOFF.md) separates browser, client state an
 Keep existing coverage for rejected moves, idempotency and rejoining. Add tests for weighted paths, blockers, footprints, height, persistence failure, role-filtered messages, asset access and UI accessibility. A successful walk must never cross a blocked edge or exceed its budget. Use deterministic injected RNG for dice tests.
 
 Production later: HTTPS gateway, static web build, Rust service, PostgreSQL, asset storage. One instance with room affinity initially; if scaling horizontally, coordinate single writer ownership. Health/readiness, structured logs without secrets, DB backups, migration rollback plan. Target 40x40 and 30 combatants with 6 concurrent browsers; benchmark actual hardware, not promises.
+
+### M8.4 local guest client
+
+The [guest build](../apps/web/src/features/guests/main.tsx) has a separate HTML entry, JS and CSS. The guest listener serves only those files and named starter models. It accepts a room ID in the browser fragment and credentials in the join body, first socket frame or command authorization header. The guest validates each sparse update before constructing the Three.js scene. DM lobby polling runs independently on the editor origin and only advances the saved combat cache to newer revisions.
