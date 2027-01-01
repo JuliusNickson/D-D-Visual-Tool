@@ -1,6 +1,6 @@
 # D-D Visual Tool — Tactical Tabletop
 
-An original combat-focused D&D-compatible virtual tabletop with a Rust backend and React/TypeScript and Three.js visualization. Explore the offline battlefield, move a shared token in the live demo room, or build multi-level maps and reusable combat profiles. The optional local DM library supports saved maps, profiles and skirmish practice. No official D&D affiliation.
+An original combat-focused D&D-compatible virtual tabletop with a Rust backend and React/TypeScript and Three.js visualization. Explore the offline battlefield, move a shared token in the live demo room, or build multi-level maps and reusable combat profiles. The optional local DM library supports saved maps, profiles, skirmish practice and saved fights with initiative, HP, targeting, conditions and breakable terrain. No official D&D affiliation.
 
 ## Prerequisites
 
@@ -221,6 +221,11 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 | docs/CURSOR_HANDOFF.md | Current Cursor priorities and M1 acceptance record |
 | [docs/M3_PROFILES.md](docs/M3_PROFILES.md) | Character profiles, portable files, revision checks and independent HP |
 | [docs/M4_MOVEMENT.md](docs/M4_MOVEMENT.md) | Movement rules, skirmish API and the Lantern Tavern stair route |
+| [docs/M5_COMBAT.md](docs/M5_COMBAT.md) | Saved fights, turns, HP, dice, combat log and the combat API |
+| [docs/M6_TARGETING.md](docs/M6_TARGETING.md) | Range, cover, area previews and conditions |
+| [docs/M7_TERRAIN.md](docs/M7_TERRAIN.md) | Doors, breakable objects, collapsing floors and linked supports |
+| [docs/M8_MULTIPLAYER.md](docs/M8_MULTIPLAYER.md) | Roles, ownership, visibility and the invitation plan |
+| [docs/M1_BACKEND.md](docs/M1_BACKEND.md) | Live demo room and its protocol |
 | [docs/M2_MAP_EDITOR.md](docs/M2_MAP_EDITOR.md) | Approved editor decisions, template schema and API, and acceptance scenario |
 | AGENTS.md | Shared agent operating instructions |
 | .cursor/rules/ | Focused editor rules |
@@ -234,7 +239,7 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 | scripts/blender/generate_starter_kit.py | Example generator for modular GLB assets |
 | scripts/blender/validate_kit.py | GLB container and manifest checks |
 
-This local prototype supports map authoring and a separate movement demo. Combat turns and player permissions are planned. It contains no production user authentication, copyrighted rulebook text, or third-party game assets. The demo is intended for local use only.
+This local prototype supports map authoring, saved combat run by one local DM and a separate movement demo. The server has an internal [permission and filtered-view layer](docs/M8_MULTIPLAYER.md), but players cannot join saved fights yet. It contains no production user authentication, copyrighted rulebook text, or third-party game assets. The demo is intended for local use only.
 
 ## Start a Cursor session
 

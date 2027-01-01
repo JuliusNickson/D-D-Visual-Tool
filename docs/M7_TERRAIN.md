@@ -1,6 +1,6 @@
 # Interactive terrain
 
-The [development plan](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) lists the M7 steps and table rules. ADR-036 to ADR-041 in the [decision log](DECISIONS.md) record the decisions.
+The [development plan](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) lists the M7 steps and table rules. ADR-036 to ADR-042 in the [decision log](DECISIONS.md) record the decisions.
 
 ## M7.1 doors in a saved fight
 
@@ -57,7 +57,7 @@ The [breakage rules](../crates/combat-core/src/skirmish/combat/breakage.rs) use 
 - `document` leaves out collapsed squares, starts on them, broken doors and props, and everything that fell. It stays a valid map. A broken wall with a floor stays as `broken`. An edge whose own square collapsed is listed from its other side.
 - `terrain.objectHp` lists standing objects with HP. `terrain.collapsed` lists lost squares. `terrain.unsupported` lists creatures that still have to land.
 - `terrain.brokenEdges` and `terrain.brokenProps` keep the removed items as authored, so a screen can draw debris and name them in the log.
-- `damageObject` returns `{"kind":"objectDamaged","remainingHp":6}`. `collapseFloor` returns `{"kind":"floorCollapsed","unsupported":[]}` with the creatures that just lost their floor. The other commands have no outcome.
+- `damageObject` returns `{"kind":"objectDamaged","remainingHp":6}`. `collapseFloor` returns `{"kind":"floorCollapsed","unsupported":[]}` with the creatures that just lost their floor. Breaking an object with a [linked floor](#m75-linked-supports) returns `triggeredCollapse` instead. The other commands have no outcome.
 
 ### Saved terrain
 

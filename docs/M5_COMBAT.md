@@ -73,6 +73,7 @@ Render `combat.order` in server order, highest first with ties in placement orde
 | `setObjectHp` | `objectId`, `currentHp`, `maximumHp` | DM gives a [door, wall or prop](M7_TERRAIN.md#m73-breakable-objects-and-floors) HP. |
 | `damageObject` | `objectId`, `amount` | Damage an object. It breaks at zero HP. |
 | `breakObject` | `objectId` | Break an object directly. |
+| `setBreakTrigger` | `objectId`, `cells` | [Link floor squares](M7_TERRAIN.md#m75-linked-supports) to an object so they drop when it breaks. An empty list unlinks. |
 | `collapseFloor` | `cells` | Remove the floor from chosen squares. |
 | `landCreature` | `combatantId`, `destination`, `damage` | Put down a creature that lost its floor. |
 | `endCombat` | None | Finish active or paused play permanently. |
@@ -96,7 +97,7 @@ With `DATABASE_URL` pointing to disposable PostgreSQL, run `cargo test --locked 
 
 Each entry in `combat.order` includes `currentHp`, `maximumHp` and `temporaryHp`. Select a creature by its initiative entry or token. The inspector follows that creature across edits. When the turn advances it returns to the creature taking the new turn. At zero HP, **Down** flags a DM decision. The token stays in place and keeps its turn. Track death saves manually.
 
-Choose **Final damage** when you have already applied modifiers. Use **Typed damage** for unadjusted amounts. Roll dice manually. Choose **Healing** to restore HP or **Temp HP** to replace the current temporary total. For example, to apply ten final damage, send the following command with the current revision and a fresh request ID. Substitute the target combatant ID from the initiative order.
+Choose **Final damage** when you have already applied modifiers. Use **Typed damage** for unadjusted amounts. Roll your own dice or use the [server dice](#dice-and-dm-edits). Choose **Healing** to restore HP or **Temp HP** to replace the current temporary total. For example, to apply ten final damage, send the following command with the current revision and a fresh request ID. Substitute the target combatant ID from the initiative order.
 
 ```json
 {
@@ -159,7 +160,7 @@ Use `overrideHp` for corrections. Set current HP between zero and the captured m
 
 The Combat screen lists every accepted change below the board, newest first. **Show earlier** loads older entries. The log survives refresh and API restarts because it is read from the audit history for each new revision. If a reply is lost, check here to see whether the change was accepted. A failed log read shows **Reload log** and leaves the turn controls working.
 
-`GET /api/v1/combats/{id}/history` returns `revision`, the latest combat revision, and up to 50 `events`. Each has its `revision`, UTC time `at`, the accepted `command` and, for rolls and corrections, the stored `outcome`. Creation is revision 1 with `command: null`. Pass the oldest revision received as `before` for the next page and stop at revision 1. The reasons for corrections are included, so this route is for the DM only. Never forward it to players. Request IDs, the actor and captured sources stay on the server. Fights saved before M5.3 have a log too.
+`GET /api/v1/combats/{id}/history` returns `revision`, the latest combat revision, and up to 50 `events`. Each has its `revision`, UTC time `at`, the accepted `command` and the stored `outcome` when the command has one. Rolls, HP corrections, ended conditions, door use, object damage and floor collapses can have outcomes. Creation is revision 1 with `command: null`. Pass the oldest revision received as `before` for the next page and stop at revision 1. The reasons for corrections are included, so this route is for the DM only. Never forward it to players. Request IDs, the actor and captured sources stay on the server. Fights saved before M5.3 have a log too.
 
 ## Combatant health in Rust
 

@@ -38,8 +38,8 @@ M8.2 should implement the following before serving saved rooms over a network:
 
 ## Remaining M8 sequence
 
-1. M8.1 — internal permission precheck, audience DTOs, role-specific projection and tests, authentication decision.
-2. M8.2 — invite/session lifecycle and guarded read-only saved room access; no player writes yet.
+1. M8.1 (complete) — internal permission precheck, audience DTOs, role-specific projection and tests, authentication decision.
+2. M8.2 (next) — invite/session lifecycle and guarded read-only saved room access; no player writes yet.
 3. M8.3 — revisioned commands, filtered updates and reconnect/retry recovery with non-leaking validation.
 4. M8.4 — lobby, DM reveal/ownership controls, player/spectator view and browser verification.
 5. M8 gate — one DM and five players on the same room, separate browser contexts, interruptions, reconnect, no hidden data leaks, save/resume.

@@ -124,6 +124,8 @@ Gate: a 3D area preview highlights eligible visible targets using one documented
 
 ## M7 — interactive terrain (week 12)
 
+**Complete.** See the [verification record](PROJECT_STATUS.md#m75--linked-supports).
+
 Let creatures open doors and the DM break terrain during a saved fight. Movement, sight and the 3D view change together, survive a reload and never alter the reusable map.
 
 ### M7 table rules
@@ -146,7 +148,7 @@ Let creatures open doors and the DM break terrain during a saved fight. Movement
 | [M7.4 — destruction controls](M7_TERRAIN.md#m74-destruction-controls) (complete) | Cursor, after M7.3 | Object panel, collapse preview with confirmation, broken visuals and falling prompts. Placeholder art where no model exists. | Keyboard use, refresh and stale-tab recovery. State is never shown by color alone. |
 | [M7.5 — simple triggers](M7_TERRAIN.md#m75-linked-supports) (complete) | Codex, then Cursor, after M7.4 | A direct break drops chosen floor squares. Linked supports cannot depend on those squares. | Chain length is limited and loops are rejected. |
 
-- A saved fight can reopen with pending falls over collapsed squares. Preserve this behavior when adding triggers.
+- A saved fight can reopen with pending falls over collapsed squares. Linked supports preserve this behavior.
 - The map format has no locked or broken door, and floor squares have no IDs. Keep these states in the fight, not the map format.
 - Saved combat state is capped at 64 KB. Store only differences, with defaults and a limit on their number.
 - The combat API projects current door states, surviving objects and floors from the captured map. The separate terrain field records the losses.
