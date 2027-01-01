@@ -3,7 +3,7 @@ use crate::templates::StoreError;
 use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
-#[derive(sqlx::FromRow)]
+#[derive(Clone, sqlx::FromRow)]
 pub struct Stored {
     pub revision: i32,
     pub sources: String,

@@ -222,7 +222,7 @@ pub async fn create(
     })
 }
 
-fn restore(id: EncounterId, row: combats::Stored) -> Result<Saved, Error> {
+pub(crate) fn restore(id: EncounterId, row: combats::Stored) -> Result<Saved, Error> {
     let sources: Sources =
         serde_json::from_str(&row.sources).map_err(|_| StoreError::Unsupported)?;
     let snapshot = serde_json::from_str(&row.state).map_err(|_| StoreError::Unsupported)?;
@@ -290,7 +290,11 @@ pub async fn history(
     let events = rows
         .into_iter()
         .map(|row| {
-            let (input, outcome) = recorded(&row.payload)?;
+            let (mut input, outcome) = recorded(&row.payload)?;
+            // The room identity stays in the private audit record.
+            if let Some(fields) = input.as_object_mut() {
+                fields.remove("guest");
+            }
             let action = if row.revision == 1 {
                 None
             } else {
@@ -318,11 +322,35 @@ pub async fn apply_with_dice(
 ) -> Result<Saved, Error> {
     let mut tx = pool.begin().await.map_err(StoreError::from)?;
     let row = combats::lock(&mut tx, id.0).await?;
+    apply_locked(tx, row, id, request, expected, action, draw, None).await
+}
+
+#[derive(Serialize)]
+pub(crate) struct GuestOrigin {
+    pub room: Uuid,
+    pub member: Uuid,
+    pub sequence: u32,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn apply_locked(
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
+    row: combats::Stored,
+    id: EncounterId,
+    request: Uuid,
+    expected: i32,
+    action: Action,
+    draw: impl FnMut(u8) -> u8,
+    guest: Option<GuestOrigin>,
+) -> Result<Saved, Error> {
     let mut event = serde_json::to_value(&action).map_err(|_| StoreError::Unsupported)?;
+    if let Some(origin) = &guest {
+        event["guest"] = serde_json::to_value(origin).map_err(|_| StoreError::Unsupported)?;
+    }
     if let Some((rev, prior)) = combats::accepted(&mut tx, id.0, request).await? {
         // Never compare generated output as input.
         let (prior, outcome) = recorded(&prior)?;
-        if prior != event || expected != rev - 1 {
+        if prior != event || (guest.is_none() && expected != rev - 1) {
             return Err(Error::RequestConflict);
         }
         return Err(Error::AlreadyAccepted(rev, outcome));

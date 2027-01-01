@@ -12,7 +12,7 @@ For M6 read docs/M6_TARGETING.md and ADR-030 through ADR-035. Preserve server-ba
 
 Preserve the one-command support trigger and its saved outcome. Never start a chain of writes in React.
 
-Next is M8.3 in docs/PROJECT_STATUS.md. Read docs/M8_MULTIPLAYER.md. M8.1 defines the sparse AudienceCombatView and permission precheck; M8.2 adds expiring invitations and a separate read-only guest API. Keep guest requests on the guest origin, credentials in memory and editor calls off guest screens. Coordinate sequencing and reconnect with Codex. Player and spectator screens must consume only filtered server payloads. Never send a private DM combat view to a player and hide its fields in React. Do not infer reachable paths from unrevealed terrain. Test ownership, reconnect and visibility with separate browser contexts once the guarded routes exist. Destruction animations are deferred.
+Next is M8.4 in docs/PROJECT_STATUS.md. Read docs/M8_MULTIPLAYER.md before wiring the lobby and guest-only UI. Use the generated M8.3 stream and restricted command contract. Reconnect from a full filtered update. Keep editor credentials off guest screens and all secrets out of URLs. Preserve the separate origins, ownership checks, manual reveal and deferred animations.
 
 Cursor owns apps/web. Codex owns crates, migrations, generated shared contracts and Blender tooling. Coordinate changes across those boundaries. Keep Rust authoritative and hidden information off unauthorized clients. Never invent wire types, credentials, asset sources or rulebook content.
 

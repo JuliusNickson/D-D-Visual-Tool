@@ -77,7 +77,7 @@ async fn saved_fight_projects_without_exposing_local_dm_routes() {
     };
     let a = full.combatants[0].id;
     let hidden = full.combatants[1].id;
-    guest_flow(pool.clone(), fight, a, hidden).await;
+
     room.set_member(dm, player, AudienceRole::Player, &[a], &full)
         .unwrap();
     room.set_member(dm, spectator, AudienceRole::Spectator, &[], &full)
@@ -125,6 +125,7 @@ async fn saved_fight_projects_without_exposing_local_dm_routes() {
                 .unwrap()
         )
     );
+    guest_flow(pool.clone(), fight, a, hidden).await;
     // Membership identity is not a credential for the existing trusted local editor.
     for route in [
         &path,
@@ -259,9 +260,98 @@ async fn guest_flow(pool: PgPool, fight: EncounterId, pc: CombatantId, hidden: C
     }
     assert_eq!(guest(&audience, &read, None, None).await.0, 404);
     assert_eq!(guest(&audience, &read, token, Some(json!({}))).await.0, 404);
+    use futures_util::{SinkExt, StreamExt};
+    use tokio::time::{timeout, Duration};
+    use tokio_tungstenite::{
+        connect_async,
+        tungstenite::{client::IntoClientRequest, Message},
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let service = audience.clone();
+    let server = tokio::spawn(async move { axum::serve(listener, service).await.unwrap() });
+    let connect = async || {
+        let mut request = format!("ws://{addr}/api/v1/guest/{first}/ws")
+            .into_client_request()
+            .unwrap();
+        let headers = request.headers_mut();
+        headers.insert("host", "127.0.0.1:3012".parse().unwrap());
+        headers.insert("origin", "http://127.0.0.1:3012".parse().unwrap());
+        headers.insert("sec-fetch-site", "same-origin".parse().unwrap());
+        let (mut peer, _) = connect_async(request).await.unwrap();
+        peer.send(Message::Text(json!({"session":token}).to_string().into()))
+            .await
+            .unwrap();
+        peer
+    };
+    let mut socket = connect().await;
+    let initial = read_update(&mut socket).await;
+    assert_eq!(initial, json!({"sequence":1,"view":view}));
+    let path = format!("/api/v1/combats/{}", fight.0);
+    let dm_cmd = format!("{path}/commands");
+    let dm = async |rev: i32, command: Value| {
+        let body = json!({"requestId":Uuid::new_v4(),"command":command});
+        assert_eq!(
+            c.call(
+                "POST",
+                &dm_cmd,
+                Some(&format!("\"{rev}\"")),
+                &body.to_string()
+            )
+            .await
+            .0,
+            200
+        );
+    };
+    dm(3, json!({"kind":"damage","combatantId":hidden,"amount":1})).await;
+    assert!(timeout(Duration::from_millis(1400), socket.next())
+        .await
+        .is_err());
+    dm(4, json!({"kind":"endTurn","combatantId":hidden})).await;
+    let active = read_update(&mut socket).await;
+    assert_eq!(active["sequence"], 2);
+    assert_eq!(active["view"]["current"], json!(pc));
+    let commands = format!("/api/v1/guest/{first}/commands");
+    let send = async |intent: Value| guest(&audience, &commands, token, Some(intent)).await.0;
+    let spend = json!({"requestId":Uuid::new_v4(),"expectedSequence":2,"command":{"kind":"spend","combatantId":pc,"resource":"action"}});
+    let mut wrong = spend.clone();
+    wrong["command"]["combatantId"] = json!(hidden);
+    assert_eq!(send(wrong).await, 404);
+    let mut stale = spend.clone();
+    stale["expectedSequence"] = json!(1);
+    assert_eq!(send(stale).await, 409);
+    let (left, right) = tokio::join!(send(spend.clone()), send(spend.clone()));
+    assert_eq!((left, right), (204, 204));
+    drop(socket);
+    let mut socket = connect().await;
+    let recovered = read_update(&mut socket).await;
+    assert_eq!(recovered["sequence"], 3);
+    assert_eq!(recovered["view"]["owned"][0]["action"], false);
+    assert_eq!(send(spend.clone()).await, 204);
+    let mut changed = spend.clone();
+    changed["command"]["resource"] = json!("reaction");
+    changed["expectedSequence"] = json!(3);
+    assert_eq!(send(changed).await, 409);
+    let end = json!({"requestId":Uuid::new_v4(),"expectedSequence":3,"command":{"kind":"endTurn","combatantId":pc}});
+    assert_eq!(send(end.clone()).await, 204);
+    let next = read_update(&mut socket).await;
+    assert_eq!(next["sequence"], 4);
+    assert_eq!(next["view"]["current"], Value::Null);
+    let (code, history) = c.call("GET", &format!("{path}/history"), None, "").await;
+    assert_eq!(code, 200);
+    assert_eq!(history["revision"], 7);
+    assert!(!history.to_string().contains("guest"));
     let remove = format!("{admin}/members/{}", inv["memberId"].as_str().unwrap());
     assert_eq!(c.call("DELETE", &remove, None, "").await.0, 204);
     assert_eq!(guest(&audience, &read, token, None).await.0, 404);
+    assert_eq!(send(end.clone()).await, 404);
+    assert!(!matches!(
+        timeout(Duration::from_secs(4), socket.next())
+            .await
+            .unwrap(),
+        Some(Ok(Message::Text(_)))
+    ));
+    server.abort();
     let mut display = spec;
     display["role"] = json!("spectator");
     assert_eq!(
@@ -281,6 +371,23 @@ async fn guest_flow(pool: PgPool, fight: EncounterId, pc: CombatantId, hidden: C
     let (_, display) = guest(&audience, &read, token, None).await;
     assert_eq!(display["owned"], json!([]));
     assert_eq!(display["role"], "spectator");
+    assert_eq!(guest(&audience, &commands, token, Some(end)).await.0, 404);
     assert_eq!(c.call("DELETE", &admin, None, "").await.0, 204);
     assert_eq!(guest(&audience, &read, token, None).await.0, 404);
+}
+
+async fn read_update(
+    peer: &mut tokio_tungstenite::WebSocketStream<
+        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+    >,
+) -> Value {
+    use futures_util::StreamExt;
+    let frame = tokio::time::timeout(std::time::Duration::from_secs(6), peer.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    let data: Value = serde_json::from_str(frame.to_text().unwrap()).unwrap();
+    let _: protocol::multiplayer::GuestUpdate = serde_json::from_value(data.clone()).unwrap();
+    data
 }

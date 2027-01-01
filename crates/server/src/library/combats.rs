@@ -300,7 +300,7 @@ pub(super) async fn read(
     Ok(respond(Status::OK, saved.combat.revision(), view(saved)))
 }
 
-fn action(cmd: CombatCommand) -> Action {
+pub(super) fn action(cmd: CombatCommand) -> Action {
     use combat_core::skirmish::combat::{ConditionChange as Change, ConditionId as Id};
     use CombatCommand::*;
     Action::Turn(match cmd {

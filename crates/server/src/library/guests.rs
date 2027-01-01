@@ -1,4 +1,5 @@
-//! Process-local saved rooms. Only the two audience routes run on the guest listener.
+//! Process-local saved rooms. The guest listener is separate from editor routes.
+mod sync;
 use super::*;
 use crate::multiplayer::{Projection, Reveal, RoomPermissions};
 use combat_core::EncounterId;
@@ -24,6 +25,7 @@ fn issue() -> (String, DigestKey) {
 struct Grant {
     digest: DigestKey,
     active: bool,
+    stream: sync::Cursor,
     until: Instant,
 }
 
@@ -62,6 +64,7 @@ impl Room {
             Grant {
                 digest,
                 active: true,
+                stream: Default::default(),
                 until: now + Duration::from_secs(SESSION.into()),
             },
         );
@@ -84,6 +87,7 @@ pub struct Rooms {
     db: PgPool,
     port: u16,
     registry: Arc<Mutex<Registry>>,
+    sockets: Arc<tokio::sync::Semaphore>,
 }
 
 impl Rooms {
@@ -92,12 +96,15 @@ impl Rooms {
             db,
             port,
             registry: Arc::default(),
+            sockets: Arc::new(tokio::sync::Semaphore::new(32)),
         }
     }
 
     pub fn audience(self) -> Router {
         Router::new()
             .route("/api/v1/guest/{room}/join", any(join))
+            .route("/api/v1/guest/{room}/ws", axum::routing::get(sync::upgrade))
+            .route("/api/v1/guest/{room}/commands", any(sync::command))
             .route("/api/v1/guest/{room}/snapshot", any(snapshot))
             .route_layer(middleware::from_fn_with_state(self.clone(), guest_guard))
             .with_state(self)
@@ -244,6 +251,7 @@ async fn invite(
         Grant {
             digest,
             active: false,
+            stream: Default::default(),
             until: now + Duration::from_secs(INVITE.into()),
         },
     );
@@ -308,15 +316,7 @@ async fn snapshot(
     if req.method() != Method::GET {
         return Err(DENIED);
     }
-    let mut headers = req.headers().get_all(header::AUTHORIZATION).iter();
-    let token = headers
-        .next()
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.strip_prefix("Bearer "))
-        .ok_or(DENIED)?;
-    if headers.next().is_some() || token.len() != 64 {
-        return Err(DENIED);
-    }
+    let token = bearer(&req)?;
     let fight = {
         let registry = state.registry.lock().await;
         let room = registry.rooms.get(&id).ok_or(DENIED)?;
@@ -338,6 +338,19 @@ async fn snapshot(
         Projection::Audience(view) => Ok(Json(*view)),
         Projection::Dm(_) => Err(DENIED),
     }
+}
+
+fn bearer(req: &Request) -> Result<&str, Denial> {
+    let mut headers = req.headers().get_all(header::AUTHORIZATION).iter();
+    let token = headers
+        .next()
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.strip_prefix("Bearer "))
+        .ok_or(DENIED)?;
+    if headers.next().is_some() || token.len() != 64 {
+        return Err(DENIED);
+    }
+    Ok(token)
 }
 
 fn guest_origin(req: &Request, port: u16) -> bool {
@@ -371,6 +384,7 @@ mod tests {
                 Uuid::new_v4(),
                 Grant {
                     active: false,
+                    stream: Default::default(),
                     digest,
                     until: now + Duration::from_secs(1),
                 },
