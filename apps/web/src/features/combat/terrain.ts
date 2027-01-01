@@ -1,5 +1,6 @@
 import type { CombatTerrain, CombatView, MapCell, MapTemplate, ObjectHp } from '../../../../../shared/protocol'
 import { record } from '../../services/localEditor'
+import { coord } from '../maps/geometry'
 import { portable } from '../maps/drafts'
 import { sideNames } from './doors'
 
@@ -20,6 +21,22 @@ export function checkedTerrain(v: unknown, document: MapTemplate): CombatTerrain
   if (!portable(authored)) throw bad()
   const whole = authored.mapData
   const standing = new Set([...mapData.edges.filter(e => e.state !== 'broken'), ...mapData.props].map(i => i.id))
+  const available = new Set(standing)
+  const floor = new Set(mapData.surfaces.map(coord))
+  const links = v.breakTriggers === undefined ? [] : v.breakTriggers
+  if (!Array.isArray(links) || links.length > 8) throw bad()
+  const breakTriggers = links.map((link: unknown) => {
+    if (!record(link) || typeof link.objectId !== 'string' || !available.delete(link.objectId)
+      || !Array.isArray(link.cells) || !link.cells.length || link.cells.length > 64) throw bad()
+    const cells = link.cells.map((c: unknown): MapCell => {
+      if (!record(c) || ![c.x, c.y, c.z].every(Number.isSafeInteger)) throw bad()
+      const at = { x: Number(c.x), y: Number(c.y), z: Number(c.z) }
+      if (!floor.delete(coord(at))) throw bad()
+      return at
+    })
+    return { objectId: link.objectId, cells }
+  })
+  if (!floor.size || mapData.surfaces.length - floor.size > Math.min(64, MAX_COLLAPSED - v.collapsed.length)) throw bad()
   const objectHp = v.objectHp.map((o: unknown): ObjectHp => {
     if (!record(o) || typeof o.objectId !== 'string' || !standing.delete(o.objectId)
       || typeof o.currentHp !== 'number' || typeof o.maximumHp !== 'number'
@@ -32,7 +49,7 @@ export function checkedTerrain(v: unknown, document: MapTemplate): CombatTerrain
     return id
   })
   return {
-    objectHp, unsupported,
+    objectHp, unsupported, ...(breakTriggers.length ? { breakTriggers } : {}),
     brokenEdges: whole.edges.slice(mapData.edges.length),
     brokenProps: whole.props.slice(mapData.props.length),
     collapsed: whole.surfaces.slice(mapData.surfaces.length).map(({ x, y, z }) => ({ x, y, z })),

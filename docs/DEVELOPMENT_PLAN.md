@@ -144,7 +144,7 @@ Let creatures open doors and the DM break terrain during a saved fight. Movement
 | [M7.2 — door controls](M7_TERRAIN.md#m72-door-controls) (complete) | Claude Code, after M7.1 | Select a door by pointer or keyboard, read its state as text and see changes in the log. Show whether the free interaction is available. Keep the DM override separate. | Routes and targeting previews refresh. Stale tabs recover. Works at phone width. |
 | [M7.3 — breakable objects and floors](M7_TERRAIN.md#m73-breakable-objects-and-floors) (complete) | Claude Code, after M7.1 | Object HP, broken doors, walls and crates, collapsed squares and a command to resolve each unsupported creature. | A collapse under creatures of several sizes, stacked floors and a restart before anyone is resolved. |
 | [M7.4 — destruction controls](M7_TERRAIN.md#m74-destruction-controls) (complete) | Cursor, after M7.3 | Object panel, collapse preview with confirmation, broken visuals and falling prompts. Placeholder art where no model exists. | Keyboard use, refresh and stale-tab recovery. State is never shown by color alone. |
-| M7.5 — simple triggers | Codex, then Cursor, after M7.4 | A short fixed list, such as an object breaking and collapsing chosen squares. | Chain length is limited and loops are rejected. |
+| [M7.5 — simple triggers](M7_TERRAIN.md#m75-linked-supports) (complete) | Codex, then Cursor, after M7.4 | A direct break drops chosen floor squares. Linked supports cannot depend on those squares. | Chain length is limited and loops are rejected. |
 
 - A saved fight can reopen with pending falls over collapsed squares. Preserve this behavior when adding triggers.
 - The map format has no locked or broken door, and floor squares have no IDs. Keep these states in the fight, not the map format.
@@ -155,6 +155,9 @@ Let creatures open doors and the DM break terrain during a saved fight. Movement
 Gate: opening a door enables crossing and visibility; breaking bridge removes surfaces, updates paths, flags unsupported occupants for DM resolution. Save/resume preserves damaged state. In one saved fight, a creature walks to a door, opens it for free and walks through on the same turn. Collapse a bridge under a creature, resolve its fall, then restart and reload with everything intact and the original map unchanged.
 
 ## M8 — complete multiplayer (weeks 13–14)
+
+Start M8.1 by defining membership, ownership and a visibility matrix. Test separate DM, player and spectator projections of one saved fight before connecting clients. Keep the local DM workflow and live movement demo independently runnable.
+
 A: production auth choice, invite/membership, scoped permissions, snapshot/revision/idempotency recovery, role-specific history/asset access; WebSocket origin and size/rate limits. Integration/security tests.
 B: lobby and invite UX, player and DM layouts, party visibility, manual fog reveal, spectator display, reconnection and error handling.
 Gate: 1 DM + 5 players access same room; no hidden enemies/traps/statistics in player snapshots, events, logs, errors or asset URLs. Reconnect after interrupted action and continue. Audit permissions on every command.

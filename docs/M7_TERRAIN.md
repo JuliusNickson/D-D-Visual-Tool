@@ -85,7 +85,7 @@ Open **Terrain & destruction** above the board. Changes apply only to this fight
 ### Object HP
 
 1. Select a door, wall, table or crate by its position. Check the highlighted edge or footprint and its current HP. The separate **Doors** panel still handles ordinary door actions.
-2. Fill both HP fields with **HP preset** or enter your own values. Choose **Set object HP** to save. HP is optional. The door, wall and bridge support shortcuts fill in 20, 50 and 30 respectively. A support is an existing object the DM designates for that purpose. A floor span itself has no HP. Breaking a support and collapsing its floor are separate actions in M7.4.
+2. Fill both HP fields with **HP preset** or enter your own values. Choose **Set object HP** to save. HP is optional. The door, wall and bridge support shortcuts fill in 20, 50 and 30 respectively. A support is an existing object the DM designates for that purpose. A floor span itself has no HP. Use a [collapse link](#m75-linked-supports) to make the span fall when its support breaks.
 3. For objects with HP, enter final damage. The optional type and save selectors are DM aids. The panel blocks poison, psychic and effects requiring saves other than Strength or Dexterity. The object fails those two saves. Only the final amount reaches the server. A lethal hit and **Break object** both require confirmation.
 4. Inspect **Broken or fallen objects** to see the losses by name and location. Broken walls use the broken wall model. Broken doors and props leave wood fragments on surviving floors.
 
@@ -108,3 +108,23 @@ The size presets fill fixed HP. The dice are a reference for the DM.
 For a stacked-floor check, put one creature at (8, 3) on the Lantern Tavern balcony and another directly below. Preview only the balcony square. Verify only the upper creature is listed. Confirm, reload, land on a free ground square and check the damage in the log. Reopen the original map to verify it is unchanged.
 
 Run the [browser tests](../apps/web/tests/terrain.spec.ts) with `VTT_EXPECT_LIBRARY=1 npm --prefix apps/web run test:e2e -- terrain.spec.ts doors.spec.ts targeting.spec.ts` against the [disposable library](../README.md#local-dm-library).
+
+## M7.5 linked supports
+
+A link makes one standing object support a group of existing floor squares. The link belongs to this fight and is visible only in the local DM tools. It does not create new floor or change a map template.
+
+### Run a collapsing bridge
+
+1. In **Terrain & destruction**, choose a door, wall, crate or table beside the span. If desired, use **Bridge support · 30 HP** or a size preset and press **Set object HP**. A support with no HP can still be broken by DM ruling.
+2. Choose **Link floor to object**. Select the squares that should fall. Review the preview and press **Save collapse link**. Nothing moves. The link survives a reload. An object with a link is marked **Linked** in the list.
+3. Select the support to review the marked squares and anyone currently at risk. **Edit collapse link** replaces the selection. **Unlink floor** removes the link without damaging anything.
+4. Apply final damage or use **Break object**. A nonlethal hit leaves the link intact. Confirming a lethal hit or a direct break drops every linked square and consumes the link in one revision. The log names the object, dropped squares and newly unsupported creatures.
+5. Resolve each fall under **Pending falls**. Choose landings and damage separately. Reopening the fight before any landing preserves the prompts.
+
+### Bounds and replay
+
+- Each of up to eight supports can have one link. A fight can reserve up to 64 distinct squares across its links. Together with existing gaps these count toward the 256-square collapse limit. At least one floor must remain.
+- Linked squares cannot overlap or include stair or ramp landings. Even the combined loss of every linked square must leave each linked support standing. A prop needs every square underneath it. An edge needs one of its two sides. This prevents self-dependencies and cycles.
+- The only trigger is a direct break, and the only automatic effect is one floor collapse. Objects falling with that floor never fire a second link. Unlink a support before a manual collapse would cut through its reservation or leave it unsupported.
+- The active DM sends `setBreakTrigger` with an `objectId` and `cells`. An empty list clears an existing link. The optional `terrain.breakTriggers` list is absent when empty. A firing `damageObject` or `breakObject` returns `triggeredCollapse` with `cells` and newly `unsupported` IDs. The same request ID returns the recorded outcome on retry. Older fights default to no links.
+- [Rust rules](../crates/combat-core/src/skirmish/combat/breakage.rs), [PostgreSQL restart coverage](../crates/server/tests/library/breakage.rs) and [browser checks](../apps/web/tests/terrain.spec.ts) cover both direct and lethal breaks, persistence, stale requests, retries and single-command resolution.

@@ -183,6 +183,7 @@ pub enum CombatError {
     NoObjectHp,
     TooManyObjects,
     /// Empty, repeated or missing squares.
+    InvalidTrigger,
     InvalidCollapse,
     StairLanding,
     LastFloor,
@@ -221,6 +222,7 @@ pub struct Combat {
     doors: Vec<Door>,
     objects: Vec<Object>,
     collapsed: BTreeSet<GridPosition>,
+    triggers: Vec<breakage::Trigger>,
     conditions: Vec<Condition>,
     board: Skirmish,
     order: Vec<Turn>,
@@ -273,6 +275,7 @@ impl Combat {
             doors,
             objects,
             collapsed: BTreeSet::new(),
+            triggers: vec![],
             board,
             order,
             conditions: Vec::new(),

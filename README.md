@@ -153,6 +153,8 @@ To [use a door](docs/M7_TERRAIN.md#m72-door-controls), start a fight on a map wi
 
 To [break objects and collapse floors](docs/M7_TERRAIN.md#m74-destruction-controls), open **Terrain & destruction** above the map in an active fight. Assign HP, enter damage or break an object directly. **Preview collapse** shows the squares, objects and creatures at risk before you confirm. **Pending falls** lets you choose a landing and final damage for each creature.
 
+To [link a bridge to its support](docs/M7_TERRAIN.md#m75-linked-supports), choose an object, assign optional HP, select **Link floor to object** and save the chosen squares. Breaking the support drops those squares in the same revision.
+
 ### Checks
 
 Run from the repository root. Stop any running Vite process in this checkout before reinstalling dependencies with `npm ci`.

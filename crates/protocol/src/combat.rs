@@ -132,6 +132,11 @@ pub enum CombatOutcome {
     DoorUsed {
         action_spent: bool,
     },
+    /// A direct break or lethal hit dropped the linked squares in this revision.
+    TriggeredCollapse {
+        cells: Vec<MapCell>,
+        unsupported: Vec<CombatantId>,
+    },
     /// HP left after `damageObject`. Zero means it broke.
     ObjectDamaged {
         remaining_hp: u32,
@@ -171,6 +176,11 @@ pub struct DamageTarget {
     deny_unknown_fields
 )]
 pub enum CombatCommand {
+    /// Empty cells unlink an existing break trigger.
+    SetBreakTrigger {
+        object_id: MapItemId,
+        cells: Vec<MapCell>,
+    },
     /// The current creature opens or closes a door beside it.
     UseDoor {
         combatant_id: CombatantId,
@@ -306,6 +316,13 @@ pub struct ObjectHp {
 /// What the fight changed beyond doors. `document` already leaves out everything lost.
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+pub struct BreakTrigger {
+    pub object_id: MapItemId,
+    pub cells: Vec<MapCell>,
+}
+
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct CombatTerrain {
     /// Only standing objects whose HP the DM set.
     pub object_hp: Vec<ObjectHp>,
@@ -316,6 +333,9 @@ pub struct CombatTerrain {
     pub collapsed: Vec<MapCell>,
     /// Creatures without a floor. Each needs a `landCreature` command before it can move.
     pub unsupported: Vec<CombatantId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub break_triggers: Option<Vec<BreakTrigger>>,
 }
 
 #[derive(Debug, Serialize, Deserialize, TS)]
@@ -480,6 +500,7 @@ pub(crate) fn declarations() -> String {
         CombatIntent::decl(),
         CombatTurn::decl(),
         ObjectHp::decl(),
+        BreakTrigger::decl(),
         CombatTerrain::decl(),
         CombatView::decl(),
         CombatReceipt::decl(),

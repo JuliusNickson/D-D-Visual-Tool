@@ -20,8 +20,19 @@ function ObjectEditor({ view, names, locked, send, item }: Actions & { item: Fix
   const [save, setSave] = useState('')
   const blocked = damageAdvice(type, save)
   const changed = Number(current) !== hp?.currentHp || Number(maximum) !== hp?.maximumHp
-  const confirmBreak = () => window.confirm('Permanently break ' + names.object(objectId) + ' in this fight?')
+  const link = view.terrain.breakTriggers?.find(t => t.objectId === objectId)
+  const risk = link && consequences(view, link.cells)
+  const impact = link && risk ? 'This will also drop ' + link.cells.length + ' square(s), affecting ' +
+    risk.objects.length + ' other object(s) and ' + risk.creatures.length + ' creature(s).' : ''
+  const confirmBreak = () => window.confirm('Permanently break ' + names.object(objectId) + ' in this fight? ' + impact)
   return <>
+    {link && risk && <details open>
+      <summary>Linked floor · {link.cells.length} square(s)</summary>
+      <p>{impact}</p>
+      <small>{link.cells.map(names.place).join(', ')}</small>
+      <p>At risk · {[...risk.creatures.map(c => names.creature(c.id)), ...risk.objects.map(o => names.object(o.id))].join(', ') || 'None'}</p>
+      <button disabled={locked} onClick={() => send({ kind: 'setBreakTrigger', objectId, cells: [] })}>Unlink floor</button>
+    </details>}
     <div role="status" aria-label="Object state">
       <strong>{hp ? hp.currentHp + ' / ' + hp.maximumHp + ' HP' : 'HP unassigned'}</strong>
       <button disabled={locked} onClick={() => {
@@ -86,10 +97,15 @@ function Landing({ view, names, locked, send, id }: Actions & { id: string }) {
 type CollapseProps = Actions & { preview: Preview; pick: (c: MapCell) => void; cancel: () => void }
 
 function Collapse({ view, preview, names, locked, send, pick, cancel }: CollapseProps) {
-  const { cells, problem } = preview
+  const { cells, problem, support } = preview
   const { objects, creatures } = consequences(view, cells)
-  const left = MAX_COLLAPSED - view.terrain.collapsed.length
+  const other = (view.terrain.breakTriggers ?? []).filter(t => t.objectId !== support)
+  const reserved = new Set(other.flatMap(t => t.cells.map(coord)))
+  const left = Math.min(MAX_COLLAPSED - view.terrain.collapsed.length, support ? 64 : MAX_COLLAPSED) - reserved.size
+  const overlap = cells.some(c => reserved.has(coord(c)))
+  const threatens = objects.some(o => o.id === support || other.some(t => t.objectId === o.id))
   return <>
+    {support && <small>Link to {names.object(support)}. The floor stays until this object breaks.</small>}
     <strong>Collapse preview · {cells.length} of {left} available squares</strong>
     <small>Click squares on the map or use arrows and Enter to toggle them. Brackets change floors. Escape cancels.</small>
     <fieldset disabled={locked}>
@@ -111,21 +127,29 @@ function Collapse({ view, preview, names, locked, send, pick, cancel }: Collapse
         <b>Will lose support</b>{creatures.map(c => names.creature(c.id)).join(', ') || 'None'}
         <b>Objects lost</b>{objects.map(o => names.object(o.id)).join(', ') || 'None'}
       </div>
-      <button className="terrain-danger" disabled={locked} onClick={() => {
+      {overlap && <small role="alert">Unlink these squares from the other support first.</small>}
+      {threatens && <small role="alert">A collapse cannot drop a linked support.</small>}
+      {cells.length > left && <small role="alert">Remove squares to stay within the available limit.</small>}
+      <button className="terrain-danger" disabled={locked || overlap || threatens || cells.length > left} onClick={() => {
+        if (support) {
+          send({ kind: 'setBreakTrigger', objectId: support, cells })
+          return
+        }
         if (window.confirm('Permanently remove ' + cells.length + ' floor square(s) and ' + objects.length +
           ' object(s)? ' + creatures.length + ' creature(s) will need a landing.'))
           send({ kind: 'collapseFloor', cells })
-      }}>Confirm collapse</button>
+      }}>{support ? 'Save collapse link' : 'Confirm collapse'}</button>
     </>}
   </>
 }
 
 export function TerrainPanel({ items, selected, choose, open, toggle, preview, begin, pick, cancel, targeting, ...actions }: Actions & {
   items: Fixture[]; selected?: Fixture; choose: (id: string) => void; open: boolean; toggle: () => void
-  preview: Preview | null; begin: () => void; pick: (c: MapCell) => void; cancel: () => void; targeting: boolean
+  preview: Preview | null; begin: (support?: string) => void; pick: (c: MapCell) => void; cancel: () => void; targeting: boolean
 }) {
   const { view, names, locked } = actions
-  const { unsupported, collapsed } = view.terrain
+  const { unsupported, collapsed, breakTriggers = [] } = view.terrain
+  const linked = breakTriggers.some(t => t.objectId === selected?.id)
   const lost = [...view.terrain.brokenEdges, ...view.terrain.brokenProps, ...view.document.mapData.edges.filter(e => e.state === 'broken')]
   return <>
     {!!unsupported.length && <section className="targeting terrain-panel falls" aria-label="Pending falls">
@@ -141,9 +165,11 @@ export function TerrainPanel({ items, selected, choose, open, toggle, preview, b
           <fieldset>
             <label className="terrain-wide">Terrain object<select disabled={!items.length} value={selected?.id ?? ''} onChange={e => choose(e.target.value)}>
               {!items.length && <option value="">No standing objects</option>}
-              {items.map(item => <option key={item.id} value={item.id}>{names.object(item.id)}</option>)}
+              {items.map(item => <option key={item.id} value={item.id}>{names.object(item.id)}{breakTriggers.some(t => t.objectId === item.id) ? ' · Linked' : ''}</option>)}
             </select></label>
-            <button disabled={locked || targeting || collapsed.length >= MAX_COLLAPSED} onClick={begin}>Preview collapse</button>
+            <button disabled={locked || targeting || collapsed.length >= MAX_COLLAPSED} onClick={() => begin()}>Preview collapse</button>
+            {selected && <button disabled={locked || targeting || (!linked && breakTriggers.length >= 8) || collapsed.length >= MAX_COLLAPSED}
+              onClick={() => begin(selected.id)}>{linked ? 'Edit collapse link' : 'Link floor to object'}</button>}
           </fieldset>
           {targeting && <small>Close targeting to select floor squares.</small>}
           {selected && <ObjectEditor key={selected.id + view.revision} {...actions} item={selected} />}

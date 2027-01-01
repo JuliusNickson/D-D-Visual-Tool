@@ -148,6 +148,10 @@ The aggregate also owns [broken objects and collapsed squares](../crates/combat-
 
 The [destruction panel](M7_TERRAIN.md#m74-destruction-controls) previews a selection against a single confirmed combat revision. The local preview never changes the map or movement graph. A newer revision discards the selection. Only the server can commit the collapse, decide which creatures lost support and accept their landings. Instanced marks and debris belong to the renderer and never intercept movement or targeting.
 
+### M7.5 break triggers
+
+[Support links](M7_TERRAIN.md#m75-linked-supports) are optional snapshot data. The aggregate validates all reserved squares together, including on restore. A direct break consumes its link and drops the reserved squares in the same mutation. No linked support may depend on reserved floor, so a collapse cannot fire another link. The server records a single outcome with the actual lost cells and newly unsupported IDs. A retry reads this outcome without evaluating the link again. Keep links and their consequences private when building multiplayer views.
+
 ## 10. Testing and deployment
 The [M1 acceptance record](CURSOR_HANDOFF.md) separates browser, client state and Rust socket checks. CI runs the preview tests. The live browser suite requires a fresh API and `VTT_EXPECT_API=1`. Follow the [development plan](DEVELOPMENT_PLAN.md) for M2 map editing and later milestones.
 

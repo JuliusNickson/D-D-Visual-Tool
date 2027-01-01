@@ -80,6 +80,8 @@ impl Object {
 /// DM rulings. None of them costs a creature anything or happens on its own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TerrainChange {
+    /// Replace a support's target squares, or unlink it with an empty list.
+    Link(ObjectId, Vec<GridPosition>),
     SetHp(ObjectId, ObjectHp),
     /// Final amount. The object breaks at zero.
     Damage(ObjectId, u32),
@@ -105,7 +107,93 @@ pub(super) struct ChangedObject {
 /// `[x, y, z]`, to keep large collapses small.
 pub(super) type SavedCell = (i32, i32, i32);
 
+/// Only a direct break fires a link. Its cells may never drop a linked support.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub(super) struct Trigger(ObjectId, Vec<SavedCell>);
+
+impl Trigger {
+    fn cells(&self) -> impl Iterator<Item = GridPosition> + '_ {
+        self.1.iter().map(|&(x, y, z)| GridPosition { x, y, z })
+    }
+}
+
 impl Combat {
+    pub fn break_triggers(&self) -> impl Iterator<Item = (ObjectId, Vec<GridPosition>)> + '_ {
+        self.triggers.iter().map(|t| (t.0, t.cells().collect()))
+    }
+
+    /// Validate the union before replacing anything. Triggers are disjoint and never
+    /// undermine themselves or another trigger, even after several sequential breaks.
+    pub(super) fn restore_triggers(&mut self, links: Vec<Trigger>) -> Result<(), CombatError> {
+        self.validate_links(&links, &[])?;
+        self.triggers = links;
+        Ok(())
+    }
+
+    fn validate_links(
+        &self,
+        links: &[Trigger],
+        manual: &[GridPosition],
+    ) -> Result<(), CombatError> {
+        let invalid = CombatError::InvalidTrigger;
+        if links.len() > 8 || links.iter().map(|t| t.1.len()).sum::<usize>() > 64 {
+            return Err(invalid);
+        }
+        let mut targets: BTreeSet<_> = manual.iter().copied().collect();
+        for (i, t) in links.iter().enumerate() {
+            if t.1.is_empty()
+                || links[..i].iter().any(|o| o.0 == t.0)
+                || t.cells().any(|p| !targets.insert(p))
+            {
+                return Err(invalid);
+            }
+        }
+        if !targets.is_empty() {
+            self.check_collapse(&targets.iter().copied().collect::<Vec<_>>())?;
+        }
+        let remains = |p: &GridPosition| self.board.terrain.has_floor(*p) && !targets.contains(p);
+        for t in links {
+            let (index, _) = self.standing(t.0)?;
+            let safe = match &self.objects[index].place {
+                Place::Edge(a, b) => remains(a) || remains(b),
+                Place::Cells(cells) => cells.iter().all(remains),
+            };
+            if !safe {
+                return Err(invalid);
+            }
+        }
+        Ok(())
+    }
+
+    fn link(&mut self, id: ObjectId, cells: Vec<GridPosition>) -> Result<(), CombatError> {
+        self.standing(id)?;
+        let mut next = self.triggers.clone();
+        let prev = next.iter().position(|t| t.0 == id);
+        if cells.is_empty() {
+            next.remove(prev.ok_or(CombatError::InvalidTrigger)?);
+        } else {
+            let trigger = Trigger(id, cells.iter().map(|p| (p.x, p.y, p.z)).collect());
+            if let Some(i) = prev {
+                next[i] = trigger;
+            } else {
+                next.push(trigger);
+            }
+        }
+        if next == self.triggers {
+            return Err(CombatError::InvalidTrigger);
+        }
+        self.restore_triggers(next)
+    }
+
+    fn smash(&mut self, index: usize) {
+        let id = self.objects[index].id;
+        self.bring_down(index, ObjectState::Broken);
+        if let Some(i) = self.triggers.iter().position(|t| t.0 == id) {
+            let link = self.triggers.remove(i);
+            self.collapse(link.cells().collect());
+        }
+    }
+
     pub fn objects(&self) -> &[Object] {
         &self.objects
     }
@@ -139,6 +227,7 @@ impl Combat {
 
     pub(super) fn change_terrain(&mut self, change: TerrainChange) -> Result<(), CombatError> {
         match change {
+            TerrainChange::Link(id, cells) => self.link(id, cells)?,
             TerrainChange::SetHp(id, hp) => {
                 let (index, old) = self.standing(id)?;
                 if !hp.valid() {
@@ -158,7 +247,7 @@ impl Combat {
                 }
                 hp.current = hp.current.saturating_sub(amount);
                 if hp.current == 0 {
-                    self.bring_down(index, ObjectState::Broken);
+                    self.smash(index);
                 } else {
                     self.objects[index].state = ObjectState::Standing(Some(hp));
                 }
@@ -166,10 +255,16 @@ impl Combat {
             TerrainChange::Break(id) => {
                 let (index, hp) = self.standing(id)?;
                 self.require_room(hp)?;
-                self.bring_down(index, ObjectState::Broken);
+                self.smash(index);
             }
             TerrainChange::Collapse(cells) => {
                 self.check_collapse(&cells)?;
+                // Manual collapses must not invalidate an armed link. The DM can
+                // unlink it first. Check all remaining reservations before mutation.
+                if !self.triggers.is_empty() {
+                    self.validate_links(&self.triggers, &cells)
+                        .map_err(|_| CombatError::InvalidTrigger)?;
+                }
                 self.collapse(cells);
             }
             TerrainChange::Land { actor, to, damage } => {

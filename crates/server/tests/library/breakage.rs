@@ -210,6 +210,52 @@ async fn breakage_changes_a_saved_fight_and_survives_a_restart_before_anyone_lan
             .await
             .unwrap();
     assert_eq!(serde_json::from_str::<Value>(&captured).unwrap(), doc);
+
+    // A linked support arms without dropping the floor. Its direct break is one
+    // durable command even when the response is lost and retried after restart.
+    let support = &doc["mapData"]["props"][1]["id"];
+    let cells = json!([at(7, 3, 0)]);
+    let link = json!({"kind":"setBreakTrigger","objectId":support,"cells":cells});
+    assert_eq!(
+        post(
+            10,
+            json!({"kind":"setBreakTrigger","objectId":support,"cells":[at(3,5,0)]})
+        )
+        .await
+        .0,
+        422
+    );
+    let (status, armed) = post(10, link.clone()).await;
+    assert_eq!(status, 200, "{armed}");
+    assert_eq!(
+        armed["combat"]["terrain"]["breakTriggers"],
+        json!([{"objectId":support,"cells":cells}])
+    );
+    let fire = intent(smash(support));
+    let send = async |client: &Client, rev: i32| {
+        client
+            .call("POST", &path, Some(&format!("\"{rev}\"")), &fire)
+            .await
+    };
+    assert_eq!(send(&c, 10).await.0, 412);
+    let (status, fired) = send(&c, 11).await;
+    assert_eq!(status, 200, "{fired}");
+    assert_eq!(
+        fired["outcome"],
+        json!({"kind":"triggeredCollapse","cells":cells,"unsupported":[ids[0]]})
+    );
+    assert!(fired["combat"]["terrain"].get("breakTriggers").is_none());
+    drop(c);
+    pool.close().await;
+    let pool = reconnect(&schema).await;
+    let c = Client::new(Some(pool.clone())).await;
+    let (_, retried) = send(&c, 11).await;
+    assert_eq!(retried["acceptedRevision"], 12);
+    assert_eq!(retried["combat"], fired["combat"]);
+    assert_eq!(retried["outcome"], fired["outcome"]);
+    let (_, log) = c.call("GET", &format!("{url}/history"), None, "").await;
+    assert_eq!(log["events"][0]["outcome"], fired["outcome"]);
+    assert_eq!(log["events"][1]["command"], link);
     pool.close().await;
     sqlx::query(&format!("DROP SCHEMA {schema} CASCADE"))
         .execute(&admin)

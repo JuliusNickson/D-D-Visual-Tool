@@ -375,27 +375,48 @@ pub async fn apply_with_dice(
             });
             Ok(())
         }
-        Action::Turn(cmd @ Command::Terrain(TerrainChange::Damage(id, _))) => {
-            combat.apply(expected, cmd).map_err(Error::Rejected)?;
-            let state = combat.objects().iter().find(|o| o.id == id);
-            saved.outcome = Some(CombatOutcome::ObjectDamaged {
-                remaining_hp: match state.map(|o| o.state) {
-                    Some(ObjectState::Standing(Some(hp))) => hp.current,
-                    _ => 0,
-                },
-            });
-            Ok(())
-        }
-        Action::Turn(cmd @ Command::Terrain(TerrainChange::Collapse(_))) => {
+        Action::Turn(
+            cmd @ Command::Terrain(
+                TerrainChange::Damage(_, _) | TerrainChange::Break(_) | TerrainChange::Collapse(_),
+            ),
+        ) => {
             let before: Vec<_> = combat.unsupported().collect();
+            let floors = combat.collapsed().clone();
+            let damage = match &cmd {
+                Command::Terrain(TerrainChange::Damage(id, _)) => Some(*id),
+                _ => None,
+            };
+            let manual = matches!(cmd, Command::Terrain(TerrainChange::Collapse(_)));
             combat.apply(expected, cmd).map_err(Error::Rejected)?;
-            saved.outcome = Some(CombatOutcome::FloorCollapsed {
-                unsupported: combat
+            if combat.collapsed().len() > floors.len() {
+                let unsupported = combat
                     .unsupported()
                     .filter(|id| !before.contains(id))
                     .map(|id| CombatantId(id.0))
-                    .collect(),
-            });
+                    .collect();
+                saved.outcome = Some(if manual {
+                    CombatOutcome::FloorCollapsed { unsupported }
+                } else {
+                    let cells = combat
+                        .collapsed()
+                        .difference(&floors)
+                        .map(|p| protocol::template::MapCell {
+                            x: p.x,
+                            y: p.y,
+                            z: p.z,
+                        })
+                        .collect();
+                    CombatOutcome::TriggeredCollapse { cells, unsupported }
+                });
+            } else if let Some(id) = damage {
+                let state = combat.objects().iter().find(|o| o.id == id);
+                saved.outcome = Some(CombatOutcome::ObjectDamaged {
+                    remaining_hp: match state.map(|o| o.state) {
+                        Some(ObjectState::Standing(Some(hp))) => hp.current,
+                        _ => 0,
+                    },
+                });
+            }
             Ok(())
         }
         Action::Turn(cmd) => combat.apply(expected, cmd),
@@ -523,7 +544,16 @@ mod tests {
                 },
             )));
         }
-        accept(Command::Terrain(TerrainChange::Collapse(holes().collect())));
+        // Linked cells reserve part of the same 256-square allowance.
+        for n in 0..8 {
+            accept(Command::Terrain(TerrainChange::Link(
+                ObjectId(id(1000 + n)),
+                holes().skip(n * 8).take(8).collect(),
+            )));
+        }
+        accept(Command::Terrain(TerrainChange::Collapse(
+            holes().skip(64).collect(),
+        )));
         let state = encode(&combat.snapshot()).unwrap();
         // PostgreSQL measures jsonb text, which adds a space after separators.
         let size = state.len() + state.matches([',', ':']).count();

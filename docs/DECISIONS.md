@@ -45,6 +45,7 @@ Adopted decisions guide implementation. Prototype decisions apply only to the na
 | ADR-039 | Doors, walls and crates have HP only when the DM sets it. They break at 0 HP or by DM ruling | Adopted | Table preference confirmed 2026-12-31. Built in M7.3. |
 | ADR-040 | The DM picks the squares of a collapsing floor. Attached doors, walls and props go too. Stair and ramp landings are refused | Adopted | Table preference confirmed 2026-12-31. Built in M7.3. |
 | ADR-041 | Creatures left without a floor are flagged. The DM chooses where they land and any damage | Adopted | Table preference confirmed 2026-12-31. Built in M7.3. Nothing is automatic. |
+| ADR-042 | A direct break can drop a [linked set of floor squares](M7_TERRAIN.md#m75-linked-supports) in one revision | Prototype | One automatic step. Reject links that could drop another linked support. Eight links and 64 squares total share the existing snapshot budget. Review limits after playtesting. |
 
 The [M2 specification](M2_MAP_EDITOR.md#approved-decisions) defines the scope and acceptance checks for ADR-019–024. The [draft recovery requirements](M2_MAP_EDITOR.md#automatic-draft-recovery) apply to new, imported and previously saved maps.
 

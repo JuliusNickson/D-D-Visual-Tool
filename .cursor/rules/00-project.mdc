@@ -10,7 +10,9 @@ M1 provides shared movement. M2 provides local map editing and isolated terrain 
 
 For M6 read docs/M6_TARGETING.md and ADR-030 through ADR-035. Preserve server-backed previews and the explicit per-target HP confirmation. Condition badges, links and expiry come from confirmed Rust state. Never expire a condition from a browser timer. Read docs/M7_TERRAIN.md for doors, object HP and collapse. Keep the door and destruction tests running. Preview selections belong to one revision and pending falls come from confirmed terrain.
 
-Next is M7.5 in docs/PROJECT_STATUS.md. Coordinate the trigger contract with Codex. Preview the whole consequence before confirmation. Rust owns the bounded transition in one revision. Never start a chain of writes in React.
+Preserve the one-command support trigger and its saved outcome. Never start a chain of writes in React.
+
+Next is M8.1 in docs/PROJECT_STATUS.md. Coordinate role-specific projections with Codex. Player and spectator screens must consume only filtered server payloads. Never send a private DM combat view to a player and hide its fields in React. Test ownership, reconnect and visibility with separate browser contexts.
 
 Cursor owns apps/web. Codex owns crates, migrations, generated shared contracts and Blender tooling. Coordinate changes across those boundaries. Keep Rust authoritative and hidden information off unauthorized clients. Never invent wire types, credentials, asset sources or rulebook content.
 
