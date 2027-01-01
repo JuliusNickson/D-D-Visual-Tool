@@ -76,8 +76,50 @@ pub(crate) fn declarations() -> String {
         OwnedCombatant::decl(),
         VisibleBattlefield::decl(),
         AudienceCombatView::decl(),
+        SavedRoom::decl(),
+        InviteSpec::decl(),
+        RoomInvitation::decl(),
+        RedeemInvitation::decl(),
+        AudienceSession::decl(),
     ]
     .iter()
     .map(|decl| format!("export {decl}\n"))
     .collect()
+}
+
+#[derive(Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SavedRoom {
+    pub room_id: uuid::Uuid,
+}
+
+#[derive(Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct InviteSpec {
+    pub role: AudienceRole,
+    pub owned: Vec<CombatantId>,
+    pub cells: Vec<MapCell>,
+    pub objects: Vec<crate::template::MapItemId>,
+    pub tokens: Vec<CombatantId>,
+}
+
+#[derive(Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RoomInvitation {
+    pub member_id: uuid::Uuid,
+    pub invite: String,
+    pub expires_in_seconds: u32,
+}
+
+#[derive(Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct RedeemInvitation {
+    pub invite: String,
+}
+
+#[derive(Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AudienceSession {
+    pub session: String,
+    pub expires_in_seconds: u32,
 }

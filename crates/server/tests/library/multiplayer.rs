@@ -1,5 +1,6 @@
 use super::*;
 use combat_core::EncounterId;
+use protocol::skirmish::CombatantId;
 use protocol::{multiplayer::AudienceRole, template::MapCell};
 use server::{
     combats::load,
@@ -76,6 +77,7 @@ async fn saved_fight_projects_without_exposing_local_dm_routes() {
     };
     let a = full.combatants[0].id;
     let hidden = full.combatants[1].id;
+    guest_flow(pool.clone(), fight, a, hidden).await;
     room.set_member(dm, player, AudienceRole::Player, &[a], &full)
         .unwrap();
     room.set_member(dm, spectator, AudienceRole::Spectator, &[], &full)
@@ -145,4 +147,140 @@ async fn saved_fight_projects_without_exposing_local_dm_routes() {
         .execute(&admin)
         .await
         .unwrap();
+}
+
+async fn guest(
+    router: &Router,
+    path: &str,
+    token: Option<&str>,
+    body: Option<Value>,
+) -> (u16, Value) {
+    let mut req = Request::builder()
+        .uri(path)
+        .method(if body.is_some() { "POST" } else { "GET" })
+        .header("host", "127.0.0.1:3012")
+        .header("origin", "http://127.0.0.1:3012")
+        .header("sec-fetch-site", "same-origin")
+        .header("content-type", "application/json");
+    if let Some(token) = token {
+        req = req.header("authorization", format!("Bearer {token}"));
+    }
+    let res = router
+        .clone()
+        .oneshot(
+            req.body(Body::from(body.map(|b| b.to_string()).unwrap_or_default()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = res.status().as_u16();
+    if status == 200 {
+        assert_eq!(res.headers()["cache-control"], "no-store");
+    }
+    let bytes = to_bytes(res.into_body(), 4 * 1024 * 1024).await.unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+async fn guest_flow(pool: PgPool, fight: EncounterId, pc: CombatantId, hidden: CombatantId) {
+    use server::library::guests::Rooms;
+    let rooms = Rooms::new(pool.clone(), 3012);
+    let audience = rooms.clone().audience();
+    let router = routes(Some(pool), Editor::new(5173).unwrap().with_rooms(rooms));
+    let session = router.clone().oneshot(session_request()).await.unwrap();
+    let bytes = to_bytes(session.into_body(), 36).await.unwrap();
+    let c = Client {
+        router,
+        key: Uuid::parse_str(std::str::from_utf8(&bytes).unwrap()).unwrap(),
+    };
+    let create = format!("/api/v1/combats/{}/rooms", fight.0);
+    let mut req = c.request("POST", &create).body(Body::empty()).unwrap();
+    req.headers_mut().remove("authorization");
+    assert_eq!(c.router.clone().oneshot(req).await.unwrap().status(), 404);
+    let room = async || {
+        let (code, v) = c.call("POST", &create, None, "").await;
+        assert_eq!(code, 200);
+        v["roomId"].as_str().unwrap().to_owned()
+    };
+    let first = room().await;
+    let second = room().await;
+    let admin = format!("/api/v1/saved-rooms/{first}");
+    let invites = format!("{admin}/invitations");
+    let join = format!("/api/v1/guest/{first}/join");
+    let read = format!("/api/v1/guest/{first}/snapshot");
+    let spec = json!({"role":"player","owned":[pc],"cells":[{"x":8,"y":8,"z":0}],"objects":[],"tokens":[pc]});
+    let (code, inv) = c.call("POST", &invites, None, &spec.to_string()).await;
+    assert_eq!(code, 200);
+    assert_eq!(
+        c.call("POST", &invites, None, &spec.to_string()).await.0,
+        409
+    );
+    let ticket = json!({"invite":inv["invite"]});
+    let foreign = format!("/api/v1/guest/{second}/join");
+    assert_eq!(
+        guest(&audience, &foreign, None, Some(ticket.clone()))
+            .await
+            .0,
+        404
+    );
+    assert_eq!(
+        guest(
+            &audience,
+            &join,
+            None,
+            Some(json!({"invite":inv["invite"],"role":"dm"}))
+        )
+        .await
+        .0,
+        404
+    );
+    let (a, b) = tokio::join!(
+        guest(&audience, &join, None, Some(ticket.clone())),
+        guest(&audience, &join, None, Some(ticket))
+    );
+    assert!(matches!((a.0, b.0), (200, 404) | (404, 200)));
+    let joined = if a.0 == 200 { a.1 } else { b.1 };
+    let token = joined["session"].as_str();
+    let (code, view) = guest(&audience, &read, token, None).await;
+    assert_eq!(code, 200);
+    assert_eq!(view["owned"][0]["id"], json!(pc));
+    assert!(!view.to_string().contains(&hidden.0.to_string()));
+    assert!(!view.to_string().contains("SECRET_FOE"));
+    assert!(view.get("revision").is_none());
+    for path in [
+        SESSION,
+        &create,
+        &format!("/api/v1/combats/{}/history", fight.0),
+        &format!("/api/v1/guest/{second}/snapshot"),
+    ] {
+        assert_eq!(guest(&audience, path, token, None).await.0, 404);
+    }
+    assert_eq!(guest(&audience, &read, None, None).await.0, 404);
+    assert_eq!(guest(&audience, &read, token, Some(json!({}))).await.0, 404);
+    let remove = format!("{admin}/members/{}", inv["memberId"].as_str().unwrap());
+    assert_eq!(c.call("DELETE", &remove, None, "").await.0, 204);
+    assert_eq!(guest(&audience, &read, token, None).await.0, 404);
+    let mut display = spec;
+    display["role"] = json!("spectator");
+    assert_eq!(
+        c.call("POST", &invites, None, &display.to_string()).await.0,
+        409
+    );
+    display["owned"] = json!([]);
+    let (_, inv) = c.call("POST", &invites, None, &display.to_string()).await;
+    let (_, session) = guest(
+        &audience,
+        &join,
+        None,
+        Some(json!({"invite":inv["invite"]})),
+    )
+    .await;
+    let token = session["session"].as_str();
+    let (_, display) = guest(&audience, &read, token, None).await;
+    assert_eq!(display["owned"], json!([]));
+    assert_eq!(display["role"], "spectator");
+    assert_eq!(c.call("DELETE", &admin, None, "").await.0, 204);
+    assert_eq!(guest(&audience, &read, token, None).await.0, 404);
 }

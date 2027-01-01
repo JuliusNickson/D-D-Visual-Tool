@@ -1,5 +1,5 @@
 use server::{app, AppState};
-use std::net::SocketAddr;
+use std::{future::IntoFuture, net::SocketAddr};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -16,7 +16,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !address.ip().is_loopback() {
         return Err("The unauthenticated M1 demo requires a loopback BIND_ADDR".into());
     }
-    let editor = match std::env::var("VTT_LOCAL_EDITOR").as_deref() {
+    let mut editor = match std::env::var("VTT_LOCAL_EDITOR").as_deref() {
         Ok("1") => {
             let port = std::env::var("VTT_EDITOR_PORT")
                 .unwrap_or_else(|_| "5173".into())
@@ -36,11 +36,46 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             None
         }
     };
+    let guest = if let Ok(raw) = std::env::var("VTT_GUEST_PORT") {
+        let port: u16 = raw.parse()?;
+        if port == 0
+            || port
+                == std::env::var("VTT_EDITOR_PORT")
+                    .unwrap_or_else(|_| "5173".into())
+                    .parse::<u16>()?
+        {
+            return Err("Choose a separate nonzero guest port".into());
+        }
+        let rooms = server::library::guests::Rooms::new(
+            db.clone().ok_or("Guest rooms require DATABASE_URL")?,
+            port,
+        );
+        editor = Some(
+            editor
+                .take()
+                .ok_or("Guest rooms require VTT_LOCAL_EDITOR=1")?
+                .with_rooms(rooms.clone()),
+        );
+        Some((
+            tokio::net::TcpListener::bind(("127.0.0.1", port)).await?,
+            rooms.audience(),
+        ))
+    } else {
+        None
+    };
     let listener = tokio::net::TcpListener::bind(address).await?;
     tracing::info!(address = %listener.local_addr()?, "VTT development API listening");
     let mut router = app(AppState { db: db.clone() });
     if let Some(editor) = editor {
         router = router.merge(server::library::routes(db, editor));
+    }
+    if let Some((socket, guests)) = guest {
+        tokio::select! {
+            result = axum::serve(socket, guests).into_future() => result?,
+            result = axum::serve(listener, router).into_future() => result?,
+            _ = tokio::signal::ctrl_c() => {}
+        }
+        return Ok(());
     }
     axum::serve(listener, router)
         .with_graceful_shutdown(async {

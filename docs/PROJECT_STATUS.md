@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) complete · [M8.1 permission foundation](M8_MULTIPLAYER.md#m81--roles-ownership-and-visibility) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) complete · [M8.2 guest API](M8_MULTIPLAYER.md#m82--guest-api) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen. Use [Ruler & areas](M6_TARGETING.md#m63-ruler-and-areas) to measure a creature or preview an area before choosing recipients. Use [Doors](M7_TERRAIN.md#m72-door-controls) and [Terrain & destruction](M7_TERRAIN.md#m74-destruction-controls) to change the battlefield during a fight.
 
@@ -286,6 +286,12 @@ Local verification included 261 web unit tests and 12 Chromium tests covering sa
 
 Local checks passed: Rust formatting and Clippy, 146 workspace tests (including seven new permission/projection tests), 14 PostgreSQL 16 tests (including the saved-fight audience and local-route denial test), web lint, type checking, 261 web unit tests and production build. Browser tests were not rerun locally because no runtime UI changed. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/53132101818) passed on the pull request.
 
+## M8.2 — guest invitations and read-only snapshots
+
+The [guest API](M8_MULTIPLAYER.md#m82--guest-api) adds opt-in DM room operations and a separate loopback guest listener. Invitations and sessions expire and can be revoked. PostgreSQL retains the original saved fight across room closure and process restart. Rooms themselves are process-local. No guest screen, live update stream or player writes yet.
+
+Local verification passed for Rust formatting, Clippy, 148 workspace tests, 14 PostgreSQL tests, web type checking and 261 web unit tests. The saved-fight test races two redemptions and checks room isolation, role filtering, revocation and closure through in-process routers. Browser tests were left to CI.
+
 ## Next task
 
-**M8.2 — invitation/session lifecycle and guarded read-only saved room access.** Follow [M8](M8_MULTIPLAYER.md#invitation-decision) and the [Cursor handoff](CURSOR_HANDOFF.md). Use expiring scoped invitations with no external account for the prototype. Keep the local DM and demo modes independent. Do not expose private history, targeting, errors or assets; design per-audience sequences and safe movement before adding writes. The full M8 gate remains one DM and five players with reconnect.
+**M8.3 — synchronized requests and recovery.** Design per-recipient sequence numbers, scoped request IDs, permission rechecks, filtered updates and reconnect. Start with read-only refresh and tests proving hidden changes are silent. Preserve guest isolation. Resolve hidden-obstacle disclosure before allowing player movement. See [M8 multiplayer](M8_MULTIPLAYER.md) and [Cursor handoff](CURSOR_HANDOFF.md).

@@ -1,6 +1,6 @@
 # M8 — saved multiplayer fights
 
-M8.1 builds a permission and projection boundary before network exposure. Do not mount the local editor router on a public origin. The M1 live demo still uses public sample data; it is not an authenticated room.
+M8.2 adds an opt-in loopback guest API to the M8.1 permission layer. Do not mount the local editor router on a public origin. The M1 live demo still uses public sample data; it is not an authenticated room.
 
 ## M8.1 — roles, ownership and visibility
 
@@ -21,26 +21,43 @@ Visibility starts empty. A DM-approved set of cells (including elevation), objec
 
 The Rust projection creates a distinct AudienceCombatView rather than serializing and redacting a DM view. It contains neither global revision nor raw event data. The public order only contains visible IDs. Hidden damage alone cannot alter the JSON. A public network stream must use per-recipient sequence/recovery; do not send a frame for an entirely unchanged public view or expose the authoritative ETag. Board dimensions and phase/round remain intentionally public. An absent edge/prop/floor means unknown to the client, not necessarily passable terrain.
 
-The permission precheck is **not** authorization to execute a command. Movement across hidden space could disclose a hidden blocker via success, failure, or a path. Before offering direct player movement, design a visible-only route policy with no unknown-cell traversal and no difference in error details for hidden and missing data; keep DM adjudication for unresolved cases. Gate before storage lookup, then recheck membership and ownership under the same room writer as revision/idempotency and mutation. Never forward DM errors, audit rows, receipts, or retry outcomes to audience members. Existing local routes are intentionally unchanged.
+The permission precheck is **not** authorization to execute a command. Movement across hidden space could disclose a hidden blocker via success, failure, or a path. Before offering direct player movement, design a visible-only route policy with no unknown-cell traversal and no difference in error details for hidden and missing data; keep DM adjudication for unresolved cases. Gate before storage lookup, then recheck membership and ownership under the same room writer as revision/idempotency and mutation. Never forward DM errors, audit rows, receipts, or retry outcomes to audience members. The local editor still guards all DM operations.
 
 ## Invitation decision
 
 User choice (2027-01-01): DM-created rooms with expiring player or spectator invitations, no third-party account for the prototype. Production DM identity and deployment policy remain open. The local editor's loopback development key is not a multiplayer account.
 
-M8.2 should implement the following before serving saved rooms over a network:
+## M8.2 — guest API
 
-- Explicit DM room creation through a trusted operator session. Bind an opaque room ID to a saved combat and owner. No anonymous room creation or self-selected role.
-- Generate high-entropy single-use invitations, scoped to room, membership role and assigned PCs. Expire and revoke independently; validate and consume atomically. Store token verifiers, not raw secrets. Do not place credentials in logs or query strings. Submit an invite via a POST body and exchange for a scoped session credential.
-- Authenticate every read and write; enforce expiry, revocation, origin, request size and rate limits. Use HTTPS and secure cookie or equivalent credential transport. Prevent cross-room access and ensure public demo/local editor remain separate.
-- Persist membership and reveal state deliberately, or explicitly label a prototype room as process-local. Reconnect must reauthenticate and resolve current membership; expiry/revocation must stop existing subscriptions as well as new ones.
-- Use a separate stream contract with per-audience ordering, generic denials and request IDs scoped to actor and room. Recheck access on retries; never replay private outcomes.
-- Start with read-only filtered snapshots and test DM/player/spectator payloads, invitation reuse, expiry, revocation, cross-room access and no hidden details. Only then expose player commands. Review security before any non-loopback deployment.
+With a development DATABASE_URL configured, run `VTT_LOCAL_EDITOR=1 VTT_GUEST_PORT=3012 cargo run --locked -p server`. Keep Vite on 127.0.0.1:5173. Leave VTT_GUEST_PORT unset to disable all saved-room routes. The guest API binds only to 127.0.0.1 on its own port. Use separate ports for editor, API and guest. No lobby or guest HTML is bundled yet.
+
+The local operator uses the existing DM editor session on the original editor origin. The server assigns each room a private owner ID. This prototype trusts one local operator for all rooms. Anyone with local machine access can obtain the development editor session. Keep both origins local. Remote hosting requires separate DM authentication, HTTPS, rate-limit review and an authorization review.
+
+| DM method and path | Result |
+| --- | --- |
+| POST /api/v1/combats/{fight}/rooms | SavedRoom containing roomId |
+| POST /api/v1/saved-rooms/{room}/invitations | Submit InviteSpec JSON. Returns RoomInvitation with memberId, invite and expiresInSeconds. Save memberId for revocation. |
+| DELETE /api/v1/saved-rooms/{room}/members/{member} | 204, immediately cancels a pending invitation or active membership |
+| DELETE /api/v1/saved-rooms/{room} | 204, closes the room and cancels all access. The saved fight remains intact. |
+
+InviteSpec requires role (player or spectator), owned (combatant IDs), cells (x/y/z), objects (edge, prop or connection IDs) and tokens (combatant IDs). Use empty arrays for no reveal. Ownership reserves PCs immediately and does not reveal them automatically. An invalid assignment or full room returns 409. The DM should include every cell of each token and its intended visible destinations. The reveal stays fixed for this membership. Revoke and reissue to replace it. Use public-safe names for visible creatures.
+
+| Guest method and path | Result |
+| --- | --- |
+| POST /api/v1/guest/{room}/join | RedeemInvitation JSON containing only invite. Returns AudienceSession with session and expiresInSeconds. |
+| GET /api/v1/guest/{room}/snapshot | Send Authorization: Bearer followed by a space and the session. Returns the latest AudienceCombatView. |
+
+Use the guest listener directly with the exact Host (127.0.0.1:3012 in this example), Sec-Fetch-Site set to same-origin and Origin set to http://127.0.0.1:3012. A GET may omit Origin. For POST use application/json. Guest requests reject query strings. Keep credentials in memory, out of URLs, storage and logs. Missing, expired, mismatched or revoked credentials return a generic 404. The guest listener has no editor, history, command, asset or demo routes. Snapshot reads check the session both before and after loading the saved fight. A fresh GET with a valid session recovers the latest view.
+
+Prototype limits are 16 process-local rooms with 16 pending or active audience members each, 15-minute single-use invitations and eight-hour sessions from redemption. Restart clears rooms and credentials. Expired grants release their slots on the next invitation. The server stores SHA-256 verifiers and atomically replaces the invite verifier on redemption. Concurrent redemption succeeds once. A lost join response requires revocation and a new invitation. JSON body limits are 256 KiB for invite settings and 512 bytes for redemption. The listener shares 240 valid-origin requests per 60-second window across all guests and returns 429 when exhausted. It is intended for manual refresh during this step.
+
+Run `cargo test --locked -p server --test library multiplayer:: -- --ignored` with an isolated PostgreSQL DATABASE_URL for the end-to-end HTTP router exercise. The tests use in-process routers and a real saved fight. No internet deployment or browser session is required.
 
 ## Remaining M8 sequence
 
 1. M8.1 (complete) — internal permission precheck, audience DTOs, role-specific projection and tests, authentication decision.
-2. M8.2 (next) — invite/session lifecycle and guarded read-only saved room access; no player writes yet.
-3. M8.3 — revisioned commands, filtered updates and reconnect/retry recovery with non-leaking validation.
+2. M8.2 (complete) — invite/session lifecycle and guarded read-only saved room access; no player writes yet.
+3. M8.3 (next) — revisioned commands, filtered updates and reconnect/retry recovery with non-leaking validation.
 4. M8.4 — lobby, DM reveal/ownership controls, player/spectator view and browser verification.
 5. M8 gate — one DM and five players on the same room, separate browser contexts, interruptions, reconnect, no hidden data leaks, save/resume.
 
