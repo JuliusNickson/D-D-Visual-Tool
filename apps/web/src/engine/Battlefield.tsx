@@ -393,7 +393,7 @@ export function BattlefieldView({
         {scene.mode === 'live' ? <span>{scene.blocked.length} blocked cells</span> : null}
         {roomMessage ? <span role="status" aria-label="Room status">{roomMessage}</span> : null}
       </p>
-      {!tool && scene.tokens.length > 0 && <ul className="token-roster" aria-label={scene.mode === 'live' ? 'Room tokens' : 'Mock tokens'}>
+      {!tool && scene.tokens.length > 0 && <ul className="token-roster" aria-label={scene.mode === 'preview' ? 'Mock tokens' : 'Room tokens'}>
         {scene.tokens.map((token) => (
           <li key={token.id}>
             <button

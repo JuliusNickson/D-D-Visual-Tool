@@ -1,0 +1,26 @@
+.lobby { margin: 10px 0; padding: 10px 14px; border: 1px solid #425348; border-radius: 9px; background: #202926; }
+.lobby summary, .lobby a { color: #efd19a; cursor: pointer; }
+.lobby a { text-decoration: underline; }
+.room-row, .guest header, .guest fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+.room-tokens { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); gap: 12px; margin: 12px 0; }
+.room-tokens label { display: block; overflow-wrap: anywhere; }
+.lobby input { accent-color: #e3bd75; }
+.lobby select, .lobby input[type=password], .guest select, .join-room input { background: #151b19; border: 1px solid #63766a; border-radius: 6px; padding: 9px; max-width: 100%; }
+.guest, .join-room { min-height: 100vh; padding: clamp(14px,3vw,42px); background: radial-gradient(ellipse at top left,#293a32,transparent 65%); }
+.join-room { display: grid; place-items: center; }
+.join-room form, .guest aside { border: 1px solid #506456; padding: 24px; border-radius: 12px; background: #202926; }
+.join-room form { width: min(100%,410px); display: grid; gap: 18px; box-shadow: 0 18px 56px #0004; }
+.join-room input { width: 100%; margin-top: 8px; }
+.join-room h1, .guest h1, .guest h2 { font: 28px Georgia,serif; color: #f4d59c; }
+.guest h2 { font-size: 21px; margin-bottom: 10px; }
+.guest header div:first-child { margin-right: auto; }
+.guest header span, .guest li[aria-current] { color: #9bdbb0; }
+.guest li { display: flex; justify-content: space-between; overflow-wrap: anywhere; gap: 6px; padding: 8px 0; border-bottom: 1px solid #425348; }
+.guest aside section { margin: 22px 0; }
+.guest-layout { display: grid; gap: 18px; grid-template-columns: minmax(0,1fr) 310px; align-items: start; }
+.guest .battlefield { margin-top: 10px; }
+.guest button, .join-room button, .lobby button { padding: 9px 12px; border-radius: 6px; background: #35473f; border: 1px solid #586e62; }
+.guest .gold, .join-room button { background: #e3bd75; color: #171c19; font-weight: bold; }
+.guest button:disabled, .lobby button:disabled { opacity: .55; cursor: default; }
+.guest button:hover:enabled, .lobby button:hover:enabled { border-color: #e3bd75; }
+@media(max-width: 800px) { .guest-layout { grid-template-columns: minmax(0,1fr); } }

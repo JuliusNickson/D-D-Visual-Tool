@@ -1,3 +1,4 @@
+import { Lobby } from '../guests/Lobby'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { CombatCommand, CombatOutcome, CombatResource, CombatView, MapCell } from '../../../../../shared/protocol'
@@ -155,6 +156,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
         {!busy && <Link to="/battlefield/combat">New combat</Link>}
       </div>
     </header>
+    <Lobby key={view.id} view={view} names={names} />
     <div className="combat-bar">
       <div ref={status} tabIndex={-1} role="status" aria-label="Turn">
         <strong>{round ? 'Round ' + round : 'Initiative'}</strong>

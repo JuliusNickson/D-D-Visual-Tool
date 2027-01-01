@@ -25,6 +25,7 @@ fn issue() -> (String, DigestKey) {
 struct Grant {
     digest: DigestKey,
     active: bool,
+    spec: InviteSpec,
     stream: sync::Cursor,
     until: Instant,
 }
@@ -59,15 +60,10 @@ impl Room {
     fn redeem(&mut self, secret: &str, now: Instant) -> Result<AudienceSession, Denial> {
         let id = self.lookup(secret, false, now)?;
         let (session, digest) = issue();
-        self.grants.insert(
-            id,
-            Grant {
-                digest,
-                active: true,
-                stream: Default::default(),
-                until: now + Duration::from_secs(SESSION.into()),
-            },
-        );
+        let grant = self.grants.get_mut(&id).ok_or(DENIED)?;
+        grant.digest = digest;
+        grant.active = true;
+        grant.until = now + Duration::from_secs(SESSION.into());
         Ok(AudienceSession {
             session,
             expires_in_seconds: SESSION,
@@ -108,13 +104,19 @@ impl Rooms {
             .route("/api/v1/guest/{room}/snapshot", any(snapshot))
             .route_layer(middleware::from_fn_with_state(self.clone(), guest_guard))
             .with_state(self)
+            .merge(guest_files())
     }
 }
 
 pub(super) fn admin(rooms: Rooms) -> Router {
     Router::new()
         .route("/api/v1/combats/{fight}/rooms", any(create))
+        .route("/api/v1/combats/{fight}/lobby", axum::routing::get(lobby))
         .route("/api/v1/saved-rooms/{room}/invitations", any(invite))
+        .route(
+            "/api/v1/saved-rooms/{room}/members/{member}/reveal",
+            any(reveal),
+        )
         .route("/api/v1/saved-rooms/{room}/members/{member}", any(revoke))
         .route("/api/v1/saved-rooms/{room}", any(close))
         .with_state(rooms)
@@ -176,7 +178,11 @@ async fn create(
             grants: HashMap::new(),
         },
     );
-    Ok(Json(SavedRoom { room_id }))
+    Ok(Json(SavedRoom {
+        room_id,
+        guest_port: state.port,
+        members: vec![],
+    }))
 }
 
 async fn invite(
@@ -187,6 +193,49 @@ async fn invite(
     let spec: InviteSpec = walks::input(req, 256 * 1024)
         .await
         .map_err(|_| Status::BAD_REQUEST)?;
+    let full = validate(&state, id, &spec).await?;
+    let mut registry = state.registry.lock().await;
+    let room = registry.rooms.get_mut(&id).ok_or(DENIED)?;
+    let now = Instant::now();
+    room.prune(now);
+    let member_id = Uuid::new_v4();
+    room.permissions
+        .set_member(room.dm, member_id, spec.role, &spec.owned, &full)
+        .map_err(|_| Status::CONFLICT)?;
+    room.permissions
+        .reveal(room.dm, member_id, reveal_set(&spec))
+        .map_err(|_| DENIED)?;
+    let (invite, digest) = issue();
+    room.grants.insert(
+        member_id,
+        Grant {
+            digest,
+            active: false,
+            spec,
+            stream: Default::default(),
+            until: now + Duration::from_secs(INVITE.into()),
+        },
+    );
+    Ok(Json(RoomInvitation {
+        member_id,
+        invite,
+        expires_in_seconds: INVITE,
+    }))
+}
+
+fn reveal_set(spec: &InviteSpec) -> Reveal {
+    Reveal::new(
+        spec.cells.iter().copied(),
+        spec.objects.iter().copied(),
+        spec.tokens.iter().copied(),
+    )
+}
+
+async fn validate(
+    state: &Rooms,
+    id: Uuid,
+    spec: &InviteSpec,
+) -> Result<protocol::combat::CombatView, Denial> {
     let fight = state
         .registry
         .lock()
@@ -230,36 +279,62 @@ async fn invite(
     {
         return Err(Status::BAD_REQUEST);
     }
+    Ok(full)
+}
+
+async fn reveal(
+    State(state): State<Rooms>,
+    Path((id, member)): Path<(Uuid, Uuid)>,
+    req: Request,
+) -> Result<Status, Denial> {
+    let spec: InviteSpec = walks::input(req, 256 * 1024)
+        .await
+        .map_err(|_| Status::BAD_REQUEST)?;
+    validate(&state, id, &spec).await?;
     let mut registry = state.registry.lock().await;
     let room = registry.rooms.get_mut(&id).ok_or(DENIED)?;
-    let now = Instant::now();
-    room.prune(now);
-    let member_id = Uuid::new_v4();
+    room.prune(Instant::now());
+    let prior = room
+        .grants
+        .get_mut(&member)
+        .map(|g| &mut g.spec)
+        .ok_or(DENIED)?;
+    if prior.role != spec.role || prior.owned != spec.owned {
+        return Err(Status::CONFLICT);
+    }
     room.permissions
-        .set_member(room.dm, member_id, spec.role, &spec.owned, &full)
-        .map_err(|_| Status::CONFLICT)?;
-    room.permissions
-        .reveal(
-            room.dm,
-            member_id,
-            Reveal::new(spec.cells, spec.objects, spec.tokens),
-        )
+        .reveal(room.dm, member, reveal_set(&spec))
         .map_err(|_| DENIED)?;
-    let (invite, digest) = issue();
-    room.grants.insert(
-        member_id,
-        Grant {
-            digest,
-            active: false,
-            stream: Default::default(),
-            until: now + Duration::from_secs(INVITE.into()),
-        },
-    );
-    Ok(Json(RoomInvitation {
-        member_id,
-        invite,
-        expires_in_seconds: INVITE,
-    }))
+    *prior = spec;
+    Ok(Status::NO_CONTENT)
+}
+
+async fn lobby(State(state): State<Rooms>, Path(fight): Path<Uuid>) -> Json<Vec<SavedRoom>> {
+    let mut registry = state.registry.lock().await;
+    let mut result = Vec::new();
+    for (&room_id, room) in &mut registry.rooms {
+        if room.fight.0 != fight {
+            continue;
+        }
+        room.prune(Instant::now());
+        let mut members = room
+            .grants
+            .iter()
+            .map(|(&member_id, grant)| RoomMember {
+                member_id,
+                active: grant.active,
+                spec: grant.spec.clone(),
+            })
+            .collect::<Vec<_>>();
+        members.sort_by_key(|m| m.member_id);
+        result.push(SavedRoom {
+            room_id,
+            guest_port: state.port,
+            members,
+        });
+    }
+    result.sort_by_key(|r| r.room_id);
+    Json(result)
 }
 
 async fn revoke(
@@ -359,11 +434,75 @@ fn guest_origin(req: &Request, port: u16) -> bool {
         let mut it = req.headers().get_all(name).iter();
         it.next().is_some_and(|h| h == value) && it.next().is_none()
     };
+    // Chromium can omit Fetch Metadata on WebSocket upgrades. Require
+    // the exact guest Origin and Host even when that header is absent.
+    let socket = req.method() == Method::GET
+        && req.uri().path().ends_with("/ws")
+        && matches("upgrade", "websocket")
+        && matches("origin", &format!("http://{host}"))
+        && (!req.headers().contains_key("sec-fetch-site")
+            || matches("sec-fetch-site", "same-site"));
     req.uri().query().is_none()
         && matches("host", &host)
-        && matches("sec-fetch-site", "same-origin")
+        && (matches("sec-fetch-site", "same-origin") || socket)
         && (matches("origin", &format!("http://{host}"))
             || (req.method() == Method::GET && !req.headers().contains_key(header::ORIGIN)))
+}
+
+// Serve a fixed guest-only build. Never resolve arbitrary paths from requests.
+fn guest_files() -> Router {
+    let mut router = Router::new();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/web/dist/guest");
+    let files = [
+        ("guest.html", "text/html; charset=utf-8"),
+        ("guest.js", "text/javascript"),
+        ("guest.css", "text/css"),
+    ];
+    for file in [
+        "dungeon_floor_stone",
+        "dungeon_wall_intact",
+        "dungeon_wall_broken",
+        "dungeon_door_closed",
+        "dungeon_door_open",
+        "dungeon_stairs_up",
+        "dungeon_crate",
+        "token_base_generic",
+    ] {
+        let path = format!("assets/starter-kit/{file}.glb");
+        if let Ok(bytes) = std::fs::read(root.join(&path)) {
+            router = static_route(router, &format!("/{path}"), "model/gltf-binary", bytes);
+        }
+    }
+    for (path, mime) in files {
+        if let Ok(bytes) = std::fs::read(root.join(path)) {
+            let url = if path == "guest.html" {
+                "/".to_string()
+            } else {
+                format!("/{path}")
+            };
+            router = static_route(router, &url, mime, bytes);
+        }
+    }
+    router
+}
+
+fn static_route(router: Router, path: &str, mime: &'static str, bytes: Vec<u8>) -> Router {
+    let body = axum::body::Bytes::from(bytes);
+    let policy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'";
+    router.route(
+        path,
+        axum::routing::get(move || async move {
+            let headers = [
+                (header::CONTENT_TYPE, mime),
+                (header::CACHE_CONTROL, "no-store"),
+                (
+                    header::HeaderName::from_static("content-security-policy"),
+                    policy,
+                ),
+            ];
+            (headers, body)
+        }),
+    )
 }
 
 #[cfg(test)]
@@ -384,6 +523,13 @@ mod tests {
                 Uuid::new_v4(),
                 Grant {
                     active: false,
+                    spec: InviteSpec {
+                        role: AudienceRole::Spectator,
+                        owned: vec![],
+                        cells: vec![],
+                        objects: vec![],
+                        tokens: vec![],
+                    },
                     stream: Default::default(),
                     digest,
                     until: now + Duration::from_secs(1),
@@ -399,6 +545,22 @@ mod tests {
         assert!(room
             .lookup(&session, true, now + Duration::from_secs(SESSION.into()))
             .is_err());
+    }
+
+    #[test]
+    fn websocket_requires_exact_guest_origin_without_fetch_metadata() {
+        for (origin, allowed) in [
+            ("http://127.0.0.1:3012", true),
+            ("http://127.0.0.1:5173", false),
+        ] {
+            let request = Request::get("/api/v1/guest/room/ws")
+                .header("host", "127.0.0.1:3012")
+                .header("origin", origin)
+                .header("upgrade", "websocket")
+                .body(axum::body::Body::empty())
+                .unwrap();
+            assert_eq!(guest_origin(&request, 3012), allowed);
+        }
     }
 
     #[tokio::test]

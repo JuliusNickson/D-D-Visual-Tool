@@ -40,7 +40,7 @@ function requestWithKey(key: string) {
       response = await fetch(url, { method, headers, cache: 'no-store', redirect: 'error', mode: 'same-origin', credentials: 'omit',
         body: document && JSON.stringify(document) })
     } catch { throw new LibraryFailure(0, 'Cannot reach the local library. Check the API and try again.') }
-    if (method === 'DELETE' && response.status === 204) return null
+    if (response.status === 204) return null
     const data: unknown = await response.json().catch(() => null)
     if (!response.ok) {
       const message = record(data) && typeof data.message === 'string' ? data.message :

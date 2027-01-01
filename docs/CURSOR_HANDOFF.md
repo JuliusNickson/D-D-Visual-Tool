@@ -2,11 +2,11 @@
 
 Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as a regression test.
 
-## M8.4 — lobby, guest screens and reconnect
+## M8 — five-player acceptance
 
-Read [M8.3](M8_MULTIPLAYER.md#m83--live-snapshots-and-player-turns). Start with DM room management, reveal and invitations, then a guest-only entry point served on the guest origin. Keep guest code independent of editor-session calls. Use the generated GuestSubscribe, GuestUpdate and GuestIntent contracts. Validate sparse views before rendering. Keep secrets in memory. On reconnect disable pending controls, replace the view from the new socket, ignore old frames and retain exact request bodies for ambiguous retries. Guest writes are limited to spending resources and ending turns. Keep movement and doors with the DM. Preserve manual DM refresh and add live refresh for an open shared fight.
+Start with the [local instructions](M8_MULTIPLAYER.md#m84--local-lobby-and-guest-table) and extend [the independent browser test](../apps/web/tests/multiplayer.spec.ts). Use one DM and five simultaneous player contexts with distinct PCs on supported cells. Play through a round, interrupt one socket and confirm recovery without duplicate commands. Check hidden DM edits produce no guest frames. Reopen the saved fight, verify ownership and revocation, then restart with fresh invitations and confirm persistence. Record failures and fixes in PROJECT_STATUS.md before M9.
 
-Test the DM, player and spectator in independent browser contexts, including lost replies, hidden edits, revoked access and a five-player encounter. Keep both existing demo modes and defer animations.
+Keep credentials in memory, manual DM refresh, server-filtered views, separate guest origin and both demo modes. Movement and doors remain DM-only. Defer animation.
 
 ## M7 — interactive terrain
 
