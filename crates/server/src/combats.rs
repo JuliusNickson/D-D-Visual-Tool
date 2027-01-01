@@ -124,7 +124,7 @@ pub(crate) fn wire_kind(kind: DamageKind) -> protocol::profile::DamageKind {
 }
 
 impl Sources {
-    fn build(&self, saved: Option<(i32, Snapshot)>) -> Result<Combat, Error> {
+    pub(crate) fn build(&self, saved: Option<(i32, Snapshot)>) -> Result<Combat, Error> {
         let bad = StoreError::Unsupported;
         if self.map.revision < 1 || !(1..=MAX_COMBATANTS).contains(&self.roster.len()) {
             return Err(bad.into());

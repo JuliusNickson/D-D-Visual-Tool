@@ -32,7 +32,7 @@ fn down_status(decision: Decision) -> DownStatus {
     }
 }
 
-fn view(saved: Saved) -> CombatView {
+pub(crate) fn view(saved: Saved) -> CombatView {
     let Saved {
         id,
         combat,

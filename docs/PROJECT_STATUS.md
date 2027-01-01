@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) complete · [M8.1 permission foundation](M8_MULTIPLAYER.md#m81--roles-ownership-and-visibility) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen. Use [Ruler & areas](M6_TARGETING.md#m63-ruler-and-areas) to measure a creature or preview an area before choosing recipients.
 
@@ -280,6 +280,12 @@ The end-to-end check used four API processes with the same PostgreSQL database. 
 
 Local verification included 261 web unit tests and 12 Chromium tests covering saved doors, targeting and terrain. The linked bridge test checks the final hit sends exactly one command and the log still identifies the collapse after reload.
 
+## M8.1 — permission and projection foundation
+
+The [multiplayer specification](M8_MULTIPLAYER.md) records the invitation decision, room membership, exclusive ownership, manual reveal and role matrix. Rust has a separate allowlisted audience DTO, tests the same fight for DM, player and spectator, and checks ownership before prospective commands. Enemies and hidden geometry are excluded from unauthorized payloads; hidden changes do not expose a global revision. No route, migration, new dependency or production authentication is introduced. M7 visuals remain static by request.
+
+Local checks passed: Rust formatting and Clippy, 146 workspace tests (including seven new permission/projection tests), 14 PostgreSQL 16 tests (including the saved-fight audience and local-route denial test), web lint, type checking, 261 web unit tests and production build. Browser tests were not rerun locally because no runtime UI changed.
+
 ## Next task
 
-**M8.1 — multiplayer permissions and filtered views.** Follow the [M8 plan](DEVELOPMENT_PLAN.md#m8--complete-multiplayer-weeks-1314) and [Cursor handoff](CURSOR_HANDOFF.md). Choose the authentication approach, define room membership and token ownership, then test a single fight projected for a DM, a player and a read-only spectator. Check hidden data in snapshots, events, history, errors and asset references before exposing saved fights to network clients. The full M8 gate requires one DM and five players plus reconnect recovery.
+**M8.2 — invitation/session lifecycle and guarded read-only saved room access.** Follow [M8](M8_MULTIPLAYER.md#invitation-decision) and the [Cursor handoff](CURSOR_HANDOFF.md). Use expiring scoped invitations with no external account for the prototype. Keep the local DM and demo modes independent. Do not expose private history, targeting, errors or assets; design per-audience sequences and safe movement before adding writes. The full M8 gate remains one DM and five players with reconnect.

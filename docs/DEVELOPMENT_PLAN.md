@@ -156,7 +156,7 @@ Gate: opening a door enables crossing and visibility; breaking bridge removes su
 
 ## M8 — complete multiplayer (weeks 13–14)
 
-Start M8.1 by defining membership, ownership and a visibility matrix. Test separate DM, player and spectator projections of one saved fight before connecting clients. Keep the local DM workflow and live movement demo independently runnable.
+[M8.1 — permission and projection foundation](M8_MULTIPLAYER.md#m81--roles-ownership-and-visibility) is implemented. The user chose expiring room invitations with no external account for the prototype. Continue with [M8.2 — invitation/session lifecycle and guarded read-only room access](M8_MULTIPLAYER.md#invitation-decision). Follow the [remaining M8 sequence](M8_MULTIPLAYER.md#remaining-m8-sequence). Keep the local DM workflow and live movement demo independently runnable. Destruction animation is deferred.
 
 A: production auth choice, invite/membership, scoped permissions, snapshot/revision/idempotency recovery, role-specific history/asset access; WebSocket origin and size/rate limits. Integration/security tests.
 B: lobby and invite UX, player and DM layouts, party visibility, manual fog reveal, spectator display, reconnection and error handling.
