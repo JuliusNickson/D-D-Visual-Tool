@@ -163,3 +163,7 @@ export type InviteSpec = { role: AudienceRole, owned: Array<CombatantId>, cells:
 export type RoomInvitation = { memberId: string, invite: string, expiresInSeconds: number, };
 export type RedeemInvitation = { invite: string, };
 export type AudienceSession = { session: string, expiresInSeconds: number, };
+export type GuestSubscribe = { session: string, };
+export type GuestUpdate = { sequence: number, view: AudienceCombatView, };
+export type GuestAction = { "kind": "spend", combatantId: CombatantId, resource: CombatResource, } | { "kind": "endTurn", combatantId: CombatantId, };
+export type GuestIntent = { requestId: string, expectedSequence: number, command: GuestAction, };

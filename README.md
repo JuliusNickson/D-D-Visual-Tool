@@ -239,7 +239,7 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 | scripts/blender/generate_starter_kit.py | Example generator for modular GLB assets |
 | scripts/blender/validate_kit.py | GLB container and manifest checks |
 
-This local prototype supports map authoring, saved combat run by one local DM and a separate movement demo. The optional [M8.2 guest API](docs/M8_MULTIPLAYER.md#m82--guest-api) supports expiring invitations and read-only filtered snapshots on a separate loopback port. The lobby and player screens are pending. It contains no production user authentication, copyrighted rulebook text, or third-party game assets. The demo is intended for local use only.
+This local prototype supports map authoring, saved combat run by one local DM and a separate movement demo. The optional [M8.3 guest API](docs/M8_MULTIPLAYER.md#m83--live-snapshots-and-player-turns) supports expiring invitations, live filtered snapshots and player resource/turn commands on a separate loopback port. The lobby and player screens are pending. It contains no production user authentication, copyrighted rulebook text, or third-party game assets. The demo is intended for local use only.
 
 ## Start a Cursor session
 

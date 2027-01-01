@@ -81,6 +81,10 @@ pub(crate) fn declarations() -> String {
         RoomInvitation::decl(),
         RedeemInvitation::decl(),
         AudienceSession::decl(),
+        GuestSubscribe::decl(),
+        GuestUpdate::decl(),
+        GuestAction::decl(),
+        GuestIntent::decl(),
     ]
     .iter()
     .map(|decl| format!("export {decl}\n"))
@@ -122,4 +126,42 @@ pub struct RedeemInvitation {
 pub struct AudienceSession {
     pub session: String,
     pub expires_in_seconds: u32,
+}
+
+#[derive(Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct GuestSubscribe {
+    pub session: String,
+}
+
+#[derive(Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct GuestUpdate {
+    pub sequence: u32,
+    pub view: AudienceCombatView,
+}
+
+#[derive(Serialize, Deserialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum GuestAction {
+    Spend {
+        combatant_id: CombatantId,
+        resource: crate::combat::CombatResource,
+    },
+    EndTurn {
+        combatant_id: CombatantId,
+    },
+}
+
+#[derive(Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GuestIntent {
+    pub request_id: uuid::Uuid,
+    pub expected_sequence: u32,
+    pub command: GuestAction,
 }

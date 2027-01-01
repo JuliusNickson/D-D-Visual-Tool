@@ -1,6 +1,6 @@
 # M8 — saved multiplayer fights
 
-M8.2 adds an opt-in loopback guest API to the M8.1 permission layer. Do not mount the local editor router on a public origin. The M1 live demo still uses public sample data; it is not an authenticated room.
+M8.3 adds live updates and scoped commands to the opt-in loopback guest API. Do not mount the local editor router on a public origin. The M1 live demo still uses public sample data; it is not an authenticated room.
 
 ## M8.1 — roles, ownership and visibility
 
@@ -47,18 +47,37 @@ InviteSpec requires role (player or spectator), owned (combatant IDs), cells (x/
 | POST /api/v1/guest/{room}/join | RedeemInvitation JSON containing only invite. Returns AudienceSession with session and expiresInSeconds. |
 | GET /api/v1/guest/{room}/snapshot | Send Authorization: Bearer followed by a space and the session. Returns the latest AudienceCombatView. |
 
-Use the guest listener directly with the exact Host (127.0.0.1:3012 in this example), Sec-Fetch-Site set to same-origin and Origin set to http://127.0.0.1:3012. A GET may omit Origin. For POST use application/json. Guest requests reject query strings. Keep credentials in memory, out of URLs, storage and logs. Missing, expired, mismatched or revoked credentials return a generic 404. The guest listener has no editor, history, command, asset or demo routes. Snapshot reads check the session both before and after loading the saved fight. A fresh GET with a valid session recovers the latest view.
+Use the guest listener directly with the exact Host (127.0.0.1:3012 in this example), Sec-Fetch-Site set to same-origin and Origin set to http://127.0.0.1:3012. A GET may omit Origin. For POST use application/json. Guest requests reject query strings. Keep credentials in memory, out of URLs, storage and logs. Missing, expired, mismatched or revoked credentials return a generic 404. The guest listener excludes editor, history, asset and demo routes. M8.3 adds the limited command route below. Snapshot reads check the session both before and after loading the saved fight. A fresh GET with a valid session recovers the latest view.
 
 Prototype limits are 16 process-local rooms with 16 pending or active audience members each, 15-minute single-use invitations and eight-hour sessions from redemption. Restart clears rooms and credentials. Expired grants release their slots on the next invitation. The server stores SHA-256 verifiers and atomically replaces the invite verifier on redemption. Concurrent redemption succeeds once. A lost join response requires revocation and a new invitation. JSON body limits are 256 KiB for invite settings and 512 bytes for redemption. The listener shares 240 valid-origin requests per 60-second window across all guests and returns 429 when exhausted. It is intended for manual refresh during this step.
 
 Run `cargo test --locked -p server --test library multiplayer:: -- --ignored` with an isolated PostgreSQL DATABASE_URL for the end-to-end HTTP router exercise. The tests use in-process routers and a real saved fight. No internet deployment or browser session is required.
 
+## M8.3 — live snapshots and player turns
+
+Use the same separate guest origin and session as M8.2. The browser UI comes in M8.4.
+
+1. Open `/api/v1/guest/{room}/ws` on the guest listener. The server requires an exact Origin, Host and same-origin fetch metadata. Send one JSON text frame matching GuestSubscribe with only the session within five seconds. Never put a credential in the URL. Further client frames end the subscription. The listener caps inbound frames/messages at 512 bytes and concurrent sockets at 32.
+2. The first GuestUpdate is a complete filtered replacement with sequence and view. Rust checks the latest saved fight each second and only sends a new frame for changed audience JSON. Multiple intervening edits can coalesce. Each membership has its own sequence, starting at 1 and shared across its connections. Hidden-only changes leave it unchanged. The sequence cannot be used as a DM revision.
+3. On disconnect disable writes, discard callbacks from old sockets and reconnect with the same valid session. Replace the full view even on a sequence gap. A reconnect can return the same sequence. Clear cached state on membership changes. Revocation, closure and expiry end the subscription on refresh. The old HTTP snapshot still works for read-only inspection.
+4. After receiving a frame, POST a GuestIntent to `/api/v1/guest/{room}/commands` with the same bearer header as snapshot, a new requestId UUID and expectedSequence from the last update. Only an owned visible PC may spend an action, bonus action or reaction, or end a turn. The combat rules still decide turn legality. Movement and doors remain DM-operated until hidden blockers and locks can be handled safely. No guest history, dice, damage, targeting or terrain commands.
+
+Example body with illustrative IDs
+
+```json
+{"requestId":"85c36e7b-270e-4881-9ad0-f315a9fc01e0","expectedSequence":2,"command":{"kind":"spend","combatantId":"7337ae63-262e-4c65-9497-1af889466bce","resource":"reaction"}}
+```
+
+The request limit is 1 KiB. A 204 acknowledges acceptance or an identical accepted retry. Wait for the stream to update resources. A generic 409 calls for refresh and user review. A 404 denies an unavailable session, unauthorized action or malformed input. The shared rate limit returns 429. A missing reply or timeout can follow a commit. Reconnect and retry only the exact original body with the same request ID and sequence while still authorized. Never generate another ID for that retry.
+
+DM and guest mutations lock the same PostgreSQL row. The command handler checks membership again under the registry lock, validates ownership and compares the latest visible snapshot with the member sequence. The event uses a request key scoped to room and member. The private payload records room, member and original expected sequence under guest. The existing actor column identifies the local operator and the DM history response retains its existing shape. Replays compare action and origin before acknowledging. No private event data or global revision is returned. This prototype holds the registry lock through the write and polls the database per socket. Profile both before remote hosting.
+
 ## Remaining M8 sequence
 
 1. M8.1 (complete) — internal permission precheck, audience DTOs, role-specific projection and tests, authentication decision.
 2. M8.2 (complete) — invite/session lifecycle and guarded read-only saved room access; no player writes yet.
-3. M8.3 (next) — revisioned commands, filtered updates and reconnect/retry recovery with non-leaking validation.
-4. M8.4 — lobby, DM reveal/ownership controls, player/spectator view and browser verification.
+3. M8.3 (complete) — revisioned commands, filtered updates and reconnect/retry recovery with non-leaking validation.
+4. M8.4 (next) — lobby, DM reveal/ownership controls, player/spectator view and browser verification.
 5. M8 gate — one DM and five players on the same room, separate browser contexts, interruptions, reconnect, no hidden data leaks, save/resume.
 
 Destruction animation is deferred. Keep the existing static broken models and debris; do not expand terrain or art scope during M8.

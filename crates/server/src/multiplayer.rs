@@ -175,7 +175,7 @@ impl RoomPermissions {
         actor == self.dm && fight == self.fight
     }
 
-    fn project(&self, actor: Uuid, full: CombatView) -> Result<Projection, Denied> {
+    pub(crate) fn project(&self, actor: Uuid, full: CombatView) -> Result<Projection, Denied> {
         if full.id.0 != self.fight {
             return Err(Denied);
         }

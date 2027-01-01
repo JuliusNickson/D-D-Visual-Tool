@@ -102,7 +102,11 @@ DM: edit terrain, spawn, reveal, override and resolve combat. Player: assigned t
 
 ### M8.1 internal permission boundary
 
-[RoomPermissions](../crates/server/src/multiplayer.rs) binds trusted actor IDs to one saved fight. Its separate audience projection omits private terrain, source documents, exact unowned resources, hidden tokens, condition details, audit data and global revision. Read the [role matrix and invitation plan](M8_MULTIPLAYER.md). The [M8.2 guest API](M8_MULTIPLAYER.md#m82--guest-api) exposes only invitation redemption and filtered reads on a separate opt-in loopback listener. Room management uses the local editor guard. The in-memory registry serializes invitation exchange and revocation and rechecks access after PostgreSQL reads. A player command precheck alone cannot authorize a mutation. Future room writers must resolve sessions, check membership atomically, and prevent hidden-obstacle oracles before executing or returning details.
+[RoomPermissions](../crates/server/src/multiplayer.rs) binds trusted actor IDs to one saved fight. Its separate audience projection omits private terrain, source documents, exact unowned resources, hidden tokens, condition details, audit data and global revision. Read the [role matrix and invitation plan](M8_MULTIPLAYER.md). The [M8.2 guest API](M8_MULTIPLAYER.md#m82--guest-api) initially exposed invitation redemption and filtered reads on a separate opt-in loopback listener. Room management uses the local editor guard. The in-memory registry serializes invitation exchange and revocation and rechecks access after PostgreSQL reads. A player command precheck alone cannot authorize a mutation. Future room writers must resolve sessions, check membership atomically, and prevent hidden-obstacle oracles before executing or returning details.
+
+### M8.3 guest synchronization
+
+The [guest stream](M8_MULTIPLAYER.md#m83--live-snapshots-and-player-turns) refreshes per-member snapshots once a second. Room-scoped player spends and end-turn commands share the DM row lock and audit transaction. Recheck membership before applying commands or returning updates. Preserve the separate identity, visibility and retry checks when extending commands.
 
 ## 8. Frontend
 
