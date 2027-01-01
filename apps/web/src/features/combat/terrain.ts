@@ -4,7 +4,7 @@ import { portable } from '../maps/drafts'
 import { sideNames } from './doors'
 
 const MAX_CHANGED = 128
-const MAX_COLLAPSED = 256
+export const MAX_COLLAPSED = 256
 const bad = () => new Error('Invalid combat terrain.')
 
 /** Check what the fight destroyed against the map that is left. `checkedRoster` checks who lost a floor. */

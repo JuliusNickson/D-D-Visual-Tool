@@ -144,6 +144,10 @@ The [combat aggregate](../crates/combat-core/src/skirmish/combat/doors.rs) owns 
 
 The aggregate also owns [broken objects and collapsed squares](../crates/combat-core/src/skirmish/combat/breakage.rs). The version 1 snapshot stores up to 128 changed objects and 256 squares inside the same budget. Restoring replays them over the captured map and rejects a save that does not match the result. A creature may lack a floor only over a collapsed square. The DM projection removes what was lost from its copy of the map and lists it under `terrain`.
 
+### M7.4 terrain controls
+
+The [destruction panel](M7_TERRAIN.md#m74-destruction-controls) previews a selection against a single confirmed combat revision. The local preview never changes the map or movement graph. A newer revision discards the selection. Only the server can commit the collapse, decide which creatures lost support and accept their landings. Instanced marks and debris belong to the renderer and never intercept movement or targeting.
+
 ## 10. Testing and deployment
 The [M1 acceptance record](CURSOR_HANDOFF.md) separates browser, client state and Rust socket checks. CI runs the preview tests. The live browser suite requires a fresh API and `VTT_EXPECT_API=1`. Follow the [development plan](DEVELOPMENT_PLAN.md) for M2 map editing and later milestones.
 

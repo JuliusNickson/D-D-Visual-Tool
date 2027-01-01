@@ -17,13 +17,17 @@ const steps: Record<MapEdge['side'], [number, number]> = {
   positiveX: [1, 0], negativeX: [-1, 0], positiveY: [0, 1], negativeY: [0, -1],
 }
 
+export function edgeCells({ at, side }: MapEdge): [MapCell, MapCell] {
+  const [dx, dy] = steps[side]
+  return [at, { ...at, x: at.x + dx, y: at.y + dy }]
+}
+
 export function doorsOf({ document, lockedDoors }: Pick<CombatView, 'document' | 'lockedDoors'>): Door[] {
   const locked = new Set(lockedDoors)
   return document.mapData.edges.filter(e => e.kind === 'door').map(edge => {
-    const { at, side, id } = edge
-    const [dx, dy] = steps[side]
+    const { id } = edge
     return { id, edge, state: locked.has(id) ? 'locked' : edge.state === 'open' ? 'open' : 'closed',
-      squares: [at, { ...at, x: at.x + dx, y: at.y + dy }] }
+      squares: edgeCells(edge) }
   })
 }
 

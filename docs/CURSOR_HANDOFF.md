@@ -4,17 +4,15 @@ Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs bef
 
 ## M7 — interactive terrain
 
-The [door panel](../apps/web/src/features/combat/DoorPanel.tsx) and [overlay](../apps/web/src/features/combat/DoorOverlay.tsx) follow the [M7.2 behavior](M7_TERRAIN.md#m72-door-controls). [Door helpers](../apps/web/src/features/combat/doors.ts) only explain what the server would refuse. Rust decides. Door targets are the one overlay object that opts in to [picking](../apps/web/src/engine/picking.ts). Keep a creature's `useDoor` separate from the DM's `setDoor`, and preserve the [browser tests](../apps/web/tests/doors.spec.ts) for phone width, map picking and stale tabs. M7.4 adds controls for the [M7.3 commands](M7_TERRAIN.md#m73-breakable-objects-and-floors). [Terrain checks](../apps/web/src/features/combat/terrain.ts) already validate `terrain`, and the log describes every command.
+The [door panel](../apps/web/src/features/combat/DoorPanel.tsx) and [overlay](../apps/web/src/features/combat/DoorOverlay.tsx) follow the [M7.2 behavior](M7_TERRAIN.md#m72-door-controls). [Door helpers](../apps/web/src/features/combat/doors.ts) only explain what the server would refuse. Rust decides. Door targets are the one overlay object that opts in to [picking](../apps/web/src/engine/picking.ts). Keep a creature's `useDoor` separate from the DM's `setDoor`, and preserve the [browser tests](../apps/web/tests/doors.spec.ts) for phone width, map picking and stale tabs. The [destruction controls](M7_TERRAIN.md#m74-destruction-controls) preview consequences locally. Only confirmed terrain changes the board. Preserve the [browser tests](../apps/web/tests/terrain.spec.ts) for phone width, stacked floors, keyboard selection and stale revisions.
+
+Next is M7.5. Coordinate with Codex on a bounded trigger for breaking a support and dropping a set of floor squares. Reuse the preview and show the consequences before confirmation. Rust must validate and apply the full change atomically. Do not send a second collapse from a browser effect.
 
 ## M6 — targeting and effects
 
 The [ruler and area preview](M6_TARGETING.md#m63-ruler-and-areas) use the generated contract and the captured abilities. Keep [preview queries](../apps/web/src/features/combat/useTargeting.ts) scoped to the fight, revision and request. Render the server cells and keep target overrides local. Preserve keyboard aiming, the floor filter, a separate damage confirmation and the [stacked tavern test](../apps/web/tests/targeting.spec.ts).
 
 [Condition controls](../apps/web/src/features/combat/ConditionControls.tsx) use confirmed IDs and countdowns. Preserve the [expiry and concentration tests](../apps/web/tests/targeting.spec.ts) and the same-revision combat log. Keep the HP editor and condition editor keys distinct.
-
-## M7 — interactive terrain
-
-Start with a door in a saved fight. Codex owns changes to Rust, persistence and the generated contract. Cursor can inspect the map editor’s door models and plan a DM interaction control. Bind it to confirmed encounter state once the contract is available. Keep map editing, practice and combat separate. Test opening and closing on both floors, checking visibility, walkability and stale responses. Preserve the immutable template. Bridge collapse and fall prompts follow the door test.
 
 ## M5 — initiative and combat
 
