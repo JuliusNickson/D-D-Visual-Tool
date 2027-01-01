@@ -39,7 +39,7 @@ function Prepare() {
     }} />
 }
 
-function Saved({ id }: { id: string }) {
+function Saved({ id, debug = false }: { id: string; debug?: boolean }) {
   const client = useQueryClient()
   const key = ['combat', id]
   const [message, setMessage] = useState('')
@@ -52,10 +52,12 @@ function Saved({ id }: { id: string }) {
   } })
   const view = state.data
   useEffect(() => {
-    if (view) {
-      try { localStorage.setItem(shortcut, view.id) } catch { /* The URL still reopens combat. */ }
-    }
-  }, [view])
+    if (!view) return
+    try {
+      if (debug) sessionStorage.setItem('vtt.debugFight', view.id)
+      else localStorage.setItem(shortcut, view.id)
+    } catch { /* The URL still reopens the fight. */ }
+  }, [view, debug])
 
   const write = useMutation({
     retry: false, networkMode: 'always',
@@ -88,11 +90,11 @@ function Saved({ id }: { id: string }) {
     {state.isPending ? <p role="status">Opening saved combat…</p> : <>
       <p role="alert">{state.error?.message}</p>
       <div className="walk-actions"><button disabled={busy} onClick={refresh}>Reconnect</button>
-        <Link to="/battlefield/combat">New combat</Link></div>
+        <Link to={debug ? '/battlefield/debug' : '/battlefield/combat'}>{debug ? 'New debug fight' : 'New combat'}</Link></div>
     </>}
   </div>
   const error = state.error ? 'Updates paused. Reconnect to check the latest turn. ' + state.error.message : message
-  return <Turns view={view} busy={busy} error={error} refresh={refresh} offline={state.isError}
+  return <Turns view={view} busy={busy} error={error} refresh={refresh} offline={state.isError} debug={debug}
     last={last?.revision === view.revision ? last : null}
     send={action => {
       if (!busy && !state.isError) {
@@ -102,7 +104,7 @@ function Saved({ id }: { id: string }) {
     }} />
 }
 
-export default function Combat() {
+export default function Combat({ debug = false }: { debug?: boolean }) {
   const { id } = useParams()
-  return id ? <Saved key={id} id={id} /> : <Prepare />
+  return id ? <Saved key={id} id={id} debug={debug} /> : <Prepare />
 }

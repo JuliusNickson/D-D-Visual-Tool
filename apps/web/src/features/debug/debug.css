@@ -1,0 +1,19 @@
+.debug-setup ul { margin: 12px 0 16px; padding-left: 1.2em; display: grid; gap: 6px; }
+.debug-setup .walk-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.debug-setup .walk-actions button { padding: 10px 12px; border: 1px solid #526253; border-radius: 5px; background: #303e37; }
+.debug-setup .walk-actions button.gold { background: #dbbd82; color: #17221d; font-weight: 700; }
+.debug-setup a { color: #ecd5a5; }
+.debug-panel { margin-top: 16px; padding: 14px; border: 1px solid #425348; border-radius: 9px; background: #1c2622; display: grid; gap: 12px; }
+.debug-panel h2 { font: 21px Georgia, serif; color: #f1e5ca; margin: 0; }
+.debug-panel dl { display: grid; gap: 8px; margin: 0; }
+.debug-panel dl > div { display: grid; gap: 2px; }
+.debug-panel dt { color: #d6b77a; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.debug-panel dd { margin: 0; }
+.debug-panel .walk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.debug-group { display: grid; gap: 8px; }
+.debug-group h3 { margin: 0; font: 16px Georgia, serif; color: #f1e5ca; }
+.debug-door { display: flex; flex-wrap: wrap; gap: 8px; }
+.debug-panel pre { margin: 8px 0 0; padding: 10px; overflow: auto; max-height: 240px; background: #151b19; border-radius: 5px; font-size: 12px; }
+@media (max-width: 730px) {
+  .debug-panel button { min-height: 44px; }
+}

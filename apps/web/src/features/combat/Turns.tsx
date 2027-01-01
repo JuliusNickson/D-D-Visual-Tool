@@ -18,6 +18,8 @@ import { Dice } from './Dice'
 import { Health } from './Health'
 import { Log } from './Log'
 import { describe } from './history'
+import { DebugPanel } from '../debug/DebugPanel'
+import '../debug/debug.css'
 import { FloorPicker } from '../maps/FloorPicker'
 import { tileName } from '../maps/floors'
 import { isTavern } from '../maps/tavern'
@@ -28,7 +30,7 @@ import { levelsOf, useTileAim } from '../walks/useTileAim'
 
 const resources: [CombatResource, string][] = [['action', 'Action'], ['bonusAction', 'Bonus action'], ['reaction', 'Reaction']]
 
-export function Turns({ view, last, send, refresh, busy, offline, error }: {
+export function Turns({ view, last, send, refresh, busy, offline, error, debug = false }: {
   view: CombatView
   /** The confirmed command that produced this revision, if it came from this tab. */
   last: { command: CombatCommand; outcome?: CombatOutcome } | null
@@ -37,6 +39,8 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   busy: boolean
   offline: boolean
   error: string
+  /** Opens terrain tools and shows the confirmed-state inspector. */
+  debug?: boolean
 }) {
   const { combatants, current, order, phase, round, revision, document } = view
   const names = useMemo(() => labels(combatants), [combatants])
@@ -70,7 +74,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   const targeting = !!aim.tool
   const acting = phase === 'active' && current === selected
   const immobilized = view.conditions.some(c => c.effect.targetId === selected && stopsMovement(c.effect.kind))
-  const [terrainOpen, setTerrainOpen] = useState(false)
+  const [terrainOpen, setTerrainOpen] = useState(debug)
   const [fixtureId, setFixtureId] = useState('')
   const items = useMemo(() => standing(view), [view])
   const fixture = items.find(i => i.id === (fixtureId || door?.id)) ?? items[0]
@@ -143,7 +147,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
   return <div className="map-preview skirmish combat">
     <header>
       <div>
-        <div className="eyebrow">SAVED COMBAT · REVISION {revision}</div>
+        <div className="eyebrow">{debug ? 'DEBUG FIGHT' : 'SAVED COMBAT'} · REVISION {revision}</div>
         <h1 ref={heading} tabIndex={-1}>{document.name}</h1>
       </div>
       <div className="walk-actions">
@@ -152,7 +156,7 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
         </button>
         {busy && <small role="status">Updating…</small>}
         <button disabled={busy} onClick={refresh}>{offline ? 'Reconnect' : 'Refresh combat'}</button>
-        {!busy && <Link to="/battlefield/combat">New combat</Link>}
+        {!busy && <Link to={debug ? '/battlefield/debug' : '/battlefield/combat'}>{debug ? 'New debug fight' : 'New combat'}</Link>}
       </div>
     </header>
     <div className="combat-bar">
@@ -294,5 +298,6 @@ export function Turns({ view, last, send, refresh, busy, offline, error }: {
       </section>}
     </div>
     <Log view={view} names={say} />
+    {debug && <DebugPanel view={view} last={last} locked={locked} send={send} />}
   </div>
 }
