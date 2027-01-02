@@ -12,7 +12,7 @@ For M6 read docs/M6_TARGETING.md and ADR-030 through ADR-035. Preserve server-ba
 
 Preserve the one-command support trigger and its saved outcome. Never start a chain of writes in React.
 
-Next is the M8 five-player acceptance run in docs/PROJECT_STATUS.md. Follow docs/CURSOR_HANDOFF.md and docs/M8_MULTIPLAYER.md. Use the generated M8.3 stream and restricted command contract. Reconnect from a full filtered update. Keep editor credentials off guest screens and all secrets out of URLs. Preserve the separate origins, ownership checks, manual reveal and deferred animations.
+Next is M9 QA and playtesting in docs/PROJECT_STATUS.md. Prepare the ruined waystation and preserve five-player acceptance. Follow docs/CURSOR_HANDOFF.md and docs/M8_MULTIPLAYER.md. Use the generated M8.3 stream and restricted command contract. Reconnect from a full filtered update. Keep editor credentials off guest screens and all secrets out of URLs. Preserve the separate origins, ownership checks, manual reveal and deferred animations.
 
 Cursor owns apps/web. Codex owns crates, migrations, generated shared contracts and Blender tooling. Coordinate changes across those boundaries. Keep Rust authoritative and hidden information off unauthorized clients. Never invent wire types, credentials, asset sources or rulebook content.
 

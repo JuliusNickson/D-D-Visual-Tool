@@ -87,12 +87,30 @@ DM and guest mutations lock the same PostgreSQL row. The command handler checks 
 
 Run `VTT_EXPECT_GUEST=1 npm --prefix apps/web run test:e2e -- multiplayer.spec.ts --workers=1` with Playwright Chromium and the above server against a disposable database. Tests create saved fights. Keep this prototype on loopback. Anyone on the host can access the development editor.
 
+## Five-player acceptance
+
+Use an empty disposable PostgreSQL database and export its DATABASE_URL. Stop any editor API on port 3001 and guest listener on 3012. Leave VTT_EXPECT_GUEST and VTT_API_URL unset. Install the web dependencies and Playwright Chromium first. Run these commands from the repository root on macOS or Linux.
+
+```sh
+cargo build --locked -p server
+npm --prefix apps/web run build:guest
+VTT_M8_SERVER="$PWD/target/debug/server" npm --prefix apps/web run test:e2e -- multiplayer.spec.ts --workers=1 -g 'five players'
+```
+
+The test starts and stops its own Rust process twice. Playwright serves the editor on port 5173. The test creates a tavern, five different PCs and a hidden enemy. It leaves their saved records in the disposable database. The standard CI job skips this opt-in test.
+
+- Join five separate Chromium contexts and check each filtered stream for one correctly owned PC, no hidden enemy and no upper floor.
+- Damage the hidden enemy and count frames across more than two polling intervals. Expect no update.
+- After the server accepts an action, close that player's socket and drop the HTTP reply. Reconnect and replay the identical intent. Verify a single revision increase.
+- End all five turns, let the DM finish the hidden turn, and check round two on every player screen.
+- Reopen the DM view, revoke one player, restart Rust and compare the complete saved combat. Reinvite all five to a new room and advance initiative again.
+
 ## Remaining M8 sequence
 
 1. M8.1 (complete) — internal permission precheck, audience DTOs, role-specific projection and tests, authentication decision.
 2. M8.2 (complete) — invite/session lifecycle and guarded read-only saved room access; no player writes yet.
 3. M8.3 (complete) — revisioned commands, filtered updates and reconnect/retry recovery with non-leaking validation.
 4. M8.4 (complete) — lobby, DM reveal/ownership controls, player/spectator view and browser verification.
-5. M8 gate (next) — one DM and five players on the same room, separate browser contexts, interruptions, reconnect, no hidden data leaks, save/resume.
+5. M8 gate ([passed locally](PROJECT_STATUS.md#m8-acceptance--passed-locally-on-2027-01-02)) — one DM and five players on the same room, separate browser contexts, interruptions, reconnect, no hidden data leaks, save/resume.
 
 Destruction animation is deferred. Keep the existing static broken models and debris; do not expand terrain or art scope during M8.

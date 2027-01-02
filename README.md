@@ -217,6 +217,8 @@ try { npm --prefix apps/web run test:e2e } finally { $env:VTT_EXPECT_API = $prev
 
 Run the database browser tests separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- combat.spec.ts targeting.spec.ts doors.spec.ts terrain.spec.ts library.spec.ts floors.spec.ts geometry.spec.ts portable.spec.ts template.spec.ts encounter.spec.ts profiles.spec.ts stacked-picking.spec.ts walking-contract.spec.ts skirmish.spec.ts`. This also replaces the active practice walk. It creates and deletes test maps and profiles. It checks stale edits, independent imports, delayed saves across tabs, encounter isolation and HP changes. The [profile test](apps/web/tests/profiles.spec.ts) attaches `profile-practice.png`. The [tavern test](apps/web/tests/encounter.spec.ts) writes `tavern-comparison.png` under Playwright’s test results. A later run replaces that directory.
 
+The [five-player acceptance test](docs/M8_MULTIPLAYER.md#five-player-acceptance) starts and restarts its own API with a disposable database. Run it separately from the guest lobby test.
+
 The guest lobby test needs the [multiplayer setup](#invite-players-locally) running against a disposable database. CI skips it. In the test shell set `VTT_EXPECT_GUEST=1`, then run `npm --prefix apps/web run test:e2e -- multiplayer.spec.ts --workers=1`.
 
 See the [M1 acceptance record](docs/CURSOR_HANDOFF.md) for coverage and [project status](docs/PROJECT_STATUS.md) for results.
