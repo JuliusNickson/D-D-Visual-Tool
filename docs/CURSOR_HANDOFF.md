@@ -4,7 +4,7 @@ Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs bef
 
 ## M9 — QA and playtest
 
-Prepare the [ruined waystation](DEVELOPMENT_PLAN.md#test-encounter-ruined-waystation-original-demo) with original fixtures using the existing editor and combat workflows. Record which steps require DM adjudication. Test keyboard navigation, narrow screens, camera controls, frame rate and GPU resource use on representative devices. Track reproducible issues and keep human findings distinct from automated checks. Coordinate server profiling, invariants and backup/restore with Codex.
+The [Waystation launcher](../apps/web/src/features/combat/Waystation.tsx) and [two Playwright scenarios](../apps/web/tests/waystation.spec.ts) are implemented. Use the [playtest guide](M9_PLAYTEST.md) for the next human session. Record physical hardware, browser, input, frame timing, GPU usage, usability findings and reproducible failures. Verify each fix against the affected workflow. Keep M9 open until the human session and blocker retests are documented.
 
 Preserve [five-player acceptance](M8_MULTIPLAYER.md#five-player-acceptance) and the separate spectator regression. Keep credentials in memory, filtered views, separate guest origin and both demo modes. Movement and doors remain DM-only under [ADR-044](DECISIONS.md). Defer animation.
 
