@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) complete · [M8.4 lobby](M8_MULTIPLAYER.md#m84--local-lobby-and-guest-table) complete · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) complete · [M8 local acceptance](M8_MULTIPLAYER.md#five-player-acceptance) passed · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen. Use [Ruler & areas](M6_TARGETING.md#m63-ruler-and-areas) to measure a creature or preview an area before choosing recipients. Use [Doors](M7_TERRAIN.md#m72-door-controls) and [Terrain & destruction](M7_TERRAIN.md#m74-destruction-controls) to change the battlefield during a fight.
 
@@ -304,14 +304,14 @@ Local checks passed for formatting, Clippy, 148 Rust workspace tests, 14 Postgre
 
 The [guest browser test](../apps/web/tests/multiplayer.spec.ts) covers one player and one spectator: a live reveal, a lost reply, a turn change and revocation. It needs `VTT_EXPECT_GUEST=1`, so CI skips it, and no run is recorded for this step. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/53137937134) passed on the pull request. A check of main at `0bfde68` on 2027-01-02 passed 149 Rust workspace tests, 263 web unit tests, lint and type checking. The PostgreSQL and browser tests were not run in that check.
 
+## M8 acceptance — passed locally on 2027-01-02
+
+The [five-player browser scenario](M8_MULTIPLAYER.md#five-player-acceptance) ran against Rust, disposable PostgreSQL 16 and Chromium on one machine. A DM and five separate player contexts shared the Lantern Tavern. Each guest received five visible characters and only their own private resources. Damaging the hidden sixth combatant produced no guest frames during a 2.5-second observation. The test also checked that no guest requested editor sessions or history.
+
+The first run revealed a flaw in how the test simulated lost replies. Replaying a request through Playwright returned 404 before it committed. The test now uses the browser's original request, discards a successful 204 and disconnects the socket. The player reconnected and retried the same intent. The saved revision advanced once. All five players ended their own turns and the DM completed the enemy turn. Every screen reached round two.
+
+After DM reload, revocation disconnected the selected player. Restarting the server cleared the room and preserved the complete combat view. Five fresh invitations restored play in a new room for that fight. The next player turn advanced correctly. This covers loopback browser contexts. Physical devices, remote access and a human playtest remain unverified.
+
 ## Next task
 
-**M8 acceptance** · Run one DM and five independent players in the same room before M9. Extend the [guest browser test](../apps/web/tests/multiplayer.spec.ts) to cover:
-
-- five player sessions, each with its own character, through a full round
-- a dropped connection that recovers without duplicating a command
-- hidden DM edits that send nothing to players
-- ownership and revocation
-- a server restart, then fresh invitations to the same saved fight
-
-Movement and doors stay with the DM ([ADR-044](DECISIONS.md)). Record the results here. See [Cursor handoff](CURSOR_HANDOFF.md#m8--five-player-acceptance).
+**M9 — QA and playtest.** Prepare the [ruined waystation encounter](DEVELOPMENT_PLAN.md#test-encounter-ruined-waystation-original-demo) and a repeatable playtest checklist. Document unsupported mechanics and DM adjudication. Check saved-fight backup and restore on a disposable database before the human session. See [Cursor handoff](CURSOR_HANDOFF.md#m9--qa-and-playtest).

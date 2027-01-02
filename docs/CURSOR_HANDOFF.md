@@ -2,11 +2,11 @@
 
 Start with [Next task](PROJECT_STATUS.md#next-task). Check main and open PRs before editing. Coordinate Rust and generated protocol changes with Codex. Keep the [Lantern Tavern scenario](M2_MAP_EDITOR.md#acceptance-scenario--lantern-tavern) as a regression test.
 
-## M8 — five-player acceptance
+## M9 — QA and playtest
 
-Start with the [local instructions](M8_MULTIPLAYER.md#m84--local-lobby-and-guest-table) and extend [the independent browser test](../apps/web/tests/multiplayer.spec.ts). Use one DM and five simultaneous player contexts with distinct PCs on supported cells. Play through a round, interrupt one socket and confirm recovery without duplicate commands. Check hidden DM edits produce no guest frames. Reopen the saved fight, verify ownership and revocation, then restart with fresh invitations and confirm persistence. Record failures and fixes in PROJECT_STATUS.md before M9.
+Prepare the [ruined waystation](DEVELOPMENT_PLAN.md#test-encounter-ruined-waystation-original-demo) with original fixtures using the existing editor and combat workflows. Record which steps require DM adjudication. Test keyboard navigation, narrow screens, camera controls, frame rate and GPU resource use on representative devices. Track reproducible issues and keep human findings distinct from automated checks. Coordinate server profiling, invariants and backup/restore with Codex.
 
-Keep credentials in memory, the two-second DM refresh while the Multiplayer panel is open, server-filtered views, separate guest origin and both demo modes. Movement and doors remain DM-only ([ADR-044](DECISIONS.md)). Defer animation.
+Preserve [five-player acceptance](M8_MULTIPLAYER.md#five-player-acceptance) and the separate spectator regression. Keep credentials in memory, filtered views, separate guest origin and both demo modes. Movement and doors remain DM-only under [ADR-044](DECISIONS.md). Defer animation.
 
 ## M7 — interactive terrain
 
