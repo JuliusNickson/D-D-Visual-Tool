@@ -1,4 +1,4 @@
-//! M8.1 internal permission boundary. No network routes or credentials yet.
+//! M8.1 permission boundary. Guest routes and credentials live in library/guests.rs.
 //! Actor IDs must come from a trusted authenticated session, never a request body.
 use crate::{combats::Saved, library::combats::view};
 use protocol::{

@@ -2,7 +2,7 @@
 
 ## 1. Product boundary
 
-This document describes the target system. The [current implementation](PROJECT_STATUS.md) supports a local DM library, a bundled map template, the offline battlefield and one local demo room. Saved combat encounters persist in PostgreSQL. M8.1 adds internal role-filtered projections; M8.2 adds local invitation sessions. Remote hosting and campaigns remain planned.
+This document describes the target system. The [current implementation](PROJECT_STATUS.md) supports a local DM library, a bundled map template, the offline battlefield and one local demo room. Saved combat encounters persist in PostgreSQL. M8 adds an opt-in loopback guest listener with role-filtered views, expiring invitations, live updates, player turns and a DM lobby. Remote hosting and campaigns remain planned.
 
 One campaign contains reusable maps, character templates, assets and encounters. A DM builds a battlefield, spawns combatants, starts a room, controls hidden information, and adjudicates combat. Players join with assigned characters and request movement/actions. Full character leveling and lore management remain in Aurora/Obsidian. In-person screen mode may show party-filtered state without control.
 
@@ -81,7 +81,7 @@ Lifecycle: draft -> active -> paused -> active -> completed. Copy map and templa
 
 ## 6. Command and network contract
 
-The [M1 room guide](M1_BACKEND.md) defines the current local protocol. Production authentication, persistence and permission filtering below are planned. The demo uses only public fixture data.
+The [M1 room guide](M1_BACKEND.md) defines the current local protocol. The demo uses only public fixture data. Saved fights already have persistence and, through the [guest API](M8_MULTIPLAYER.md), permission filtering. Production authentication and the general room contract below are planned.
 
 Every room has one ordered writer (Tokio actor/channel or mutex-protected aggregate with short critical section). Authenticate connection, resolve membership and role on server. Command envelope includes protocol_version, request_id (UUID), room_id, expected_revision, type, payload. Actor identity derived from session, never trusted from body.
 Example:

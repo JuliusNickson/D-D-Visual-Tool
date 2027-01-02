@@ -288,20 +288,30 @@ Local checks passed: Rust formatting and Clippy, 146 workspace tests (including 
 
 ## M8.2 — guest invitations and read-only snapshots
 
-The [guest API](M8_MULTIPLAYER.md#m82--guest-api) adds opt-in DM room operations and a separate loopback guest listener. Invitations and sessions expire and can be revoked. PostgreSQL retains the original saved fight across room closure and process restart. Rooms themselves are process-local. No guest screen, live update stream or player writes yet.
+**Merged at `260d74e` via [PR #47](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/47).** The [guest API](M8_MULTIPLAYER.md#m82--guest-api) adds opt-in DM room operations and a separate loopback guest listener. Invitations and sessions expire and can be revoked. PostgreSQL retains the original saved fight across room closure and process restart. Rooms themselves are process-local. This step had no guest screen, live updates or player writes.
 
-Local verification passed for Rust formatting, Clippy, 148 workspace tests, 14 PostgreSQL tests, web type checking and 261 web unit tests. The saved-fight test races two redemptions and checks room isolation, role filtering, revocation and closure through in-process routers. Browser tests were left to CI.
+Local verification passed for Rust formatting, Clippy, 148 workspace tests, 14 PostgreSQL tests, web type checking and 261 web unit tests. The saved-fight test races two redemptions and checks room isolation, role filtering, revocation and closure through in-process routers. Browser tests were left to CI. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/53133170747) passed on the pull request.
 
 ## M8.3 — live snapshots and player turns
 
-[Guest synchronization](M8_MULTIPLAYER.md#m83--live-snapshots-and-player-turns) adds authenticated WebSocket updates and scoped spend/end-turn requests on the loopback guest listener. Sessions recover the latest filtered view on reconnect. Movement and door use stay with the DM pending a hidden-blocker policy. The DM screen still needs manual refresh after guest changes. There is no guest UI yet.
+**Merged at `afe44aa` via [PR #48](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/48).** [Guest synchronization](M8_MULTIPLAYER.md#m83--live-snapshots-and-player-turns) adds authenticated WebSocket updates and scoped spend/end-turn requests on the loopback guest listener. Sessions recover the latest filtered view on reconnect. Movement and door use stay with the DM pending a hidden-blocker policy ([ADR-044](DECISIONS.md)). M8.4 added the guest screen and automatic DM refresh.
 
-Local checks passed for formatting, Clippy, 148 Rust workspace tests, 14 PostgreSQL tests, TypeScript and 261 web unit tests. The saved-fight integration test uses a real WebSocket for silent hidden damage, turn updates, reconnect and revocation, and in-process HTTP for concurrent duplicate commands, stale input, changed retries, spectator denial and DM history. Browser checks are left to CI.
+Local checks passed for formatting, Clippy, 148 Rust workspace tests, 14 PostgreSQL tests, TypeScript and 261 web unit tests. The saved-fight integration test uses a real WebSocket for silent hidden damage, turn updates, reconnect and revocation, and in-process HTTP for concurrent duplicate commands, stale input, changed retries, spectator denial and DM history. Browser checks were left to CI. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/53134651747) passed on the pull request.
 
 ## M8.4 — local multiplayer UI
 
-The [lobby and guest table](M8_MULTIPLAYER.md#m84--local-lobby-and-guest-table) support invitation management, per-member reveal, filtered 3D views and player turns. Guest sessions survive socket interruptions within the same tab.
+**Merged at `0bfde68` via [PR #49](https://github.com/JuliusNickson/D-D-Visual-Tool/pull/49).** The [lobby and guest table](M8_MULTIPLAYER.md#m84--local-lobby-and-guest-table) support invitation management, per-member reveal, filtered 3D views and player turns. Guest sessions survive socket interruptions within the same tab. While the Multiplayer panel is open with a room, the DM screen refreshes the fight every two seconds.
+
+The [guest browser test](../apps/web/tests/multiplayer.spec.ts) covers one player and one spectator: a live reveal, a lost reply, a turn change and revocation. It needs `VTT_EXPECT_GUEST=1`, so CI skips it, and no run is recorded for this step. [CI](https://github.com/JuliusNickson/D-D-Visual-Tool/actions/runs/53137937134) passed on the pull request. A check of main at `0bfde68` on 2027-01-02 passed 149 Rust workspace tests, 263 web unit tests, lint and type checking. The PostgreSQL and browser tests were not run in that check.
 
 ## Next task
 
-**M8 acceptance** · Verify one DM and five independent players in the same room, reconnect, hidden edits and saved fight recovery before M9. See [Cursor handoff](CURSOR_HANDOFF.md).
+**M8 acceptance** · Run one DM and five independent players in the same room before M9. Extend the [guest browser test](../apps/web/tests/multiplayer.spec.ts) to cover:
+
+- five player sessions, each with its own character, through a full round
+- a dropped connection that recovers without duplicating a command
+- hidden DM edits that send nothing to players
+- ownership and revocation
+- a server restart, then fresh invitations to the same saved fight
+
+Movement and doors stay with the DM ([ADR-044](DECISIONS.md)). Record the results here. See [Cursor handoff](CURSOR_HANDOFF.md#m8--five-player-acceptance).

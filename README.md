@@ -155,6 +155,25 @@ To [break objects and collapse floors](docs/M7_TERRAIN.md#m74-destruction-contro
 
 To [link a bridge to its support](docs/M7_TERRAIN.md#m75-linked-supports), choose an object, assign optional HP, select **Link floor to object** and save the chosen squares. Breaking the support drops those squares in the same revision.
 
+### Invite players locally
+
+The optional lobby gives players and spectators their own filtered view of a saved fight on this computer. Set up the [local DM library](#local-dm-library) first and stop the running API. From the repository root, build the guest screen and restart the API with a guest port.
+
+```sh
+# Bash or zsh
+npm --prefix apps/web run build:guest
+VTT_LOCAL_EDITOR=1 VTT_GUEST_PORT=3012 cargo run --locked -p server
+```
+
+```powershell
+npm --prefix apps/web run build:guest
+$env:VTT_LOCAL_EDITOR = '1'
+$env:VTT_GUEST_PORT = '3012'
+cargo run --locked -p server
+```
+
+Open a saved fight, expand **Multiplayer** and choose **Create room**. Issue an invitation, open the guest table in a separate browser context and paste the code. Players can spend resources and end their turn. The DM handles movement and doors. Restarting the API clears rooms and invitations but keeps the fight. See the [lobby guide](docs/M8_MULTIPLAYER.md#m84--local-lobby-and-guest-table).
+
 ### Checks
 
 Run from the repository root. Stop any running Vite process in this checkout before reinstalling dependencies with `npm ci`.
@@ -198,6 +217,8 @@ try { npm --prefix apps/web run test:e2e } finally { $env:VTT_EXPECT_API = $prev
 
 Run the database browser tests separately against a fresh, disposable [local DM library](#local-dm-library). In the test shell set `VTT_EXPECT_LIBRARY=1`. Leave `VTT_EXPECT_API` unset. Run `npm --prefix apps/web run test:e2e -- combat.spec.ts targeting.spec.ts doors.spec.ts terrain.spec.ts library.spec.ts floors.spec.ts geometry.spec.ts portable.spec.ts template.spec.ts encounter.spec.ts profiles.spec.ts stacked-picking.spec.ts walking-contract.spec.ts skirmish.spec.ts`. This also replaces the active practice walk. It creates and deletes test maps and profiles. It checks stale edits, independent imports, delayed saves across tabs, encounter isolation and HP changes. The [profile test](apps/web/tests/profiles.spec.ts) attaches `profile-practice.png`. The [tavern test](apps/web/tests/encounter.spec.ts) writes `tavern-comparison.png` under Playwright’s test results. A later run replaces that directory.
 
+The guest lobby test needs the [multiplayer setup](#invite-players-locally) running against a disposable database. CI skips it. In the test shell set `VTT_EXPECT_GUEST=1`, then run `npm --prefix apps/web run test:e2e -- multiplayer.spec.ts --workers=1`.
+
 See the [M1 acceptance record](docs/CURSOR_HANDOFF.md) for coverage and [project status](docs/PROJECT_STATUS.md) for results.
 
 ## Development workflow
@@ -224,7 +245,7 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 | [docs/M5_COMBAT.md](docs/M5_COMBAT.md) | Saved fights, turns, HP, dice, combat log and the combat API |
 | [docs/M6_TARGETING.md](docs/M6_TARGETING.md) | Range, cover, area previews and conditions |
 | [docs/M7_TERRAIN.md](docs/M7_TERRAIN.md) | Doors, breakable objects, collapsing floors and linked supports |
-| [docs/M8_MULTIPLAYER.md](docs/M8_MULTIPLAYER.md) | Roles, ownership, visibility and the invitation plan |
+| [docs/M8_MULTIPLAYER.md](docs/M8_MULTIPLAYER.md) | Roles, visibility, invitations, the guest API and the local lobby |
 | [docs/M1_BACKEND.md](docs/M1_BACKEND.md) | Live demo room and its protocol |
 | [docs/M2_MAP_EDITOR.md](docs/M2_MAP_EDITOR.md) | Approved editor decisions, template schema and API, and acceptance scenario |
 | AGENTS.md | Shared agent operating instructions |
@@ -239,7 +260,7 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 | scripts/blender/generate_starter_kit.py | Example generator for modular GLB assets |
 | scripts/blender/validate_kit.py | GLB container and manifest checks |
 
-This local prototype supports map authoring, saved combat run by one local DM and a separate movement demo. The optional [M8.4 multiplayer lobby](docs/M8_MULTIPLAYER.md#m84--local-lobby-and-guest-table) supports expiring invitations, live filtered snapshots and player resource/turn commands on a separate loopback port. Build the guest screen with `npm --prefix apps/web run build:guest` before starting the local DM server with `VTT_GUEST_PORT=3012`. Open Multiplayer in a saved combat. It contains no production user authentication, copyrighted rulebook text, or third-party game assets. The demo is intended for local use only.
+This local prototype supports map authoring, saved combat run by one local DM and a separate movement demo. The optional [multiplayer lobby](#invite-players-locally) runs on a separate loopback port. The project contains no production user authentication, copyrighted rulebook text, or third-party game assets. The demo is intended for local use only.
 
 ## Start a Cursor session
 
