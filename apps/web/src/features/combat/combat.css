@@ -140,3 +140,7 @@
 .terrain-panel.falls strong { color: #ffc09f; }
 .terrain-panel.falls fieldset b { flex-basis: 100%; }
 .terrain-panel fieldset label.terrain-wide { flex-basis: 260px; }
+
+.waystation { margin-block: 14px; }
+.waystation summary { cursor: pointer; color: #f4d59c; font: 19px Georgia, serif; }
+.waystation[open] p { margin-block: 10px; max-width: 70ch; }

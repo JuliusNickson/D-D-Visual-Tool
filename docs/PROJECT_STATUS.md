@@ -1,6 +1,6 @@
 # Project status
 
-**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) complete · [M8 local acceptance](M8_MULTIPLAYER.md#five-player-acceptance) passed · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
+**Current checkpoint** · [M5 initiative and combat](DEVELOPMENT_PLAN.md#m5--initiative--combat-weeks-910) complete · [M6 targeting and effects](DEVELOPMENT_PLAN.md#m6--targeting--effects-week-11) complete · [M7 interactive terrain](DEVELOPMENT_PLAN.md#m7--interactive-terrain-week-12) complete · [M8 local acceptance](M8_MULTIPLAYER.md#five-player-acceptance) passed · [M9 playtest](M9_PLAYTEST.md) in progress · [Next task](#next-task) · [Cursor handoff](CURSOR_HANDOFF.md) · [Run locally](../README.md#local-dm-library)
 
 M5.1 initiative and turns are [available in Rust](../README.md#test-initiative-and-turns). In the browser, use Skirmish for movement practice with saved maps and profiles, Profiles for independent HP checks, and the live demo room for shared movement. Use the [Combat screen](M5_COMBAT.md#run-a-fight) to save fights and run turns. Use the [health controls](M5_COMBAT.md#hit-points) for typed or final damage, healing, temporary HP and decisions at zero HP. Roll [dice](M5_COMBAT.md#dice-and-dm-edits), correct HP and review the [combat log](M5_COMBAT.md#combat-log) on the same screen. Use [Ruler & areas](M6_TARGETING.md#m63-ruler-and-areas) to measure a creature or preview an area before choosing recipients. Use [Doors](M7_TERRAIN.md#m72-door-controls) and [Terrain & destruction](M7_TERRAIN.md#m74-destruction-controls) to change the battlefield during a fight.
 
@@ -312,6 +312,18 @@ The first run revealed a flaw in how the test simulated lost replies. Replaying 
 
 After DM reload, revocation disconnected the selected player. Restarting the server cleared the room and preserved the complete combat view. Five fresh invitations restored play in a new room for that fight. The next player turn advanced correctly. This covers loopback browser contexts. Physical devices, remote access and a human playtest remain unverified.
 
+## M9 — local QA and playtest preparation
+
+[Ruined Waystation](M9_PLAYTEST.md) is available in saved Combat. The launcher creates a 20 × 20 map, five heroes, four enemies, a locked gate, an elevated archer and a destructible six-square bridge. The DM tracks the pressure plate, rubble costs, save decisions and victory condition. The [browser checks](../apps/web/tests/waystation.spec.ts) are opt-in.
+
+Local results on 2027-01-02
+
+- Chromium with software WebGL passed split movement, door interaction, attack distance and sphere preview, a save roll with DM-applied damage, condition expiry, collapse, landing, reload, keyboard camera switching and a 390 px viewport overflow check.
+- In a separate fight the guest saw the archer after reveal, reconnected, passed the turn to the DM and reached round two. The completed fight survived reload.
+- The first restore failed because PostgreSQL 17 tools emitted a setting unrecognized by PostgreSQL 16. The repeat with 17.12 clients and server passed. A custom dump restored to a new database. Ordered JSON exports of all four application tables matched byte for byte. Chromium reopened revision 15 with Orla active, all 15 events and six collapsed cells.
+- Five-player acceptance passed again on PostgreSQL 17.12. The saved fight had 11 consecutive events at revision 11. Sampling the debug Rust process every 250 ms before and after restart gave 5.06 CPU seconds over 50.05 sampled seconds, with a peak sampled resident set of 20.8 MiB. This excludes the database and browser.
+- Fourteen local command requests took 34.8 ms median and 81.9 ms maximum from browser request to response end. A short camera sample took 683 ms for 30 animation frame intervals. WebGL buffer creation calls rose from 187 to 191 and texture creation calls stayed at four. These counts measure allocations, not live GPU memory. Software rendering and a single local run cannot establish device performance.
+
 ## Next task
 
-**M9 — QA and playtest.** Prepare the [ruined waystation encounter](DEVELOPMENT_PLAN.md#test-encounter-ruined-waystation-original-demo) and a repeatable playtest checklist. Document unsupported mechanics and DM adjudication. Check saved-fight backup and restore on a disposable database before the human session. See [Cursor handoff](CURSOR_HANDOFF.md#m9--qa-and-playtest).
+**M9 human playtest** · Follow the [session and release checklist](M9_PLAYTEST.md#human-playtest-and-release-checklist) with a DM and five people on representative hardware. Record real usability and performance observations, fix blockers and retest before closing M9. No human session or public deployment has been verified.

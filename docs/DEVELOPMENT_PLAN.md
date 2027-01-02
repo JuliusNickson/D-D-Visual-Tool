@@ -165,6 +165,9 @@ B: lobby and invite UX, player and DM layouts, party visibility, manual fog reve
 Gate: 1 DM + 5 players access same room; no hidden enemies/traps/statistics in player snapshots, events, logs, errors or asset URLs. Reconnect after interrupted action and continue. Audit permissions on every command.
 
 ## M9 — QA and playtest (weeks 15–16)
+
+The [playable fixture and restore drill](M9_PLAYTEST.md) are ready. [Local QA results](PROJECT_STATUS.md#m9--local-qa-and-playtest-preparation) cover automated runs. The representative-device human playtest remains open.
+
 A: profile server, review invariants; fix race/DB/recovery issues; backup/restore and release checklist.
 B: profile frame rate and GPU resources, accessible controls, browser compatibility, model and texture optimization, Playwright workflows.
 Gate: run a complete real encounter on representative devices and record usability findings. Fix critical data loss, permission leaks, crashes and desync before considering public use.

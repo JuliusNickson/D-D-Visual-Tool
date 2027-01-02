@@ -1,3 +1,4 @@
+import { Waystation } from '../combat/Waystation'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import type { CombatView, SkirmishView } from '../../../../../shared/protocol'
@@ -67,6 +68,7 @@ export function Setup(props: SetupProps) {
       </div>
     </header>
     {props.recent && <div className="walk-actions"><Link className="combat-resume" to={'/battlefield/combat/' + props.recent}>Reopen last combat →</Link></div>}
+    {!id && props.onCombat && <Waystation api={api} open={props.onCombat} />}
     {notice && <p role="alert">{notice}</p>}
     {id && !map.error && <p role="status">Opening map…</p>}
     {id && map.error && <><p role="alert">{map.error.message}</p>

@@ -174,6 +174,10 @@ cargo run --locked -p server
 
 Open a saved fight, expand **Multiplayer** and choose **Create room**. Issue an invitation, open the guest table in a separate browser context and paste the code. Players can spend resources and end their turn. The DM handles movement and doors. Restarting the API clears rooms and invitations but keeps the fight. See the [lobby guide](docs/M8_MULTIPLAYER.md#m84--local-lobby-and-guest-table).
 
+### Play the Ruined Waystation
+
+With the local DM library running, open [Combat](http://127.0.0.1:5173/battlefield/combat) and choose **Playtest · Ruined Waystation → Start waystation playtest**. Each launch saves a fresh map, nine profiles and an active combat. Use a test database. See the [DM guide and restore drill](docs/M9_PLAYTEST.md).
+
 ### Checks
 
 Run from the repository root. Stop any running Vite process in this checkout before reinstalling dependencies with `npm ci`.
@@ -247,6 +251,7 @@ Read [AGENTS.md](AGENTS.md) and [architecture](docs/ARCHITECTURE.md), [game rule
 | [docs/M5_COMBAT.md](docs/M5_COMBAT.md) | Saved fights, turns, HP, dice, combat log and the combat API |
 | [docs/M6_TARGETING.md](docs/M6_TARGETING.md) | Range, cover, area previews and conditions |
 | [docs/M7_TERRAIN.md](docs/M7_TERRAIN.md) | Doors, breakable objects, collapsing floors and linked supports |
+| [docs/M9_PLAYTEST.md](docs/M9_PLAYTEST.md) | Ruined Waystation, backup verification and playtest checklist |
 | [docs/M8_MULTIPLAYER.md](docs/M8_MULTIPLAYER.md) | Roles, visibility, invitations, the guest API and the local lobby |
 | [docs/M1_BACKEND.md](docs/M1_BACKEND.md) | Live demo room and its protocol |
 | [docs/M2_MAP_EDITOR.md](docs/M2_MAP_EDITOR.md) | Approved editor decisions, template schema and API, and acceptance scenario |
